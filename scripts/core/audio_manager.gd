@@ -18,6 +18,7 @@ const SOUND_NAMES: Array[String] = [
 	"victory",
 	"ui_click",
 	"out_of_bounds",
+	"water_splash",
 ]
 
 const SOUND_COOLDOWNS: Dictionary = {
@@ -26,12 +27,17 @@ const SOUND_COOLDOWNS: Dictionary = {
 	"shatter": 0.04,
 	"magnet_pulse": 0.16,
 	"ui_click": 0.03,
+	"water_splash": 0.10,
 }
 
 var _streams: Dictionary = {}
 var _players: Array[AudioStreamPlayer] = []
 var _next_player_idx: int = 0
 var _last_played_sec: Dictionary = {}
+
+var _music_stream: AudioStreamWAV = null
+var _music_player: AudioStreamPlayer = null
+var _music_enabled: bool = true
 
 var _muted: bool = false
 var _master_volume: float = 0.85
@@ -42,10 +48,13 @@ var _rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	_rng.seed = 42026
 	_synthesize_all_clips()
+	_music_stream = _synth_ambient_music()
 	_create_player_pool()
+	_create_music_player()
 	_connect_save_manager()
 	_sync_from_save_manager()
 	_apply_bus_audio()
+	_update_music_playback()
 
 
 func _exit_tree() -> void:
@@ -137,6 +146,7 @@ func get_stream(sfx_name: String) -> AudioStreamWAV:
 func set_muted(muted: bool) -> void:
 	_muted = muted
 	_apply_bus_audio()
+	_update_music_playback()
 	_push_setting_to_save("muted", _muted)
 
 
@@ -145,11 +155,29 @@ func is_muted() -> bool:
 	return _muted
 
 
+## Enables or disables ambient textbook background music and synchronizes with SaveManager.
+func set_music_enabled(enabled: bool) -> void:
+	_music_enabled = enabled
+	_update_music_playback()
+	_push_setting_to_save("music_enabled", _music_enabled)
+
+
+## Returns true if ambient background music is enabled.
+func is_music_enabled() -> bool:
+	return _music_enabled
+
+
+## Returns the synthesized looped ambient AudioStreamWAV music track.
+func get_music_stream() -> AudioStreamWAV:
+	return _music_stream
+
+
 ## Sets normalized master volume in [0.0, 1.0] and synchronizes with SaveManager.
 func set_master_volume(vol: float) -> void:
 	var safe_vol: float = clampf(vol, 0.0, 1.0) if is_finite(vol) else 0.85
 	_master_volume = safe_vol
 	_apply_bus_audio()
+	_update_music_playback()
 	_push_setting_to_save("master_volume", _master_volume)
 
 
@@ -169,6 +197,33 @@ func _create_player_pool() -> void:
 		player.bus = &"Master"
 		add_child(player)
 		_players.append(player)
+
+
+func _create_music_player() -> void:
+	_music_player = AudioStreamPlayer.new()
+	_music_player.name = "MusicPlayer"
+	_music_player.bus = &"Master"
+	_music_player.volume_db = -18.0
+	_music_player.stream = _music_stream
+	add_child(_music_player)
+
+
+func _update_music_playback() -> void:
+	if _music_player == null:
+		return
+	if _is_headless():
+		if _music_player.playing:
+			_music_player.stop()
+		return
+	var should_play: bool = _music_enabled and (not _muted) and _master_volume > 0.001
+	if should_play:
+		if _music_player.stream != _music_stream:
+			_music_player.stream = _music_stream
+		if not _music_player.playing and _music_stream != null:
+			_music_player.play()
+	else:
+		if _music_player.playing:
+			_music_player.stop()
 
 
 func _acquire_player() -> AudioStreamPlayer:
@@ -194,6 +249,7 @@ func _sync_from_save_manager() -> void:
 	if save_mgr == null or not save_mgr.has_method("get_setting"):
 		return
 	_muted = bool(save_mgr.call("get_setting", "muted", false))
+	_music_enabled = bool(save_mgr.call("get_setting", "music_enabled", true))
 	var raw_vol: Variant = save_mgr.call("get_setting", "master_volume", 0.85)
 	_master_volume = clampf(float(raw_vol), 0.0, 1.0)
 
@@ -218,9 +274,14 @@ func _on_save_settings_changed(key: String, value: Variant) -> void:
 	if key == "muted":
 		_muted = bool(value)
 		_apply_bus_audio()
+		_update_music_playback()
 	elif key == "master_volume":
 		_master_volume = clampf(float(value), 0.0, 1.0)
 		_apply_bus_audio()
+		_update_music_playback()
+	elif key == "music_enabled":
+		_music_enabled = bool(value)
+		_update_music_playback()
 
 
 func _apply_bus_audio() -> void:
@@ -253,6 +314,7 @@ func _synthesize_all_clips() -> void:
 	_streams["victory"] = _synth_victory()
 	_streams["ui_click"] = _synth_ui_click()
 	_streams["out_of_bounds"] = _synth_out_of_bounds()
+	_streams["water_splash"] = _synth_water_splash()
 
 
 func _samples_to_wav(samples: PackedFloat32Array) -> AudioStreamWAV:
@@ -463,3 +525,79 @@ func _synth_out_of_bounds() -> AudioStreamWAV:
 		var env: float = attack * exp(-t * 6.5) * (1.0 - pow(u, 3.0))
 		buf[i] = (sin(phase) * 0.78 + sin(phase * 0.5) * 0.2) * env * 0.62
 	return _samples_to_wav(buf)
+
+
+func _synth_water_splash() -> AudioStreamWAV:
+	var dur: float = 0.36
+	var n: int = int(dur * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var lp: float = 0.0
+	var hp_prev: float = 0.0
+	var p_b1: float = 0.0
+	var p_b2: float = 0.0
+	for i: int in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var u: float = t / dur
+		var white: float = _rng.randf_range(-1.0, 1.0)
+		var cutoff: float = lerpf(0.36, 0.09, pow(u, 0.7))
+		lp = lerpf(lp, white, cutoff)
+		var splash_band: float = lp - hp_prev * 0.35
+		hp_prev = lp
+		var splash_env: float = minf(1.0, t / 0.010) * exp(-t * 7.8)
+
+		p_b1 += TAU * lerpf(210.0, 520.0, minf(1.0, t / 0.14)) / float(MIX_RATE)
+		var env_b1: float = minf(1.0, t / 0.008) * exp(-t * 14.0)
+		var t2: float = t - 0.08
+		var env_b2: float = (minf(1.0, t2 / 0.008) * exp(-t2 * 16.0)) if t2 >= 0.0 else 0.0
+		if t2 >= 0.0:
+			p_b2 += TAU * lerpf(320.0, 680.0, minf(1.0, t2 / 0.12)) / float(MIX_RATE)
+
+		var bubbles: float = sin(p_b1) * env_b1 * 0.36 + sin(p_b2) * env_b2 * 0.30
+		buf[i] = splash_band * splash_env * 0.85 + bubbles
+	return _samples_to_wav(buf)
+
+
+func _synth_ambient_music() -> AudioStreamWAV:
+	var dur: float = 8.0
+	var total_samples: int = int(dur * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(total_samples)
+
+	# 4 warm textbook progression bars (2.0s each): Cmaj7 -> Am7 -> Fmaj7 -> G6
+	var chords: Array = [
+		[261.63, 329.63, 392.00, 493.88],
+		[220.00, 261.63, 329.63, 392.00],
+		[174.61, 220.00, 261.63, 329.63],
+		[196.00, 246.94, 293.66, 329.63],
+	]
+	var bar_dur: float = 2.0
+	var samples_per_bar: int = int(bar_dur * float(MIX_RATE))
+
+	for i: int in range(total_samples):
+		var bar_idx: int = mini(3, int(i / samples_per_bar))
+		var local_i: int = i - bar_idx * samples_per_bar
+		var local_t: float = float(local_i) / float(MIX_RATE)
+		var u: float = float(local_i) / float(samples_per_bar)
+		var bar_env: float = pow(sin(u * PI), 1.35)
+
+		var chord: Array = chords[bar_idx] as Array
+		var sample_val: float = 0.0
+		for k: int in range(chord.size()):
+			var freq: float = float(chord[k])
+			# Quantize to integer cycles over 2s bar so each chord begins/ends smoothly at zero phase
+			var q_freq: float = round(freq * bar_dur) / bar_dur
+			var ph: float = TAU * q_freq * local_t
+			var tone: float = sin(ph) * 0.78 + sin(ph * 2.0) * 0.16
+			var voice_w: float = 0.30 if k == 0 else 0.22
+			sample_val += tone * voice_w
+
+		var global_t: float = float(i) / float(MIX_RATE)
+		var breathe: float = 0.85 + 0.15 * sin(TAU * 0.25 * global_t)
+		buf[i] = sample_val * bar_env * breathe * 0.42
+
+	var wav: AudioStreamWAV = _samples_to_wav(buf)
+	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	wav.loop_begin = 0
+	wav.loop_end = total_samples
+	return wav

@@ -5,6 +5,7 @@ extends StaticBody3D
 
 const LASER_MAT_PATH: String = "res://resources/materials/mat_laser_ruby.tres"
 const RAY_COLLISION_MASK: int = 13 # 1 (World) | 4 (DynamicProps) | 8 (Destructible); ignores Hero (Layer 2)
+const SPARK_COOLDOWN_SEC: float = 0.25
 const OpticMirrorScript := preload("res://scripts/entities/optic_mirror.gd")
 const PhotoSensorGateScript := preload("res://scripts/entities/photo_sensor_gate.gd")
 
@@ -17,6 +18,7 @@ const PhotoSensorGateScript := preload("res://scripts/entities/photo_sensor_gate
 var _beam_points: PackedVector3Array = PackedVector3Array()
 var _beam_segments: Array[MeshInstance3D] = []
 var _laser_material: Material = null
+var _last_spark_sec: float = -999.0
 
 @onready var _beam_container: Node3D = get_node_or_null("BeamContainer") as Node3D
 
@@ -55,6 +57,7 @@ func _trace_beam() -> void:
 
 	var dir_2d: Vector2 = beam_direction.normalized() if beam_direction.length_squared() > 0.0001 else Vector2.RIGHT
 	var points := PackedVector3Array([start_pos])
+	var spark_positions: Array[Vector3] = []
 	var remaining_dist: float = maxf(0.1, max_ray_distance)
 	var exclude_rids: Array[RID] = [get_rid()]
 
@@ -86,6 +89,7 @@ func _trace_beam() -> void:
 					var reflected: Vector2 = PhysicsLaws.compute_reflected_ray(dir_2d, mirror_normal)
 					if reflected.length_squared() < 0.0001:
 						break
+					spark_positions.append(hit_pos)
 					var hit_normal_3d: Vector3 = hit.get("normal", Vector3(-dir_2d.x, -dir_2d.y, 0.0))
 					var hit_normal_2d := Vector2(hit_normal_3d.x, hit_normal_3d.y)
 					if hit_normal_2d.length_squared() > 0.0001:
@@ -102,11 +106,37 @@ func _trace_beam() -> void:
 				var gate: PhotoSensorGateScript = _resolve_photo_sensor_gate(col_node)
 				if gate != null:
 					gate.register_laser_hit()
+				spark_positions.append(hit_pos)
 				break
 
 		break
 
 	_beam_points = points
+	if not spark_positions.is_empty():
+		_emit_laser_sparks(spark_positions)
+
+
+func _emit_laser_sparks(positions: Array[Vector3]) -> void:
+	var now_sec: float = float(Time.get_ticks_msec()) * 0.001
+	if now_sec - _last_spark_sec < SPARK_COOLDOWN_SEC:
+		return
+	var vfx_mgr: Node = _find_vfx_manager()
+	if vfx_mgr == null or not vfx_mgr.has_method("spawn_laser_spark"):
+		return
+	_last_spark_sec = now_sec
+	for pos: Vector3 in positions:
+		vfx_mgr.call("spawn_laser_spark", pos)
+
+
+func _find_vfx_manager() -> Node:
+	var node: Node = get_parent()
+	while node != null:
+		if node.has_method("get_vfx_manager"):
+			var vfx: Variant = node.call("get_vfx_manager")
+			if vfx is Node and is_instance_valid(vfx):
+				return vfx as Node
+		node = node.get_parent()
+	return null
 
 
 func _resolve_optic_mirror(col_node: Node) -> OpticMirrorScript:

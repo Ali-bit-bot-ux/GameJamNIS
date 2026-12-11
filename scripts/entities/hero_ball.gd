@@ -24,6 +24,7 @@ const HORIZONTAL_CONTROL_GAIN: float = 5.0
 
 var previous_linear_velocity: Vector3 = Vector3.ZERO
 var current_buoyancy_force: Vector3 = Vector3.ZERO
+var current_wind_force: Vector3 = Vector3.ZERO
 
 var _touch_move_axis: float = 0.0
 var _touch_jump_queued: bool = false
@@ -76,6 +77,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		state.angular_velocity = Vector3.ZERO
 		previous_linear_velocity = Vector3.ZERO
 		current_buoyancy_force = Vector3.ZERO
+		current_wind_force = Vector3.ZERO
 		_pending_teleport = false
 		_coyote_timer = 0.0
 		_grounded = false
@@ -108,6 +110,7 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 		state.angular_velocity = Vector3.ZERO
 		previous_linear_velocity = Vector3.ZERO
 		current_buoyancy_force = Vector3.ZERO
+		current_wind_force = Vector3.ZERO
 		_coyote_timer = 0.0
 		_grounded = false
 		respawned.emit(_checkpoint_pos)
@@ -125,6 +128,7 @@ func respawn_at_checkpoint() -> void:
 	angular_velocity = Vector3.ZERO
 	previous_linear_velocity = Vector3.ZERO
 	current_buoyancy_force = Vector3.ZERO
+	current_wind_force = Vector3.ZERO
 	_touch_move_axis = 0.0
 	_touch_jump_queued = false
 	_teleport_target = _checkpoint_pos

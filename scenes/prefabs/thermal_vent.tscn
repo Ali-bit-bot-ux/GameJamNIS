@@ -1,8 +1,9 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Material" path="res://resources/materials/mat_wind_stream.tres" id="1"]
 [ext_resource type="Material" path="res://resources/materials/mat_wood_desk.tres" id="2"]
 [ext_resource type="Material" path="res://resources/materials/mat_brass_hero.tres" id="3"]
+[ext_resource type="Script" path="res://scripts/entities/thermal_vent.gd" id="4"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_stream"]
 size = Vector3(2.6, 5.2, 1.2)
@@ -22,6 +23,7 @@ size = Vector3(2.6, 5.2, 1.4)
 [node name="ThermalVent" type="Area3D"]
 collision_layer = 32
 collision_mask = 6
+script = ExtResource("4")
 
 [node name="StreamMesh" type="MeshInstance3D" parent="."]
 mesh = SubResource("BoxMesh_stream")

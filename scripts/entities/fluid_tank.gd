@@ -4,6 +4,7 @@ extends Area3D
 ## 2.5D Archimedes fluid tank applying buoyancy force and fluid drag to submerged RigidBody3D bodies.
 
 const HERO_DEFAULT_RADIUS: float = 0.45
+const SPLASH_COOLDOWN_SEC: float = 0.35
 
 @export var hero_buoyancy_volume: float = 1.8
 @export var default_body_volume: float = 1.2
@@ -11,6 +12,7 @@ const HERO_DEFAULT_RADIUS: float = 0.45
 
 var _tracked_bodies: Array[RigidBody3D] = []
 var _water_material: StandardMaterial3D = null
+var _last_splash_sec: float = -999.0
 
 @onready var _water_mesh: MeshInstance3D = get_node_or_null("WaterMesh") as MeshInstance3D
 @onready var _collision_shape: CollisionShape3D = get_node_or_null("CollisionShape3D") as CollisionShape3D
@@ -69,9 +71,12 @@ func _physics_process(_delta: float) -> void:
 func _on_body_entered(body: Node3D) -> void:
 	if body is RigidBody3D:
 		var rb: RigidBody3D = body as RigidBody3D
-		if not _tracked_bodies.has(rb):
+		var newly_entered: bool = not _tracked_bodies.has(rb)
+		if newly_entered:
 			_tracked_bodies.append(rb)
 		rb.sleeping = false
+		if newly_entered and (rb is HeroBall or rb is BuoyantRaft):
+			_trigger_water_splash(rb.global_position)
 
 
 func _on_body_exited(body: Node3D) -> void:
@@ -105,6 +110,33 @@ func _sync_overlapping_bodies() -> void:
 func _clear_hero_buoyancy(body: RigidBody3D) -> void:
 	if body is HeroBall:
 		(body as HeroBall).current_buoyancy_force = Vector3.ZERO
+
+
+func _trigger_water_splash(world_pos: Vector3) -> void:
+	var now_sec: float = float(Time.get_ticks_msec()) * 0.001
+	if now_sec - _last_splash_sec < SPLASH_COOLDOWN_SEC:
+		return
+	_last_splash_sec = now_sec
+
+	var vfx_mgr: Node = _find_vfx_manager()
+	if vfx_mgr != null and vfx_mgr.has_method("spawn_water_splash"):
+		vfx_mgr.call("spawn_water_splash", world_pos)
+
+	if is_inside_tree() and get_tree() != null:
+		var audio_mgr: Node = get_tree().root.get_node_or_null("AudioManager")
+		if audio_mgr != null and audio_mgr.has_method("play_sfx"):
+			audio_mgr.call("play_sfx", "water_splash")
+
+
+func _find_vfx_manager() -> Node:
+	var node: Node = get_parent()
+	while node != null:
+		if node.has_method("get_vfx_manager"):
+			var vfx: Variant = node.call("get_vfx_manager")
+			if vfx is Node and is_instance_valid(vfx):
+				return vfx as Node
+		node = node.get_parent()
+	return null
 
 
 func _get_tank_vertical_bounds() -> Vector2:

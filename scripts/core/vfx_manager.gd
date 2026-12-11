@@ -161,6 +161,88 @@ func spawn_victory_confetti(pos: Vector3) -> CPUParticles3D:
 	return p
 
 
+## Spawns bright water-droplet splash particles when a hero or raft enters FluidTank.
+func spawn_water_splash(pos: Vector3) -> CPUParticles3D:
+	_ensure_meshes()
+	var p := _create_base_particles(
+		"VFX_WaterSplash",
+		pos,
+		_spark_sphere_mesh,
+		16,
+		0.55
+	)
+	p.explosiveness = 0.90
+	p.direction = Vector3(0.0, 1.0, 0.0)
+	p.spread = 64.0
+	p.flatness = 0.85
+	p.gravity = Vector3(0.0, -12.5, 0.0)
+	p.initial_velocity_min = 2.2
+	p.initial_velocity_max = 5.0
+	p.scale_amount_min = 0.75
+	p.scale_amount_max = 1.45
+	p.color_ramp = _make_fade_gradient(
+		Color(0.86, 0.96, 1.0, 0.95),
+		Color(0.32, 0.76, 0.94, 0.0)
+	)
+	_finalize_particles(p)
+	return p
+
+
+## Spawns ruby-gold optical sparks when a LaserEmitter beam strikes a mirror or sensor.
+func spawn_laser_spark(pos: Vector3) -> CPUParticles3D:
+	_ensure_meshes()
+	var p := _create_base_particles(
+		"VFX_LaserSpark",
+		pos,
+		_spark_sphere_mesh,
+		10,
+		0.30
+	)
+	p.explosiveness = 0.92
+	p.direction = Vector3(0.0, 0.5, 0.0)
+	p.spread = 165.0
+	p.flatness = 0.85
+	p.gravity = Vector3(0.0, -4.0, 0.0)
+	p.initial_velocity_min = 1.8
+	p.initial_velocity_max = 4.2
+	p.scale_amount_min = 0.6
+	p.scale_amount_max = 1.15
+	p.color_ramp = _make_fade_gradient(
+		Color(1.0, 0.84, 0.45, 1.0),
+		Color(0.98, 0.22, 0.24, 0.0)
+	)
+	_finalize_particles(p)
+	return p
+
+
+## Spawns soft mint-white directional wind gust puffs inside a ThermalVent stream.
+func spawn_wind_gust(pos: Vector3, dir: Vector2 = Vector2(0.0, 1.0)) -> CPUParticles3D:
+	_ensure_meshes()
+	var dir_n: Vector2 = dir.normalized() if dir.is_finite() and dir.length_squared() > 0.0001 else Vector2(0.0, 1.0)
+	var p := _create_base_particles(
+		"VFX_WindGust",
+		pos,
+		_dust_sphere_mesh,
+		8,
+		0.48
+	)
+	p.explosiveness = 0.45
+	p.direction = Vector3(dir_n.x, dir_n.y, 0.0)
+	p.spread = 22.0
+	p.flatness = 0.85
+	p.gravity = Vector3.ZERO
+	p.initial_velocity_min = 3.2
+	p.initial_velocity_max = 5.6
+	p.scale_amount_min = 0.55
+	p.scale_amount_max = 1.05
+	p.color_ramp = _make_fade_gradient(
+		Color(0.76, 0.96, 0.86, 0.65),
+		Color(0.55, 0.88, 0.74, 0.0)
+	)
+	_finalize_particles(p)
+	return p
+
+
 func _create_base_particles(
 	node_name: String,
 	world_pos: Vector3,

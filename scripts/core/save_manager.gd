@@ -8,6 +8,7 @@ signal settings_changed(key: String, value: Variant)
 
 const DEFAULT_SETTINGS: Dictionary = {
 	"muted": false,
+	"music_enabled": true,
 	"master_volume": 0.85,
 	"show_vectors": true,
 	"touch_mode": "auto",

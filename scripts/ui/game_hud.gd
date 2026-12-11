@@ -100,6 +100,32 @@ const LAW_SPECS: Array[Dictionary] = [
 			{"label": "+35°", "value": 35.0},
 		],
 	},
+	{
+		"name": "wind_power",
+		"hotkey": "8",
+		"title": "Поток (W)",
+		"min": -20.0,
+		"max": 20.0,
+		"step": 1.0,
+		"presets": [
+			{"label": "Вниз -12", "value": -12.0},
+			{"label": "0", "value": 0.0},
+			{"label": "Вверх +16", "value": 16.0},
+		],
+	},
+	{
+		"name": "time_scale",
+		"hotkey": "9",
+		"title": "Время (dt)",
+		"min": 0.25,
+		"max": 2.0,
+		"step": 0.05,
+		"presets": [
+			{"label": "0.25x", "value": 0.25},
+			{"label": "1.0x", "value": 1.0},
+			{"label": "1.8x", "value": 1.8},
+		],
+	},
 ]
 
 const SANDBOX_LABELS: Dictionary = {
@@ -305,6 +331,24 @@ func _unhandled_key_input(event: InputEvent) -> void:
 					PhysicsLaws.mirror_angle = 35.0
 				else:
 					PhysicsLaws.mirror_angle = -35.0
+				handled = true
+		KEY_8, KEY_KP_8:
+			if PhysicsLaws.is_law_active("wind_power"):
+				if PhysicsLaws.wind_power > 4.0:
+					PhysicsLaws.wind_power = -12.0
+				elif PhysicsLaws.wind_power < -4.0:
+					PhysicsLaws.wind_power = 0.0
+				else:
+					PhysicsLaws.wind_power = 16.0
+				handled = true
+		KEY_9, KEY_KP_9:
+			if PhysicsLaws.is_law_active("time_scale"):
+				if PhysicsLaws.time_scale < 0.6:
+					PhysicsLaws.time_scale = 1.0
+				elif PhysicsLaws.time_scale < 1.4:
+					PhysicsLaws.time_scale = 1.8
+				else:
+					PhysicsLaws.time_scale = 0.25
 				handled = true
 
 	if handled:
@@ -682,7 +726,7 @@ func _build_controls_hint() -> void:
 	panel.offset_bottom = -10.0
 	TextbookTheme.style_panel(panel, false, 12, 5)
 	var lbl := Label.new()
-	lbl.text = "A/D — движение  |  Space — прыжок  |  1-7 — законы  |  F — норма  |  R — заново"
+	lbl.text = "A/D — движение  |  Space — прыжок  |  1-9 — законы  |  F — норма  |  R — заново"
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	TextbookTheme.style_label(lbl, 12, TextbookTheme.COLOR_INK_MUTED)
 	panel.add_child(lbl)
