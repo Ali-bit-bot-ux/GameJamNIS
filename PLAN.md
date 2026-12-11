@@ -104,9 +104,9 @@
   - *Проверка:* прохождение всех тестов сцен и анти-чиз проверок для Глав VII и VIII.
 - [x] **Шаг 22 (`game-coder`):** «Дневник оценок» (`5+`/`5`/`4`/`3`, счётчик переключений законов и режим «без ошибок»), 8-главое Оглавление с кнопками «Дневник» и «Музыка», `ResultsModal` и `GameManager` под 8 глав + расширение «Черновика» (13 объектов, 3 готовых стенда, сохранение/загрузка чертежа).
   - *Проверка:* полное покрытие в `tests/test_sandbox.gd` и `tests/test_ui_and_save.gd`.
-- [/] **Шаг 23 (`gamedesign-sound-integrator` + `game-coder`):** Кастомный пергаментный экран загрузки Web (`assets/web/custom_shell.html`), `README.md`, пересборка Web и упаковка `build/margins-of-physics-web-itch.zip`.
+- [x] **Шаг 23 (`gamedesign-sound-integrator` + `game-coder`):** Кастомный пергаментный экран загрузки Web (`assets/web/custom_shell.html`), `README.md`, пересборка Web и упаковка `build/margins-of-physics-web-itch.zip`.
   - *Проверка:* корректный экспорт Web-версии и валидный ZIP-архив для itch.io.
-- [ ] **Шаг 24 (`gamedesign-sound-integrator` + независимый ревьюер):** Финальный плейтест в Playwright MCP (`1280x720` и `844x390` — Меню 8 глав, Дневник, Главы VII–VIII, Черновик с пресетом), независимое ревью `independent-review` и слияние `feature/margins-of-physics` -> `main` с финальным прогоном тестов.
+- [/] **Шаг 24 (`gamedesign-sound-integrator` + независимый ревьюер):** Финальный плейтест в Playwright MCP (`1280x720` и `844x390` — Меню 8 глав, Дневник, Главы VII–VIII, Черновик с пресетом), независимое ревью `independent-review` и слияние `feature/margins-of-physics` -> `main` с финальным прогоном тестов.
   - *Проверка:* все 10 наборов тестов зелёные на ветке `main`, Playwright 0 консольных ошибок, замечания ревью устранены.
 
 
