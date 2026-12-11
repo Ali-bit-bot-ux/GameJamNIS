@@ -3,6 +3,8 @@ extends TestCase
 const CHAPTER_1_SCENE_PATH: String = "res://scenes/chapters/chapter_1.tscn"
 const CHAPTER_2_SCENE_PATH: String = "res://scenes/chapters/chapter_2.tscn"
 const CHAPTER_3_SCENE_PATH: String = "res://scenes/chapters/chapter_3.tscn"
+const CHAPTER_4_SCENE_PATH: String = "res://scenes/chapters/chapter_4.tscn"
+const CHAPTER_5_SCENE_PATH: String = "res://scenes/chapters/chapter_5.tscn"
 const CHAPTER_CONTROLLER_SCRIPT_PATH: String = "res://scripts/core/chapter_controller.gd"
 const FRICTION_SURFACE_SCRIPT_PATH: String = "res://scripts/entities/friction_surface.gd"
 
@@ -11,6 +13,8 @@ func run_tests(tree: SceneTree) -> void:
 	await _test_chapter_1_scene_and_completion(tree)
 	await _test_chapter_2_scene_and_mechanics(tree)
 	await _test_chapter_3_scene_and_mechanics(tree)
+	await _test_chapter_4_scene_and_mechanics(tree)
+	await _test_chapter_5_scene_and_mechanics(tree)
 
 
 func _test_chapter_1_scene_and_completion(tree: SceneTree) -> void:
@@ -550,6 +554,13 @@ func _test_chapter_3_scene_and_mechanics(tree: SceneTree) -> void:
 		)
 
 	# Verify contextual margin notes across Zone 2 and Zone 3 thresholds
+	if hero != null:
+		hero.linear_velocity = Vector3.ZERO
+		hero.angular_velocity = Vector3.ZERO
+		hero.global_position = Vector3(-16.6, 2.0, 0.0)
+		await tree.physics_frame
+		await tree.process_frame
+
 	var note_history: Array[String] = []
 	if chapter.has_signal("margin_note_changed"):
 		chapter.connect("margin_note_changed", func(note_text: String) -> void:
@@ -597,6 +608,442 @@ func _test_chapter_3_scene_and_mechanics(tree: SceneTree) -> void:
 		PhysicsLaws.apply_to_world(tree.root.world_3d)
 
 
+func _test_chapter_4_scene_and_mechanics(tree: SceneTree) -> void:
+	assert_true(
+		ResourceLoader.exists(CHAPTER_4_SCENE_PATH),
+		"Chapter 4 scene must exist at %s" % CHAPTER_4_SCENE_PATH
+	)
+	if not ResourceLoader.exists(CHAPTER_4_SCENE_PATH):
+		return
+
+	var packed: Resource = load(CHAPTER_4_SCENE_PATH)
+	assert_true(packed is PackedScene, "chapter_4.tscn must load as PackedScene")
+	if not (packed is PackedScene):
+		return
+
+	var chapter: Node3D = (packed as PackedScene).instantiate() as Node3D
+	assert_not_null(chapter, "Chapter 4 scene must instantiate as Node3D")
+	if chapter == null:
+		return
+
+	tree.root.add_child(chapter)
+	await tree.process_frame
+
+	assert_not_null(chapter.get_script(), "Chapter 4 root must have ChapterController script attached")
+	assert_eq(str(chapter.get("chapter_id")), "chapter_4", "Chapter 4 chapter_id must be 'chapter_4'")
+	_assert_font_safe_text(str(chapter.get("chapter_title")), "Chapter 4 chapter_title")
+	var ch4_notes: PackedStringArray = chapter.get("margin_notes") as PackedStringArray
+	for note_idx: int in range(ch4_notes.size()):
+		_assert_font_safe_text(ch4_notes[note_idx], "Chapter 4 margin_notes[%d]" % note_idx)
+
+	var expected_laws: Array[String] = ["fluid_density", "hero_mass", "gravity"]
+	var actual_laws: Array[String] = []
+	for law: String in PhysicsLaws.active_laws:
+		actual_laws.append(law)
+	assert_eq(actual_laws, expected_laws, "PhysicsLaws.active_laws in Chapter 4 must equal ['fluid_density', 'hero_mass', 'gravity']")
+
+	var hero: HeroBall = chapter.call("get_hero") as HeroBall if chapter.has_method("get_hero") else null
+	var goal: GoalFlag = chapter.call("get_goal") as GoalFlag if chapter.has_method("get_goal") else null
+	var cam: Camera3D = chapter.call("get_camera") as Camera3D if chapter.has_method("get_camera") else null
+	assert_not_null(hero, "Chapter 4 must contain a HeroBall (get_hero() != null)")
+	assert_not_null(goal, "Chapter 4 must contain a GoalFlag (get_goal() != null)")
+	assert_not_null(cam, "Chapter 4 must contain a Camera3D (get_camera() != null)")
+
+	var counts: Dictionary = {
+		"erasers": 0,
+		"dominoes": 0,
+		"pendulums": 0,
+		"catapults": 0,
+		"checkpoints": 0,
+		"hazards": 0,
+		"friction_surfaces": 0,
+		"destructibles": 0,
+		"pressure_gates": 0,
+		"fluid_tanks": 0,
+		"buoyant_rafts": 0,
+	}
+	var meshes: Array[MeshInstance3D] = []
+	var friction_surfaces: Array[FrictionSurface] = []
+	var destructibles: Array[DestructibleBlock] = []
+	var invalid_transforms: Array[String] = []
+	var pressure_gates: Array[PressureGate] = []
+	_inspect_subtree(chapter, counts, meshes, friction_surfaces, destructibles, invalid_transforms, pressure_gates)
+
+	assert_true(int(counts["fluid_tanks"]) >= 3, "Chapter 4 must have >= 3 FluidTank nodes (got %d)" % int(counts["fluid_tanks"]))
+	assert_true(int(counts["buoyant_rafts"]) >= 1, "Chapter 4 must have >= 1 BuoyantRaft nodes (got %d)" % int(counts["buoyant_rafts"]))
+	assert_true(pressure_gates.size() >= 1, "Chapter 4 must have >= 1 PressureGate nodes (got %d)" % pressure_gates.size())
+	assert_true(int(counts["checkpoints"]) >= 2, "Chapter 4 must have >= 2 CheckpointPin nodes (got %d)" % int(counts["checkpoints"]))
+	assert_true(int(counts["hazards"]) >= 2, "Chapter 4 must have >= 2 HazardStrip nodes (got %d)" % int(counts["hazards"]))
+	assert_eq(invalid_transforms.size(), 0, "Chapter 4 must have zero NaN/non-finite transforms: %s" % str(invalid_transforms))
+
+	assert_gt(float(meshes.size()), 0.0, "Chapter 4 must contain MeshInstance3D nodes")
+	var untextured_names: Array[String] = []
+	for mesh_node: MeshInstance3D in meshes:
+		var mat: Material = _get_effective_material(mesh_node)
+		var has_tex: bool = mat is StandardMaterial3D and (mat as StandardMaterial3D).albedo_texture != null
+		if not has_tex:
+			untextured_names.append(str(mesh_node.get_path()))
+	assert_eq(
+		untextured_names.size(),
+		0,
+		"Every MeshInstance3D in Chapter 4 must use a textured StandardMaterial3D; untextured: %s" % str(untextured_names)
+	)
+
+	# Initial settle check
+	for _i: int in range(25):
+		await tree.physics_frame
+	if hero != null:
+		assert_true(is_finite(hero.global_position.x) and is_finite(hero.global_position.y) and is_finite(hero.global_position.z), "Chapter 4 HeroBall position must remain finite after settle")
+		assert_gt(hero.global_position.y, hero.out_of_bounds_y, "Chapter 4 HeroBall must not fall out of bounds on settle")
+
+	# Anti-cheese 1: FluidTank1 buoyancy (floats upward at m=1.0, rho=3.5; sinks at rho=0.2)
+	var tank1: FluidTank = chapter.get_node_or_null("Zone1/FluidTank1") as FluidTank
+	assert_not_null(tank1, "Chapter 4 must contain Zone1/FluidTank1")
+	if hero != null and tank1 != null:
+		PhysicsLaws.gravity = 9.8
+		PhysicsLaws.hero_mass = 1.0
+		PhysicsLaws.fluid_density = 3.5
+		hero.linear_velocity = Vector3.ZERO
+		hero.angular_velocity = Vector3.ZERO
+		hero.global_position = Vector3(tank1.global_position.x - 1.5, tank1.global_position.y - 0.8, 0.0)
+		hero.sleeping = false
+		await tree.physics_frame
+		var start_rise_y: float = hero.global_position.y
+		var max_rise_y: float = start_rise_y
+		for _i: int in range(28):
+			await tree.physics_frame
+			max_rise_y = maxf(max_rise_y, hero.global_position.y)
+		assert_gt(max_rise_y, start_rise_y + 0.35, "HeroBall in FluidTank1 at m=1.0, rho=3.5 must float upward (start %.2f -> max %.2f)" % [start_rise_y, max_rise_y])
+
+		PhysicsLaws.fluid_density = 0.2
+		hero.linear_velocity = Vector3.ZERO
+		hero.angular_velocity = Vector3.ZERO
+		hero.global_position = Vector3(tank1.global_position.x - 1.5, tank1.global_position.y + 1.0, 0.0)
+		hero.sleeping = false
+		await tree.physics_frame
+		var start_sink_y: float = hero.global_position.y
+		for _i: int in range(28):
+			await tree.physics_frame
+		assert_lt(hero.global_position.y, start_sink_y - 0.35, "HeroBall in FluidTank1 at rho=0.2 must sink downward (start %.2f -> end %.2f)" % [start_sink_y, hero.global_position.y])
+
+		# Inversion check: g = -10.0 in FluidTank must invert current_buoyancy_force.y < 0.0
+		PhysicsLaws.gravity = -10.0
+		PhysicsLaws.fluid_density = 3.5
+		hero.linear_velocity = Vector3.ZERO
+		hero.angular_velocity = Vector3.ZERO
+		hero.global_position = Vector3(tank1.global_position.x - 1.5, tank1.global_position.y, 0.0)
+		hero.sleeping = false
+		for _i: int in range(5):
+			await tree.physics_frame
+		assert_lt(hero.current_buoyancy_force.y, 0.0, "Inverted gravity g=-10.0 inside FluidTank1 must invert buoyancy downward (y < 0.0)")
+
+		PhysicsLaws.reset_to_defaults()
+		PhysicsLaws.configure_for_chapter("chapter_4")
+		PhysicsLaws.apply_to_world(tree.root.world_3d)
+
+	# Anti-cheese 2: Underwater PressureGate1 stays closed at m=2.0 and opens at m=8.5
+	var pgate1: PressureGate = chapter.get_node_or_null("Zone2/PressureGate1") as PressureGate
+	assert_not_null(pgate1, "Chapter 4 must contain Zone2/PressureGate1")
+	if hero != null and pgate1 != null:
+		pgate1.reset_gate()
+		PhysicsLaws.gravity = 9.8
+		PhysicsLaws.fluid_density = 1.0
+		PhysicsLaws.hero_mass = 2.0
+		hero.linear_velocity = Vector3.ZERO
+		hero.angular_velocity = Vector3.ZERO
+		hero.global_position = pgate1.global_position + Vector3(0.0, 0.65, 0.0)
+		hero.sleeping = false
+		for _i: int in range(18):
+			await tree.physics_frame
+		assert_false(pgate1.is_gate_open(), "Underwater PressureGate1 must stay closed at default m=2.0")
+
+		PhysicsLaws.hero_mass = 8.5
+		hero.linear_velocity = Vector3.ZERO
+		hero.global_position = pgate1.global_position + Vector3(0.0, 0.65, 0.0)
+		hero.sleeping = false
+		for _i: int in range(20):
+			await tree.physics_frame
+		assert_true(pgate1.is_gate_open(), "Underwater PressureGate1 must open when heavy HeroBall (m=8.5) presses ScalePlate")
+		pgate1.reset_gate()
+		PhysicsLaws.hero_mass = PhysicsLaws.DEFAULT_HERO_MASS
+
+	# Verify contextual margin notes across Zone 2 and Zone 3 thresholds
+	if hero != null:
+		hero.linear_velocity = Vector3.ZERO
+		hero.angular_velocity = Vector3.ZERO
+		hero.global_position = Vector3(-16.6, 2.0, 0.0)
+		await tree.physics_frame
+		await tree.process_frame
+
+	var note_history: Array[String] = []
+	if chapter.has_signal("margin_note_changed"):
+		chapter.connect("margin_note_changed", func(note_text: String) -> void:
+			note_history.append(note_text)
+		)
+	if hero != null:
+		hero.linear_velocity = Vector3.ZERO
+		hero.angular_velocity = Vector3.ZERO
+		hero.global_position = Vector3(-5.0, 5.5, 0.0)
+		await tree.physics_frame
+		await tree.process_frame
+		hero.linear_velocity = Vector3.ZERO
+		hero.angular_velocity = Vector3.ZERO
+		hero.global_position = Vector3(4.0, 5.5, 0.0)
+		await tree.physics_frame
+		await tree.process_frame
+		assert_eq(note_history.size(), 2, "Chapter 4 must emit 2 margin_note_changed updates across Zone 2 and Zone 3")
+		if note_history.size() == 2:
+			assert_true(note_history[0] != note_history[1], "Chapter 4 margin notes in Zone 2 and Zone 3 must differ")
+
+	# Verify GoalFlag completion
+	var completion_data: Dictionary = {"emitted": false, "chapter_id": ""}
+	if chapter.has_signal("chapter_completed"):
+		chapter.connect("chapter_completed", func(cid: String, _elapsed: float, _stars: int) -> void:
+			completion_data["emitted"] = true
+			completion_data["chapter_id"] = cid
+		)
+	if hero != null and goal != null:
+		hero.linear_velocity = Vector3.ZERO
+		hero.angular_velocity = Vector3.ZERO
+		hero.global_position = goal.global_position + Vector3(0.0, 0.7, 0.0)
+		for _i: int in range(6):
+			await tree.physics_frame
+
+	assert_true(bool(completion_data["emitted"]), "Moving HeroBall onto Chapter 4 GoalFlag must emit chapter_completed")
+	assert_eq(str(completion_data["chapter_id"]), "chapter_4", "Chapter 4 chapter_completed must report 'chapter_4'")
+
+	chapter.queue_free()
+	await tree.process_frame
+	await tree.physics_frame
+	PhysicsLaws.reset_to_defaults()
+	if tree.root != null and tree.root.world_3d != null:
+		PhysicsLaws.apply_to_world(tree.root.world_3d)
+
+
+func _test_chapter_5_scene_and_mechanics(tree: SceneTree) -> void:
+	assert_true(
+		ResourceLoader.exists(CHAPTER_5_SCENE_PATH),
+		"Chapter 5 scene must exist at %s" % CHAPTER_5_SCENE_PATH
+	)
+	if not ResourceLoader.exists(CHAPTER_5_SCENE_PATH):
+		return
+
+	var packed: Resource = load(CHAPTER_5_SCENE_PATH)
+	assert_true(packed is PackedScene, "chapter_5.tscn must load as PackedScene")
+	if not (packed is PackedScene):
+		return
+
+	var chapter: Node3D = (packed as PackedScene).instantiate() as Node3D
+	assert_not_null(chapter, "Chapter 5 scene must instantiate as Node3D")
+	if chapter == null:
+		return
+
+	tree.root.add_child(chapter)
+	await tree.process_frame
+
+	assert_not_null(chapter.get_script(), "Chapter 5 root must have ChapterController script attached")
+	assert_eq(str(chapter.get("chapter_id")), "chapter_5", "Chapter 5 chapter_id must be 'chapter_5'")
+	_assert_font_safe_text(str(chapter.get("chapter_title")), "Chapter 5 chapter_title")
+	var ch5_notes: PackedStringArray = chapter.get("margin_notes") as PackedStringArray
+	for note_idx: int in range(ch5_notes.size()):
+		_assert_font_safe_text(ch5_notes[note_idx], "Chapter 5 margin_notes[%d]" % note_idx)
+
+	var expected_laws: Array[String] = ["mirror_angle", "hero_mass", "magnetic_field", "gravity"]
+	var actual_laws: Array[String] = []
+	for law: String in PhysicsLaws.active_laws:
+		actual_laws.append(law)
+	assert_eq(actual_laws, expected_laws, "PhysicsLaws.active_laws in Chapter 5 must equal ['mirror_angle', 'hero_mass', 'magnetic_field', 'gravity']")
+
+	var hero: HeroBall = chapter.call("get_hero") as HeroBall if chapter.has_method("get_hero") else null
+	var goal: GoalFlag = chapter.call("get_goal") as GoalFlag if chapter.has_method("get_goal") else null
+	var cam: Camera3D = chapter.call("get_camera") as Camera3D if chapter.has_method("get_camera") else null
+	assert_not_null(hero, "Chapter 5 must contain a HeroBall (get_hero() != null)")
+	assert_not_null(goal, "Chapter 5 must contain a GoalFlag (get_goal() != null)")
+	assert_not_null(cam, "Chapter 5 must contain a Camera3D (get_camera() != null)")
+
+	var counts: Dictionary = {
+		"erasers": 0,
+		"dominoes": 0,
+		"pendulums": 0,
+		"catapults": 0,
+		"checkpoints": 0,
+		"hazards": 0,
+		"friction_surfaces": 0,
+		"destructibles": 0,
+		"magnets": 0,
+		"metal_beams": 0,
+		"steel_balls": 0,
+		"laser_emitters": 0,
+		"optic_mirrors": 0,
+		"photo_sensor_gates": 0,
+	}
+	var meshes: Array[MeshInstance3D] = []
+	var friction_surfaces: Array[FrictionSurface] = []
+	var destructibles: Array[DestructibleBlock] = []
+	var invalid_transforms: Array[String] = []
+	var pressure_gates: Array[PressureGate] = []
+	_inspect_subtree(chapter, counts, meshes, friction_surfaces, destructibles, invalid_transforms, pressure_gates)
+
+	assert_true(int(counts["laser_emitters"]) >= 2, "Chapter 5 must have >= 2 LaserEmitter nodes (got %d)" % int(counts["laser_emitters"]))
+	assert_true(int(counts["optic_mirrors"]) >= 2, "Chapter 5 must have >= 2 OpticMirror nodes (got %d)" % int(counts["optic_mirrors"]))
+	assert_true(int(counts["photo_sensor_gates"]) >= 2, "Chapter 5 must have >= 2 PhotoSensorGate nodes (got %d)" % int(counts["photo_sensor_gates"]))
+	assert_true(destructibles.size() >= 2, "Chapter 5 must have >= 2 DestructibleBlock nodes (got %d)" % destructibles.size())
+	var high_threshold_blocks: int = 0
+	for block: DestructibleBlock in destructibles:
+		if block.break_impulse_threshold >= 34.0:
+			high_threshold_blocks += 1
+	assert_true(high_threshold_blocks >= 2, "Chapter 5 must have >= 2 DestructibleBlock nodes with break_impulse_threshold >= 34.0 (got %d)" % high_threshold_blocks)
+	assert_true(int(counts["magnets"]) >= 1, "Chapter 5 must have >= 1 MagnetCoil nodes (got %d)" % int(counts["magnets"]))
+	assert_true(int(counts["metal_beams"]) + int(counts["steel_balls"]) >= 1, "Chapter 5 must have >= 1 MetalBeam or SteelBall nodes")
+	assert_true(int(counts["checkpoints"]) >= 2, "Chapter 5 must have >= 2 CheckpointPin nodes (got %d)" % int(counts["checkpoints"]))
+	assert_true(int(counts["hazards"]) >= 2, "Chapter 5 must have >= 2 HazardStrip nodes (got %d)" % int(counts["hazards"]))
+	assert_eq(invalid_transforms.size(), 0, "Chapter 5 must have zero NaN/non-finite transforms: %s" % str(invalid_transforms))
+
+	assert_gt(float(meshes.size()), 0.0, "Chapter 5 must contain MeshInstance3D nodes")
+	var untextured_names: Array[String] = []
+	for mesh_node: MeshInstance3D in meshes:
+		var mat: Material = _get_effective_material(mesh_node)
+		var has_tex: bool = mat is StandardMaterial3D and (mat as StandardMaterial3D).albedo_texture != null
+		if not has_tex:
+			untextured_names.append(str(mesh_node.get_path()))
+	assert_eq(
+		untextured_names.size(),
+		0,
+		"Every MeshInstance3D in Chapter 5 must use a textured StandardMaterial3D; untextured: %s" % str(untextured_names)
+	)
+
+	# Initial settle check
+	for _i: int in range(15):
+		await tree.physics_frame
+	if hero != null:
+		assert_true(is_finite(hero.global_position.x) and is_finite(hero.global_position.y) and is_finite(hero.global_position.z), "Chapter 5 HeroBall position must remain finite after settle")
+		assert_gt(hero.global_position.y, hero.out_of_bounds_y, "Chapter 5 HeroBall must not fall out of bounds on settle")
+
+	# Anti-cheese 1: Zone1 PhotoSensorGate1 starts closed (DestructibleBlock blocks beam, mirror_angle=0)
+	var gate1: PhotoSensorGate = chapter.get_node_or_null("Zone1/PhotoSensorGate1") as PhotoSensorGate
+	var block1: DestructibleBlock = chapter.get_node_or_null("Zone1/Block1_1") as DestructibleBlock
+	assert_not_null(gate1, "Chapter 5 must contain Zone1/PhotoSensorGate1")
+	assert_not_null(block1, "Chapter 5 must contain Zone1/Block1_1")
+	if gate1 != null and block1 != null and hero != null:
+		assert_false(gate1.is_gate_open(), "PhotoSensorGate1 must start closed while Block1_1 blocks LaserEmitter1 and mirror_angle=0")
+
+		# Even with target mirror_angle=+35, blocked beam cannot open PhotoSensorGate1
+		PhysicsLaws.mirror_angle = 35.0
+		for _i: int in range(6):
+			await tree.physics_frame
+		assert_false(gate1.is_gate_open(), "PhotoSensorGate1 must remain closed while Block1_1 blocks the laser beam")
+
+		# Default m=2.0 HeroBall rolling into Block1_1 must NOT shatter it (threshold=34.0)
+		var shattered_z1: Dictionary = {"n": 0}
+		block1.shattered.connect(func(_pos: Vector3, _imp: float) -> void:
+			shattered_z1["n"] = int(shattered_z1["n"]) + 1
+		)
+		PhysicsLaws.hero_mass = 2.0
+		hero.linear_velocity = Vector3(6.2, 0.0, 0.0)
+		hero.angular_velocity = Vector3.ZERO
+		hero.global_position = Vector3(-14.2, 0.48, 0.0)
+		hero.previous_linear_velocity = Vector3(6.2, 0.0, 0.0)
+		hero.sleeping = false
+		for _i: int in range(25):
+			await tree.physics_frame
+		assert_eq(int(shattered_z1["n"]), 0, "Default m=2.0 HeroBall must NOT shatter Block1_1 (threshold=34.0)")
+
+		# Heavy m=9.0 HeroBall shatters Block1_1 -> clear beam + mirror_angle=+35.0 opens PhotoSensorGate1
+		PhysicsLaws.hero_mass = 9.0
+		hero.linear_velocity = Vector3(9.5, 0.0, 0.0)
+		hero.angular_velocity = Vector3.ZERO
+		hero.global_position = Vector3(-14.2, 0.48, 0.0)
+		hero.previous_linear_velocity = Vector3(9.5, 0.0, 0.0)
+		hero.sleeping = false
+		for _i: int in range(30):
+			await tree.physics_frame
+			if int(shattered_z1["n"]) > 0:
+				break
+		assert_true(int(shattered_z1["n"]) >= 1, "Heavy m=9.0 HeroBall must shatter Block1_1")
+
+		PhysicsLaws.mirror_angle = 35.0
+		for _i: int in range(8):
+			await tree.physics_frame
+		assert_true(gate1.is_gate_open(), "After breaking Block1_1 and setting mirror_angle=+35.0, reflected beam must open PhotoSensorGate1")
+
+	# Anti-cheese 2: Zone2 PhotoSensorGate2 starts closed due to SteelBall1; magnet + mirror_angle=-35.0 opens it
+	var gate2: PhotoSensorGate = chapter.get_node_or_null("Zone2/PhotoSensorGate2") as PhotoSensorGate
+	var steel1: MetalBody = chapter.get_node_or_null("Zone2/SteelBall1") as MetalBody
+	assert_not_null(gate2, "Chapter 5 must contain Zone2/PhotoSensorGate2")
+	assert_not_null(steel1, "Chapter 5 must contain Zone2/SteelBall1")
+	if gate2 != null and steel1 != null:
+		PhysicsLaws.magnetic_field = 0.0
+		PhysicsLaws.mirror_angle = -35.0
+		for _i: int in range(12):
+			await tree.physics_frame
+		assert_false(gate2.is_gate_open(), "PhotoSensorGate2 must stay closed while SteelBall1 blocks LaserEmitter2 beam")
+
+		# Enable magnetic attraction (B=+1.0) to lift SteelBall1 off the beam path
+		PhysicsLaws.magnetic_field = 1.0
+		for _i: int in range(38):
+			await tree.physics_frame
+		assert_true(gate2.is_gate_open(), "After MagnetCoil1 clears SteelBall1 (B=+1.0) at mirror_angle=-35.0, PhotoSensorGate2 must open")
+
+	# Verify contextual margin notes across Zone 2 and Zone 3 thresholds
+	if hero != null:
+		hero.linear_velocity = Vector3.ZERO
+		hero.angular_velocity = Vector3.ZERO
+		hero.global_position = Vector3(-16.6, 2.0, 0.0)
+		await tree.physics_frame
+		await tree.process_frame
+
+	var note_history: Array[String] = []
+	if chapter.has_signal("margin_note_changed"):
+		chapter.connect("margin_note_changed", func(note_text: String) -> void:
+			note_history.append(note_text)
+		)
+	if hero != null:
+		hero.linear_velocity = Vector3.ZERO
+		hero.angular_velocity = Vector3.ZERO
+		hero.global_position = Vector3(-3.5, 0.6, 0.0)
+		await tree.physics_frame
+		await tree.process_frame
+		hero.linear_velocity = Vector3.ZERO
+		hero.angular_velocity = Vector3.ZERO
+		hero.global_position = Vector3(7.5, 0.6, 0.0)
+		await tree.physics_frame
+		await tree.process_frame
+		assert_eq(note_history.size(), 2, "Chapter 5 must emit 2 margin_note_changed updates across Zone 2 and Zone 3")
+		if note_history.size() == 2:
+			assert_true(note_history[0] != note_history[1], "Chapter 5 margin notes in Zone 2 and Zone 3 must differ")
+
+	# Verify GoalFlag completion
+	var completion_data: Dictionary = {"emitted": false, "chapter_id": ""}
+	if chapter.has_signal("chapter_completed"):
+		chapter.connect("chapter_completed", func(cid: String, _elapsed: float, _stars: int) -> void:
+			completion_data["emitted"] = true
+			completion_data["chapter_id"] = cid
+		)
+	if hero != null and goal != null:
+		hero.linear_velocity = Vector3.ZERO
+		hero.angular_velocity = Vector3.ZERO
+		hero.global_position = goal.global_position + Vector3(0.0, 0.7, 0.0)
+		for _i: int in range(6):
+			await tree.physics_frame
+
+	assert_true(bool(completion_data["emitted"]), "Moving HeroBall onto Chapter 5 GoalFlag must emit chapter_completed")
+	assert_eq(str(completion_data["chapter_id"]), "chapter_5", "Chapter 5 chapter_completed must report 'chapter_5'")
+
+	DestructibleBlock.clear_all_debris()
+	chapter.queue_free()
+	await tree.process_frame
+	await tree.physics_frame
+	PhysicsLaws.reset_to_defaults()
+	if tree.root != null and tree.root.world_3d != null:
+		PhysicsLaws.apply_to_world(tree.root.world_3d)
+
+
+func _assert_font_safe_text(text: String, context_label: String) -> void:
+	var forbidden: Array[String] = ["→", "←", "↑", "▾", "▸", "∝", "★", "☆"]
+	for ch: String in forbidden:
+		assert_false(text.contains(ch), "%s must not contain unsupported glyph '%s'" % [context_label, ch])
+
+
 func _find_child_mesh(node: Node) -> MeshInstance3D:
 	for child: Node in node.get_children():
 		if child is MeshInstance3D:
@@ -636,6 +1083,16 @@ func _inspect_subtree(
 		destructibles.append(node as DestructibleBlock)
 	if node is MagnetCoil:
 		counts["magnets"] = int(counts.get("magnets", 0)) + 1
+	if node is FluidTank:
+		counts["fluid_tanks"] = int(counts.get("fluid_tanks", 0)) + 1
+	if node is BuoyantRaft:
+		counts["buoyant_rafts"] = int(counts.get("buoyant_rafts", 0)) + 1
+	if node is LaserEmitter:
+		counts["laser_emitters"] = int(counts.get("laser_emitters", 0)) + 1
+	if node is OpticMirror:
+		counts["optic_mirrors"] = int(counts.get("optic_mirrors", 0)) + 1
+	if node is PhotoSensorGate:
+		counts["photo_sensor_gates"] = int(counts.get("photo_sensor_gates", 0)) + 1
 	if node.name.begins_with("MetalBeam") or node.scene_file_path.ends_with("metal_beam.tscn"):
 		counts["metal_beams"] = int(counts.get("metal_beams", 0)) + 1
 	if node.name.begins_with("SteelBall") or node.scene_file_path.ends_with("steel_ball.tscn"):

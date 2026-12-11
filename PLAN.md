@@ -86,7 +86,7 @@
   - *Проверка:* валидация всех 15 материалов и 19 префабов без ошибок импорта.
 - [x] **Шаг 14 (`game-coder`):** Контроллеры `FluidTank`, `BuoyantRaft`, `LaserEmitter`, `OpticMirror`, `PhotoSensorGate`, добавление `[6] Плотность (ρ)` и `[7] Зеркала (θ)` в `GameHUD` + вектор выталкивания `FA` в `ForceVectorOverlay`.
   - *Проверка:* физические и оптические TDD-тесты в `tests/test_buoyancy_and_optics.gd`.
-- [ ] **Шаг 15 (`gamedesign-sound-integrator`):** Глава IV («§4. Плавучесть (Закон Архимеда)») и Глава V («§5. Оптика и Зеркала») с герметичными пазл-воротами и анти-чиз проверками в `tests/test_chapters.gd`.
+- [x] **Шаг 15 (`gamedesign-sound-integrator`):** Глава IV («§4. Плавучесть (Закон Архимеда)») и Глава V («§5. Оптика и Зеркала») с герметичными пазл-воротами и анти-чиз проверками в `tests/test_chapters.gd`.
   - *Проверка:* прохождение всех тестов сцен и анти-чиз проверок для Глав IV и V.
 - [ ] **Шаг 16 (`gamedesign-sound-integrator` + `game-coder`):** Финальная Глава VI («§6. Контрольная работа» — все 7 законов), расширение «Черновика» до 7 формул и 11 объектов, обновление Оглавления `MainMenu` под 6 глав и `ResultsModal` переходов `chapter_4 -> chapter_5 -> chapter_6 -> sandbox`.
   - *Проверка:* полное покрытие в `tests/test_chapters.gd`, `tests/test_sandbox.gd`, `tests/test_ui_and_save.gd`.
