@@ -191,19 +191,27 @@ func _wire_settings() -> void:
 
 
 func _on_card_pressed(chapter_id: String) -> void:
+	_play_ui_click()
 	chapter_selected.emit(chapter_id)
 
 
 func _on_mute_pressed() -> void:
-	var save_mgr: Node = _get_save_manager()
-	if save_mgr == null:
-		return
-	var current: bool = bool(save_mgr.call("get_setting", "muted", false))
-	save_mgr.call("set_setting", "muted", not current)
+	var audio_mgr: Node = _get_audio_manager()
+	if audio_mgr != null and audio_mgr.has_method("is_muted") and audio_mgr.has_method("set_muted"):
+		var next_muted: bool = not bool(audio_mgr.call("is_muted"))
+		audio_mgr.call("set_muted", next_muted)
+	else:
+		var save_mgr: Node = _get_save_manager()
+		if save_mgr == null:
+			return
+		var current: bool = bool(save_mgr.call("get_setting", "muted", false))
+		save_mgr.call("set_setting", "muted", not current)
+	_play_ui_click()
 	refresh_from_save()
 
 
 func _on_vectors_pressed() -> void:
+	_play_ui_click()
 	var save_mgr: Node = _get_save_manager()
 	if save_mgr == null:
 		return
@@ -213,6 +221,7 @@ func _on_vectors_pressed() -> void:
 
 
 func _on_touch_mode_pressed() -> void:
+	_play_ui_click()
 	var save_mgr: Node = _get_save_manager()
 	if save_mgr == null:
 		return
@@ -240,3 +249,15 @@ func _get_save_manager() -> Node:
 	if not is_inside_tree() or get_tree() == null:
 		return null
 	return get_tree().root.get_node_or_null("SaveManager")
+
+
+func _get_audio_manager() -> Node:
+	if not is_inside_tree() or get_tree() == null:
+		return null
+	return get_tree().root.get_node_or_null("AudioManager")
+
+
+func _play_ui_click() -> void:
+	var audio_mgr: Node = _get_audio_manager()
+	if audio_mgr != null and audio_mgr.has_method("play_sfx"):
+		audio_mgr.call("play_sfx", "ui_click")

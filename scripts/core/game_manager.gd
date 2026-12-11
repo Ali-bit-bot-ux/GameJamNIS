@@ -225,6 +225,7 @@ func _wire_ui_signals() -> void:
 
 
 func _on_main_menu_chapter_selected(chapter_id: String) -> void:
+	_play_ui_click()
 	load_chapter(chapter_id)
 
 
@@ -234,6 +235,7 @@ func _on_hud_vectors_toggled(enabled: bool) -> void:
 
 
 func _toggle_vectors_global() -> void:
+	_play_ui_click()
 	var next_val: bool = not _get_show_vectors_setting()
 	var save_mgr: Node = _get_save_manager()
 	if save_mgr != null and save_mgr.has_method("set_setting"):
@@ -259,6 +261,7 @@ func _on_chapter_completed(chapter_id: String, elapsed_time: float, stars: int) 
 
 
 func _on_results_next_requested() -> void:
+	_play_ui_click()
 	var next_id: String = str(NEXT_CHAPTER_MAP.get(_current_chapter_id, ""))
 	if next_id.is_empty():
 		return_to_menu()
@@ -267,6 +270,9 @@ func _on_results_next_requested() -> void:
 
 
 func _play_page_turn_transition() -> void:
+	var audio_mgr: Node = _get_audio_manager()
+	if audio_mgr != null and audio_mgr.has_method("play_sfx"):
+		audio_mgr.call("play_sfx", "page_turn")
 	if _page_turn_overlay == null or not is_inside_tree():
 		return
 	_kill_page_turn_tween()
@@ -300,3 +306,15 @@ func _get_save_manager() -> Node:
 	if not is_inside_tree() or get_tree() == null:
 		return null
 	return get_tree().root.get_node_or_null("SaveManager")
+
+
+func _get_audio_manager() -> Node:
+	if not is_inside_tree() or get_tree() == null:
+		return null
+	return get_tree().root.get_node_or_null("AudioManager")
+
+
+func _play_ui_click() -> void:
+	var audio_mgr: Node = _get_audio_manager()
+	if audio_mgr != null and audio_mgr.has_method("play_sfx"):
+		audio_mgr.call("play_sfx", "ui_click")

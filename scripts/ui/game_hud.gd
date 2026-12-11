@@ -595,6 +595,7 @@ func _on_law_slider_changed(new_val: float, law_name: String) -> void:
 
 
 func _on_preset_pressed(law_name: String, val: float) -> void:
+	_play_ui_click()
 	PhysicsLaws.set(law_name, val)
 
 
@@ -633,25 +634,30 @@ func _on_sandbox_item_changed(_item_id: String) -> void:
 
 
 func _on_catalog_btn_pressed(item_id: String) -> void:
+	_play_ui_click()
 	if _sandbox != null and is_instance_valid(_sandbox):
 		_sandbox.select_item(item_id)
 
 
 func _on_pause_pressed() -> void:
+	_play_ui_click()
 	if _sandbox != null and is_instance_valid(_sandbox):
 		_sandbox.toggle_simulation_paused()
 
 
 func _on_clear_pressed() -> void:
+	_play_ui_click()
 	if _sandbox != null and is_instance_valid(_sandbox):
 		_sandbox.clear_sheet()
 
 
 func _on_menu_pressed() -> void:
+	_play_ui_click()
 	menu_requested.emit()
 
 
 func _on_vectors_pressed() -> void:
+	_play_ui_click()
 	var save_mgr: Node = _get_save_manager()
 	var next_val: bool = true
 	if save_mgr != null and save_mgr.has_method("get_setting"):
@@ -662,22 +668,31 @@ func _on_vectors_pressed() -> void:
 
 
 func _on_mute_pressed() -> void:
-	var save_mgr: Node = _get_save_manager()
-	if save_mgr != null and save_mgr.has_method("get_setting"):
-		var current: bool = bool(save_mgr.call("get_setting", "muted", false))
-		save_mgr.call("set_setting", "muted", not current)
+	var audio_mgr: Node = _get_audio_manager()
+	if audio_mgr != null and audio_mgr.has_method("is_muted") and audio_mgr.has_method("set_muted"):
+		var next_muted: bool = not bool(audio_mgr.call("is_muted"))
+		audio_mgr.call("set_muted", next_muted)
+	else:
+		var save_mgr: Node = _get_save_manager()
+		if save_mgr != null and save_mgr.has_method("get_setting"):
+			var current: bool = bool(save_mgr.call("get_setting", "muted", false))
+			save_mgr.call("set_setting", "muted", not current)
+	_play_ui_click()
 	_refresh_settings_buttons()
 
 
 func _on_reset_laws_pressed() -> void:
+	_play_ui_click()
 	PhysicsLaws.reset_to_defaults()
 
 
 func _on_restart_pressed() -> void:
+	_play_ui_click()
 	restart_requested.emit()
 
 
 func _on_collapse_pressed() -> void:
+	_play_ui_click()
 	_formulas_collapsed = not _formulas_collapsed
 	if _laws_scroll != null:
 		_laws_scroll.visible = not _formulas_collapsed
@@ -739,3 +754,15 @@ func _get_save_manager() -> Node:
 	if not is_inside_tree() or get_tree() == null:
 		return null
 	return get_tree().root.get_node_or_null("SaveManager")
+
+
+func _get_audio_manager() -> Node:
+	if not is_inside_tree() or get_tree() == null:
+		return null
+	return get_tree().root.get_node_or_null("AudioManager")
+
+
+func _play_ui_click() -> void:
+	var audio_mgr: Node = _get_audio_manager()
+	if audio_mgr != null and audio_mgr.has_method("play_sfx"):
+		audio_mgr.call("play_sfx", "ui_click")

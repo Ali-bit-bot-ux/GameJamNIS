@@ -132,10 +132,7 @@ func spawn_at_world_pos(world_pos: Vector3, item_id: String = "") -> Node3D:
 	container.add_child(instance)
 	instance.global_position = clamped_pos
 
-	if instance is DestructibleBlock:
-		var block: DestructibleBlock = instance as DestructibleBlock
-		if not block.shattered.is_connected(_on_block_shattered):
-			block.shattered.connect(_on_block_shattered)
+	wire_dynamic_entity(instance)
 
 	if simulation_paused:
 		_freeze_bodies_recursive(instance, true)

@@ -90,12 +90,23 @@ func _apply_styles() -> void:
 
 
 func _on_next_pressed() -> void:
+	_play_ui_click()
 	next_requested.emit()
 
 
 func _on_replay_pressed() -> void:
+	_play_ui_click()
 	replay_requested.emit()
 
 
 func _on_menu_pressed() -> void:
+	_play_ui_click()
 	menu_requested.emit()
+
+
+func _play_ui_click() -> void:
+	if not is_inside_tree() or get_tree() == null:
+		return
+	var audio_mgr: Node = get_tree().root.get_node_or_null("AudioManager")
+	if audio_mgr != null and audio_mgr.has_method("play_sfx"):
+		audio_mgr.call("play_sfx", "ui_click")

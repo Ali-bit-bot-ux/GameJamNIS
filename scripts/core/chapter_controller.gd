@@ -41,6 +41,8 @@ var _active_margin_note: String = ""
 var _camera_base_pos: Vector3 = Vector3.ZERO
 var _trauma: float = 0.0
 var _hero_start_pos: Vector3 = Vector3.ZERO
+var _vfx: VFXManager = null
+var _last_magnetic_field: float = 0.0
 
 
 func _ready() -> void:
@@ -48,9 +50,17 @@ func _ready() -> void:
 	PhysicsLaws.reset_to_defaults()
 	PhysicsLaws.configure_for_chapter(chapter_id)
 	PhysicsLaws.apply_to_world(get_world_3d())
+	_last_magnetic_field = PhysicsLaws.magnetic_field
+
+	_vfx = VFXManager.new()
+	_vfx.name = "VFXManager"
+	add_child(_vfx)
 
 	_discover_scene_nodes(self)
 	_wire_scene_signals()
+
+	if not PhysicsLaws.laws_changed.is_connected(_on_laws_changed_audio):
+		PhysicsLaws.laws_changed.connect(_on_laws_changed_audio)
 
 	if _camera != null:
 		_camera_base_pos = _camera.global_position
@@ -58,6 +68,11 @@ func _ready() -> void:
 		_hero_start_pos = Vector3(_hero.global_position.x, _hero.global_position.y, 0.0)
 
 	_update_margin_note(true)
+
+
+func _exit_tree() -> void:
+	if PhysicsLaws.laws_changed.is_connected(_on_laws_changed_audio):
+		PhysicsLaws.laws_changed.disconnect(_on_laws_changed_audio)
 
 
 func _process(delta: float) -> void:
@@ -114,6 +129,31 @@ func get_camera() -> Camera3D:
 	return _camera
 
 
+## Returns the VFXManager child managing CPUParticles3D bursts for this chapter.
+func get_vfx_manager() -> VFXManager:
+	return _vfx
+
+
+## Connects audio and VFX signals on dynamically spawned entities (e.g. from SandboxController).
+func wire_dynamic_entity(node: Node) -> void:
+	if node == null:
+		return
+	if node is DestructibleBlock:
+		var block: DestructibleBlock = node as DestructibleBlock
+		if not block.shattered.is_connected(_on_block_shattered):
+			block.shattered.connect(_on_block_shattered)
+	elif node is BouncyEraser:
+		var eraser: BouncyEraser = node as BouncyEraser
+		if not eraser.bounced.is_connected(_on_eraser_bounced):
+			eraser.bounced.connect(_on_eraser_bounced)
+	elif node is CheckpointPin:
+		var cp: CheckpointPin = node as CheckpointPin
+		if not cp.checkpoint_reached.is_connected(_on_checkpoint_reached):
+			cp.checkpoint_reached.connect(_on_checkpoint_reached)
+	for child: Node in node.get_children():
+		wire_dynamic_entity(child)
+
+
 ## Returns elapsed gameplay time in seconds for the current attempt.
 func get_elapsed_time() -> float:
 	return _elapsed_time
@@ -168,10 +208,20 @@ func _wire_scene_signals() -> void:
 			_hero.out_of_bounds_triggered.connect(_on_hero_out_of_bounds)
 		if not _hero.impacted.is_connected(_on_hero_impacted):
 			_hero.impacted.connect(_on_hero_impacted)
+		if not _hero.jumped.is_connected(_on_hero_jumped):
+			_hero.jumped.connect(_on_hero_jumped)
 
 	for block: DestructibleBlock in _blocks:
 		if not block.shattered.is_connected(_on_block_shattered):
 			block.shattered.connect(_on_block_shattered)
+
+	for eraser: BouncyEraser in _erasers:
+		if not eraser.bounced.is_connected(_on_eraser_bounced):
+			eraser.bounced.connect(_on_eraser_bounced)
+
+	for cp: CheckpointPin in _checkpoints:
+		if not cp.checkpoint_reached.is_connected(_on_checkpoint_reached):
+			cp.checkpoint_reached.connect(_on_checkpoint_reached)
 
 
 func _update_camera(delta: float) -> void:
@@ -227,22 +277,81 @@ func _on_goal_reached() -> void:
 	if _completed:
 		return
 	_completed = true
+	var audio_mgr: Node = _get_audio_manager()
+	if audio_mgr != null and audio_mgr.has_method("play_sfx"):
+		audio_mgr.call("play_sfx", "victory")
+	if _vfx != null and is_instance_valid(_vfx):
+		var goal_pos: Vector3 = _goal.global_position if _goal != null else (_hero.global_position if _hero != null else Vector3.ZERO)
+		_vfx.spawn_victory_confetti(goal_pos + Vector3(0.0, 0.8, 0.0))
 	var stars: int = _compute_stars(_elapsed_time)
 	chapter_completed.emit(chapter_id, _elapsed_time, stars)
 
 
-func _on_block_shattered(_pos: Vector3, impulse: float) -> void:
+func _on_block_shattered(pos: Vector3, impulse: float) -> void:
+	var audio_mgr: Node = _get_audio_manager()
+	if audio_mgr != null and audio_mgr.has_method("play_shatter"):
+		audio_mgr.call("play_shatter", impulse)
+	if _vfx != null and is_instance_valid(_vfx):
+		_vfx.spawn_shatter_burst(pos, impulse)
 	var intensity: float = minf(0.65, maxf(0.0, impulse) * 0.015)
 	add_camera_shake(intensity)
 	camera_shake_requested.emit(intensity)
 
 
 func _on_hero_out_of_bounds(_pos: Vector3) -> void:
+	var audio_mgr: Node = _get_audio_manager()
+	if audio_mgr != null and audio_mgr.has_method("play_sfx"):
+		audio_mgr.call("play_sfx", "out_of_bounds")
 	out_of_bounds_notice.emit()
 
 
-func _on_hero_impacted(strength: float, _pos: Vector3) -> void:
+func _on_hero_impacted(strength: float, pos: Vector3) -> void:
+	var audio_mgr: Node = _get_audio_manager()
+	if audio_mgr != null and audio_mgr.has_method("play_impact"):
+		audio_mgr.call("play_impact", strength)
+	if _vfx != null and is_instance_valid(_vfx) and strength >= 4.0:
+		_vfx.spawn_dust_puff(pos, clampf(strength * 0.06, 0.65, 1.5))
 	if strength > STRONG_IMPACT_THRESHOLD:
 		var intensity: float = clampf((strength - STRONG_IMPACT_THRESHOLD) * 0.018, 0.08, 0.35)
 		add_camera_shake(intensity)
 		camera_shake_requested.emit(intensity)
+
+
+func _on_hero_jumped() -> void:
+	var audio_mgr: Node = _get_audio_manager()
+	if audio_mgr != null and audio_mgr.has_method("play_sfx"):
+		audio_mgr.call("play_sfx", "jump", -3.0, randf_range(0.96, 1.06))
+	if _vfx != null and is_instance_valid(_vfx) and _hero != null:
+		_vfx.spawn_dust_puff(_hero.global_position + Vector3(0.0, -0.35, 0.0), 0.75)
+
+
+func _on_eraser_bounced(strength: float, pos: Vector3) -> void:
+	var audio_mgr: Node = _get_audio_manager()
+	if audio_mgr != null and audio_mgr.has_method("play_bounce"):
+		audio_mgr.call("play_bounce", PhysicsLaws.elasticity)
+	if _vfx != null and is_instance_valid(_vfx):
+		_vfx.spawn_bounce_burst(pos, strength)
+
+
+func _on_checkpoint_reached(pos: Vector3) -> void:
+	var audio_mgr: Node = _get_audio_manager()
+	if audio_mgr != null and audio_mgr.has_method("play_sfx"):
+		audio_mgr.call("play_sfx", "checkpoint")
+	if _vfx != null and is_instance_valid(_vfx):
+		_vfx.spawn_checkpoint_sparkle(pos)
+
+
+func _on_laws_changed_audio() -> void:
+	var next_b: float = PhysicsLaws.magnetic_field
+	if absf(next_b - _last_magnetic_field) >= 0.04:
+		_last_magnetic_field = next_b
+		if absf(next_b) >= PhysicsLaws.MAGNETIC_EPSILON:
+			var audio_mgr: Node = _get_audio_manager()
+			if audio_mgr != null and audio_mgr.has_method("play_magnet"):
+				audio_mgr.call("play_magnet", next_b)
+
+
+func _get_audio_manager() -> Node:
+	if not is_inside_tree() or get_tree() == null:
+		return null
+	return get_tree().root.get_node_or_null("AudioManager")
