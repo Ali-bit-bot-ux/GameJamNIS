@@ -58,7 +58,7 @@ text = "Заново (R)"
 
 [node name="CollapseButton" type="Button" parent="TopBarPanel/TopBarFlow"]
 layout_mode = 2
-text = "Формулы ▾"
+text = "Формулы [-]"
 
 [node name="MarginNoteBanner" type="PanelContainer" parent="."]
 layout_mode = 1
@@ -191,12 +191,12 @@ theme_override_constants/separation = 12
 [node name="TouchLeftBtn" type="Button" parent="TouchControls/LeftPad"]
 custom_minimum_size = Vector2(72, 72)
 layout_mode = 2
-text = "←"
+text = "<"
 
 [node name="TouchRightBtn" type="Button" parent="TouchControls/LeftPad"]
 custom_minimum_size = Vector2(72, 72)
 layout_mode = 2
-text = "→"
+text = ">"
 
 [node name="RightPad" type="HBoxContainer" parent="TouchControls"]
 layout_mode = 1
@@ -216,4 +216,4 @@ mouse_filter = 2
 [node name="TouchJumpBtn" type="Button" parent="TouchControls/RightPad"]
 custom_minimum_size = Vector2(124, 72)
 layout_mode = 2
-text = "↑ Прыжок"
+text = "^ Прыжок"

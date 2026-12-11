@@ -8,7 +8,7 @@ signal menu_requested()
 signal restart_requested()
 signal vectors_toggled(enabled: bool)
 
-const NARROW_VIEWPORT_WIDTH: float = 920.0
+const NARROW_VIEWPORT_WIDTH: float = 960.0
 const OOB_TOAST_DURATION: float = 1.8
 
 const LAW_SPECS: Array[Dictionary] = [
@@ -125,6 +125,7 @@ var _catalog_buttons: Dictionary = {}
 
 var _syncing_ui: bool = false
 var _formulas_collapsed: bool = false
+var _user_toggled_collapse: bool = false
 var _oob_timer: float = 0.0
 var _left_held: bool = false
 var _right_held: bool = false
@@ -186,6 +187,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	var is_spawn_tap: bool = false
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.device == InputEvent.DEVICE_ID_EMULATION:
+			return
 		if mb.button_index == MOUSE_BUTTON_LEFT and mb.pressed:
 			pointer_pos = mb.position
 			is_spawn_tap = true
@@ -214,6 +217,7 @@ func bind_chapter(controller: ChapterController) -> void:
 	_hero = controller.get_hero() if controller != null and is_instance_valid(controller) else null
 	_left_held = false
 	_right_held = false
+	_push_touch_move()
 
 	if _oob_toast != null:
 		_oob_toast.visible = false
@@ -272,7 +276,15 @@ func get_sandbox_bar() -> Control:
 func update_responsive_layout(viewport_size: Vector2) -> void:
 	var width: float = viewport_size.x if viewport_size.x > 1.0 else 1280.0
 	var height: float = viewport_size.y if viewport_size.y > 1.0 else 720.0
-	var is_narrow: bool = width < NARROW_VIEWPORT_WIDTH
+	var effective_width: float = width
+	if DisplayServer.get_name() != "headless":
+		var win_w: float = float(DisplayServer.window_get_size().x)
+		if win_w > 1.0:
+			effective_width = minf(width, win_w)
+	var is_narrow: bool = effective_width < NARROW_VIEWPORT_WIDTH
+
+	if not _user_toggled_collapse:
+		_set_formulas_collapsed_state(is_narrow, false)
 
 	var touch_mode: String = "auto"
 	var save_mgr: Node = _get_save_manager()
@@ -280,7 +292,8 @@ func update_responsive_layout(viewport_size: Vector2) -> void:
 		touch_mode = str(save_mgr.call("get_setting", "touch_mode", "auto"))
 
 	if _touch_controls != null:
-		var show_touch: bool = (touch_mode == "on") or (touch_mode != "off" and is_narrow)
+		var has_touch: bool = OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
+		var show_touch: bool = (touch_mode == "on") or (touch_mode != "off" and (is_narrow or has_touch))
 		_touch_controls.visible = show_touch
 
 	if _sandbox_bar != null:
@@ -292,19 +305,22 @@ func update_responsive_layout(viewport_size: Vector2) -> void:
 			_sandbox_bar.offset_bottom = -10.0
 
 	if _margin_card != null:
-		var card_width: float = 264.0 if is_narrow else 330.0
+		var card_width: float = 252.0 if is_narrow else 330.0
 		_margin_card.offset_left = -card_width - 12.0
 		_margin_card.offset_right = -12.0
 		var top_offset: float = 84.0 if is_narrow else 60.0
 		_margin_card.offset_top = top_offset
-		var bottom_reserve: float = 104.0 if (_touch_controls != null and _touch_controls.visible) else 24.0
-		if _sandbox_bar != null and _sandbox_bar.visible:
-			bottom_reserve = absf(_sandbox_bar.offset_top) + 10.0
-		var max_card_h: float = maxf(160.0, height - top_offset - bottom_reserve)
-		_margin_card.offset_bottom = top_offset + max_card_h
+		if _formulas_collapsed:
+			_margin_card.offset_bottom = top_offset + 44.0
+		else:
+			var bottom_reserve: float = 104.0 if (_touch_controls != null and _touch_controls.visible) else 24.0
+			if _sandbox_bar != null and _sandbox_bar.visible:
+				bottom_reserve = absf(_sandbox_bar.offset_top) + 10.0
+			var max_card_h: float = maxf(160.0, height - top_offset - bottom_reserve)
+			_margin_card.offset_bottom = top_offset + max_card_h
 
 	if _note_banner != null:
-		var note_right: float = -288.0 if is_narrow else -356.0
+		var note_right: float = -276.0 if is_narrow else -356.0
 		_note_banner.offset_top = 84.0 if is_narrow else 60.0
 		_note_banner.offset_right = note_right
 
@@ -693,16 +709,18 @@ func _on_restart_pressed() -> void:
 
 func _on_collapse_pressed() -> void:
 	_play_ui_click()
-	_formulas_collapsed = not _formulas_collapsed
+	_user_toggled_collapse = true
+	_set_formulas_collapsed_state(not _formulas_collapsed, true)
+
+
+func _set_formulas_collapsed_state(collapsed: bool, relayout: bool) -> void:
+	_formulas_collapsed = collapsed
 	if _laws_scroll != null:
 		_laws_scroll.visible = not _formulas_collapsed
 	if _collapse_btn != null:
-		_collapse_btn.text = "Формулы ▸" if _formulas_collapsed else "Формулы ▾"
-	if _margin_card != null:
-		if _formulas_collapsed:
-			_margin_card.offset_bottom = _margin_card.offset_top + 48.0
-		else:
-			update_responsive_layout(get_viewport_rect().size)
+		_collapse_btn.text = "Формулы [+]" if _formulas_collapsed else "Формулы [-]"
+	if relayout:
+		update_responsive_layout(get_viewport_rect().size)
 
 
 func _on_save_settings_changed(_key: String, _value: Variant) -> void:

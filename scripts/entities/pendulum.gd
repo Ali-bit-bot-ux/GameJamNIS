@@ -28,7 +28,7 @@ func _exit_tree() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if _bob == null:
+	if _bob == null or _bob.freeze:
 		return
 	if absf(_bob.position.z) > 0.0001:
 		_bob.position.z = 0.0

@@ -121,6 +121,8 @@ func respawn_at_checkpoint() -> void:
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
 	previous_linear_velocity = Vector3.ZERO
+	_touch_move_axis = 0.0
+	_touch_jump_queued = false
 	_teleport_target = _checkpoint_pos
 	_pending_teleport = true
 	sleeping = false

@@ -330,6 +330,18 @@ func _test_destructible_block_impulse_and_debris_pool(tree: SceneTree) -> void:
 	assert_gt(float(active_after), 0.0, "Pool test must shatter blocks and produce active debris")
 	assert_true(active_after <= 40, "Global active debris count must remain <= MAX_DEBRIS_COUNT (40), got %d" % active_after)
 
+	var tracked_debris: Array[RigidBody3D] = []
+	for child: Node in arena_pool.get_children():
+		if child is RigidBody3D and (child as RigidBody3D).collision_layer == 16:
+			tracked_debris.append(child as RigidBody3D)
+	assert_gt(float(tracked_debris.size()), 1.0, "Pool test must have multiple tracked debris nodes before clear")
+
+	DestructibleBlock.clear_all_debris()
+	await tree.process_frame
+	assert_eq(_get_active_debris_count(), 0, "clear_all_debris must leave 0 active debris")
+	for d: RigidBody3D in tracked_debris:
+		assert_false(is_instance_valid(d), "clear_all_debris must free every pooled debris node without skipping")
+
 	await _cleanup_arena(tree, arena_pool)
 
 

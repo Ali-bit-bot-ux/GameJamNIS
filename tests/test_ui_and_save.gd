@@ -355,6 +355,32 @@ func _test_main_game_manager_flow(tree: SceneTree) -> void:
 		var prog: Dictionary = save_mgr.call("get_chapter_progress", "chapter_1")
 		assert_approx(float(prog.get("best_time", 0.0)), 19.4, 0.001, "SaveManager must store best_time 19.4 from chapter_completed")
 
+	# Switch to chapter_2, simulate block shatter + completion, then restart_current_chapter()
+	main_node.call("load_chapter", "chapter_2")
+	await tree.process_frame
+	var ch2: Node = main_node.call("get_current_chapter")
+	var initial_blocks: int = _count_destructible_blocks(ch2)
+	assert_gt(float(initial_blocks), 0.0, "chapter_2 must contain DestructibleBlock instances")
+	var first_block: Node = _find_first_destructible_block(ch2)
+	if first_block != null:
+		first_block.queue_free()
+		await tree.process_frame
+	assert_eq(_count_destructible_blocks(ch2), initial_blocks - 1, "Destroying a block must reduce count before restart")
+
+	if ch2 != null:
+		ch2.emit_signal("chapter_completed", "chapter_2", 22.0, 3)
+		await tree.process_frame
+	if results_modal != null:
+		assert_true(results_modal.visible, "ResultsModal must open when chapter_2 completes")
+
+	main_node.call("restart_current_chapter")
+	await tree.process_frame
+	if results_modal != null:
+		assert_false(results_modal.visible, "restart_current_chapter() must hide ResultsModal")
+	var restarted_ch2: Node = main_node.call("get_current_chapter")
+	assert_not_null(restarted_ch2, "restarted chapter_2 must be active")
+	assert_eq(_count_destructible_blocks(restarted_ch2), initial_blocks, "restart_current_chapter() must restore all DestructibleBlock instances")
+
 	# Return to menu cleanly
 	main_node.call("return_to_menu")
 	await tree.process_frame
@@ -427,3 +453,24 @@ func _find_vector_by_id(vectors: Array, target_id: String) -> Dictionary:
 			if str(dict.get("id", "")) == target_id:
 				return dict
 	return {}
+
+
+func _count_destructible_blocks(root: Node) -> int:
+	if root == null or not is_instance_valid(root):
+		return 0
+	var total: int = 1 if (root is DestructibleBlock and not root.is_queued_for_deletion()) else 0
+	for child: Node in root.get_children():
+		total += _count_destructible_blocks(child)
+	return total
+
+
+func _find_first_destructible_block(root: Node) -> Node:
+	if root == null or not is_instance_valid(root):
+		return null
+	if root is DestructibleBlock and not root.is_queued_for_deletion():
+		return root
+	for child: Node in root.get_children():
+		var found: Node = _find_first_destructible_block(child)
+		if found != null:
+			return found
+	return null

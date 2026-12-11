@@ -148,7 +148,7 @@ func is_law_active(law_name: String) -> bool:
 
 ## Computes 2.5D gravity force vector F_g = (0, -m * g, 0) for the given mass.
 func compute_gravity_force(mass: float) -> Vector3:
-	if is_nan(mass):
+	if not is_finite(mass):
 		return Vector3.ZERO
 	var safe_mass: float = maxf(0.0, mass)
 	return Vector3(0.0, -safe_mass * gravity, 0.0)
@@ -156,7 +156,7 @@ func compute_gravity_force(mass: float) -> Vector3:
 
 ## Computes scalar impact impulse p = m * |delta_v| clamped to >= 0.0.
 func compute_impact_impulse(mass: float, relative_speed: float) -> float:
-	if is_nan(mass) or is_nan(relative_speed):
+	if not is_finite(mass) or not is_finite(relative_speed):
 		return 0.0
 	return maxf(0.0, mass * absf(relative_speed))
 
@@ -188,7 +188,7 @@ func compute_magnetic_force(
 
 ## Constrains linear velocity to the XY plane and clamps speed to MAX_LINEAR_SPEED.
 func clamp_linear_velocity(vel: Vector3) -> Vector3:
-	if is_nan(vel.x) or is_nan(vel.y):
+	if not is_finite(vel.x) or not is_finite(vel.y):
 		return Vector3.ZERO
 	var xy: Vector2 = Vector2(vel.x, vel.y)
 	if xy.length_squared() > MAX_LINEAR_SPEED * MAX_LINEAR_SPEED:
@@ -243,7 +243,7 @@ func get_formula_readout(
 				mode = "отталкивание"
 			return {
 				"symbol": "B",
-				"formula": "F_B ∝ B · q / r² (%+.2f, %s)" % [magnetic_field, mode],
+				"formula": "F_B ~ B · q / r² (%+.2f, %s)" % [magnetic_field, mode],
 				"value_text": "%+.2f" % magnetic_field,
 				"unit": "Тл",
 			}
@@ -277,7 +277,7 @@ func apply_to_physics_material(material: PhysicsMaterial) -> void:
 
 
 func _clamp_finite(value: float, min_val: float, max_val: float, fallback: float) -> float:
-	if is_nan(value):
+	if not is_finite(value):
 		return fallback
 	return clampf(value, min_val, max_val)
 

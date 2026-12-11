@@ -28,6 +28,10 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 
 
+func _exit_tree() -> void:
+	_disconnect_sandbox_signals()
+
+
 func _process(_delta: float) -> void:
 	if _enabled and visible and _hero != null and is_instance_valid(_hero):
 		queue_redraw()

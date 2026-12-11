@@ -97,7 +97,7 @@ func refresh_from_save() -> void:
 			TextbookTheme.style_label(status_lbl, 14, TextbookTheme.COLOR_INK_TEXT)
 		else:
 			stamp_lbl.visible = false
-			status_lbl.text = "Свободный опыт" if cid == "sandbox" else "Открыть параграф →"
+			status_lbl.text = "Свободный опыт" if cid == "sandbox" else "Открыть параграф"
 			TextbookTheme.style_label(status_lbl, 14, TextbookTheme.COLOR_INK_MUTED)
 
 	var muted: bool = false

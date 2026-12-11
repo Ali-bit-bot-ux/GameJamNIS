@@ -27,12 +27,12 @@ static func get_active_debris_count() -> int:
 
 ## Immediately removes and frees all pooled debris bodies.
 static func clear_all_debris() -> void:
-	for debris: RigidBody3D in _active_debris:
+	while not _active_debris.is_empty():
+		var debris: RigidBody3D = _active_debris.pop_back()
 		if is_instance_valid(debris):
 			if debris.get_parent() != null:
 				debris.get_parent().remove_child(debris)
 			debris.queue_free()
-	_active_debris.clear()
 
 
 static func _prune_debris_pool() -> void:

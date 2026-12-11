@@ -85,7 +85,8 @@ func _process(delta: float) -> void:
 	if InputMap.has_action("reset_laws") and Input.is_action_just_pressed("reset_laws"):
 		PhysicsLaws.reset_to_defaults()
 	if InputMap.has_action("restart_level") and Input.is_action_just_pressed("restart_level"):
-		restart_chapter()
+		if get_tree() != null and get_tree().current_scene == self:
+			restart_chapter()
 
 
 ## Virtual restart hook: reloads current scene when running standalone, or resets state in-place.

@@ -202,10 +202,10 @@ static func format_time_short(seconds: float) -> String:
 	return "%.1f с" % clamped
 
 
-## Builds a 3-character star string using standard UTF-8 stars.
+## Builds a 3-character star string using font-safe ASCII symbols.
 static func format_stars(stars: int) -> String:
 	var count: int = clampi(stars, 0, 3)
 	var out: String = ""
 	for i: int in range(3):
-		out += "★" if i < count else "☆"
+		out += "*" if i < count else "."
 	return out

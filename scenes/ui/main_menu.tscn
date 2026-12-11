@@ -110,7 +110,7 @@ theme_override_constants/separation = 8
 [node name="StatusLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter1/CardVBox/BottomRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Открыть параграф →"
+text = "Открыть параграф"
 
 [node name="OpenButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter1/CardVBox/BottomRow"]
 layout_mode = 2
@@ -153,7 +153,7 @@ theme_override_constants/separation = 8
 [node name="StatusLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter2/CardVBox/BottomRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Открыть параграф →"
+text = "Открыть параграф"
 
 [node name="OpenButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter2/CardVBox/BottomRow"]
 layout_mode = 2
@@ -196,7 +196,7 @@ theme_override_constants/separation = 8
 [node name="StatusLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter3/CardVBox/BottomRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-text = "Открыть параграф →"
+text = "Открыть параграф"
 
 [node name="OpenButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter3/CardVBox/BottomRow"]
 layout_mode = 2

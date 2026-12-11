@@ -59,6 +59,8 @@ func _process(delta: float) -> void:
 
 	if not _in_menu and InputMap.has_action("toggle_vectors") and Input.is_action_just_pressed("toggle_vectors"):
 		_toggle_vectors_global()
+	if not _in_menu and InputMap.has_action("restart_level") and Input.is_action_just_pressed("restart_level"):
+		restart_current_chapter()
 
 
 ## Instantiates and activates the requested chapter or sandbox scene.
@@ -123,21 +125,13 @@ func return_to_menu() -> void:
 	_play_page_turn_transition()
 
 
-## Restarts the active chapter cleanly and hides ResultsModal.
+## Restarts the active chapter cleanly (restoring all destructible/dynamic props) and hides ResultsModal.
 func restart_current_chapter() -> void:
 	if _results_modal != null:
 		_results_modal.hide_modal()
 	if _current_chapter_id.is_empty():
 		return
-	if _current_chapter != null and is_instance_valid(_current_chapter):
-		_current_chapter.restart_chapter()
-		if _hud != null:
-			_hud.bind_chapter(_current_chapter)
-		if _vector_overlay != null:
-			_vector_overlay.bind_chapter(_current_chapter)
-			_vector_overlay.set_vectors_enabled(_get_show_vectors_setting())
-	else:
-		load_chapter(_current_chapter_id)
+	load_chapter(_current_chapter_id)
 
 
 ## Returns true when the Main Menu cover / table of contents is active.

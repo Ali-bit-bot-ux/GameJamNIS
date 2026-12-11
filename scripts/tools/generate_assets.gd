@@ -15,8 +15,8 @@ func _run() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(MAT_DIR))
 
 	var specs: Array[Dictionary] = [
-		{"tex": "paper_grid", "mat": "mat_paper_grid", "metallic": 0.0, "roughness": 0.88},
-		{"tex": "paper_lined", "mat": "mat_paper_lined", "metallic": 0.0, "roughness": 0.88},
+		{"tex": "paper_grid", "mat": "mat_paper_grid", "metallic": 0.0, "roughness": 0.96},
+		{"tex": "paper_lined", "mat": "mat_paper_lined", "metallic": 0.0, "roughness": 0.96},
 		{"tex": "wood_desk", "mat": "mat_wood_desk", "metallic": 0.0, "roughness": 0.65},
 		{"tex": "wood_ruler", "mat": "mat_wood_ruler", "metallic": 0.0, "roughness": 0.55},
 		{"tex": "brass_hero", "mat": "mat_brass_hero", "metallic": 0.86, "roughness": 0.26},
@@ -69,6 +69,7 @@ func _write_material_tres(
 		+ "albedo_texture = ExtResource(\"1\")\n"
 		+ "metallic = %.3f\n" % metallic
 		+ "roughness = %.3f\n" % roughness
+		+ ("metallic_specular = 0.050\n" if mat_name in ["mat_paper_grid", "mat_paper_lined"] else "")
 	)
 	var file: FileAccess = FileAccess.open(mat_path, FileAccess.WRITE)
 	if file == null:
@@ -140,28 +141,28 @@ func _gen_paper_grid() -> Image:
 			var ni: int = y * TEX_SIZE + x
 			var fiber: float = (float(n_fine[ni]) / 255.0 - 0.5) * 0.045
 			var warm: float = (float(n_broad[ni]) / 255.0 - 0.5) * 0.03
-			var r: float = 0.965 + fiber + warm
-			var g: float = 0.935 + fiber + warm * 0.8
-			var b: float = 0.855 + fiber + warm * 0.5
+			var r: float = 0.895 + fiber + warm
+			var g: float = 0.835 + fiber + warm * 0.8
+			var b: float = 0.715 + fiber + warm * 0.5
 
 			# 5mm light-blue grid lines (minor every 32px, major every 128px)
 			var is_major: bool = (x % 128 == 0) or (y % 128 == 0)
 			var is_minor: bool = (x % 32 == 0) or (y % 32 == 0)
 			if is_major:
-				r = lerpf(r, 0.55, 0.48)
-				g = lerpf(g, 0.72, 0.48)
-				b = lerpf(b, 0.88, 0.48)
+				r = lerpf(r, 0.42, 0.62)
+				g = lerpf(g, 0.58, 0.62)
+				b = lerpf(b, 0.78, 0.62)
 			elif is_minor:
-				r = lerpf(r, 0.65, 0.28)
-				g = lerpf(g, 0.80, 0.28)
-				b = lerpf(b, 0.92, 0.28)
+				r = lerpf(r, 0.52, 0.42)
+				g = lerpf(g, 0.66, 0.42)
+				b = lerpf(b, 0.84, 0.42)
 
 			# Vertical red teacher margin line at x = 68..70
 			if x >= 68 and x <= 70:
-				var alpha: float = 0.72 if x == 69 else 0.35
-				r = lerpf(r, 0.85, alpha)
-				g = lerpf(g, 0.24, alpha)
-				b = lerpf(b, 0.26, alpha)
+				var alpha: float = 0.82 if x == 69 else 0.45
+				r = lerpf(r, 0.80, alpha)
+				g = lerpf(g, 0.22, alpha)
+				b = lerpf(b, 0.22, alpha)
 
 			_set_rgb(bytes, x, y, r, g, b)
 	return Image.create_from_data(TEX_SIZE, TEX_SIZE, false, Image.FORMAT_RGB8, bytes)
@@ -176,16 +177,16 @@ func _gen_paper_lined() -> Image:
 			var ni: int = y * TEX_SIZE + x
 			var fiber: float = (float(n_fine[ni]) / 255.0 - 0.5) * 0.04
 			var blotch: float = (float(n_broad[ni]) / 255.0 - 0.5) * 0.025
-			var r: float = 0.97 + fiber + blotch
-			var g: float = 0.945 + fiber + blotch * 0.9
-			var b: float = 0.88 + fiber + blotch * 0.6
+			var r: float = 0.845 + fiber + blotch
+			var g: float = 0.795 + fiber + blotch * 0.9
+			var b: float = 0.695 + fiber + blotch * 0.6
 
 			# Horizontal notebook ruled lines every 32px
 			if y % 32 == 0 or y % 32 == 1:
-				var strength: float = 0.36 if y % 32 == 0 else 0.16
-				r = lerpf(r, 0.58, strength)
-				g = lerpf(g, 0.68, strength)
-				b = lerpf(b, 0.84, strength)
+				var strength: float = 0.52 if y % 32 == 0 else 0.24
+				r = lerpf(r, 0.40, strength)
+				g = lerpf(g, 0.54, strength)
+				b = lerpf(b, 0.75, strength)
 
 			# Subtle page edge shading near x = 0..16
 			if x < 16:

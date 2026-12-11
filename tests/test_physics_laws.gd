@@ -240,6 +240,10 @@ func _test_clamp_linear_velocity(laws: Object) -> void:
 	assert_approx(v_large.x, 32.0 * 0.6, 0.001, "Clamped velocity X preserves direction")
 	assert_approx(v_large.y, 32.0 * 0.8, 0.001, "Clamped velocity Y preserves direction")
 
+	assert_eq(laws.call("clamp_linear_velocity", Vector3(INF, 0.0, 0.0)), Vector3.ZERO, "INF velocity clamps to ZERO")
+	assert_eq(laws.call("compute_gravity_force", INF), Vector3.ZERO, "INF mass gravity force returns ZERO")
+	assert_approx(float(laws.call("compute_impact_impulse", INF, 5.0)), 0.0, 0.0001, "INF mass impact impulse returns 0.0")
+
 
 func _test_get_formula_readout(laws: Object) -> void:
 	laws.call("reset_to_defaults")

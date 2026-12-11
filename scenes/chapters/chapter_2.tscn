@@ -19,7 +19,7 @@ background_mode = 1
 background_color = Color(0.843137, 0.776471, 0.670588, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.909804, 0.862745, 0.784314, 1)
-ambient_light_energy = 0.65
+ambient_light_energy = 0.42
 
 [sub_resource type="BoxMesh" id="BoxMesh_side_wall"]
 size = Vector3(0.6, 12, 2)
@@ -86,7 +86,7 @@ star_time_2 = 60.0
 [node name="DeskLamp" type="DirectionalLight3D" parent="."]
 transform = Transform3D(0.882948, -0.314138, 0.348886, 0, 0.743145, 0.669131, -0.469472, -0.590808, 0.656158, 6, 14, 10)
 light_color = Color(1, 0.956863, 0.87451, 1)
-light_energy = 1.35
+light_energy = 0.82
 shadow_enabled = true
 shadow_bias = 0.03
 

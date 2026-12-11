@@ -6,4 +6,5 @@
 resource_name = "mat_paper_grid"
 albedo_texture = ExtResource("1")
 metallic = 0.000
-roughness = 0.880
+roughness = 0.960
+metallic_specular = 0.050
