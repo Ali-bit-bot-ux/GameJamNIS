@@ -1,0 +1,264 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/main_menu.gd" id="1"]
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="DimBackdrop" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.18, 0.13, 0.09, 0.34)
+
+[node name="ScrollContainer" type="ScrollContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="CenterMargin" type="MarginContainer" parent="ScrollContainer"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/margin_left = 24
+theme_override_constants/margin_top = 20
+theme_override_constants/margin_right = 24
+theme_override_constants/margin_bottom = 20
+
+[node name="CoverPanel" type="PanelContainer" parent="ScrollContainer/CenterMargin"]
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+size_flags_vertical = 4
+
+[node name="VBox" type="VBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="HeaderBox" type="VBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TitleLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/HeaderBox"]
+layout_mode = 2
+text = "Формулы на полях"
+horizontal_alignment = 1
+
+[node name="SubtitleLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/HeaderBox"]
+layout_mode = 2
+text = "Учебник физики, в который играют"
+horizontal_alignment = 1
+
+[node name="RedRule" type="ColorRect" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/HeaderBox"]
+custom_minimum_size = Vector2(0, 3)
+layout_mode = 2
+color = Color(0.788, 0.251, 0.22, 1)
+
+[node name="CardsGrid" type="GridContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 14
+theme_override_constants/v_separation = 14
+columns = 2
+
+[node name="CardChapter1" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
+custom_minimum_size = Vector2(320, 126)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CardVBox" type="VBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter1"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="TopRow" type="HBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter1/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter1/CardVBox/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "§1. Тяготение и Отскок"
+autowrap_mode = 2
+
+[node name="StampLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter1/CardVBox/TopRow"]
+visible = false
+layout_mode = 2
+text = "РЕШЕНО!"
+
+[node name="DescLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter1/CardVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+text = "Законы: g, e"
+autowrap_mode = 2
+
+[node name="BottomRow" type="HBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter1/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StatusLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter1/CardVBox/BottomRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Открыть параграф →"
+
+[node name="OpenButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter1/CardVBox/BottomRow"]
+layout_mode = 2
+text = "Открыть"
+
+[node name="CardChapter2" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
+custom_minimum_size = Vector2(320, 126)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CardVBox" type="VBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter2"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="TopRow" type="HBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter2/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter2/CardVBox/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "§2. Трение и Сокрушительный Импульс"
+autowrap_mode = 2
+
+[node name="StampLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter2/CardVBox/TopRow"]
+visible = false
+layout_mode = 2
+text = "РЕШЕНО!"
+
+[node name="DescLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter2/CardVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+text = "Законы: μ, m"
+autowrap_mode = 2
+
+[node name="BottomRow" type="HBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter2/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StatusLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter2/CardVBox/BottomRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Открыть параграф →"
+
+[node name="OpenButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter2/CardVBox/BottomRow"]
+layout_mode = 2
+text = "Открыть"
+
+[node name="CardChapter3" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
+custom_minimum_size = Vector2(320, 126)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CardVBox" type="VBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter3"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="TopRow" type="HBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter3/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter3/CardVBox/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "§3. Магнетизм и Цепная Реакция"
+autowrap_mode = 2
+
+[node name="StampLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter3/CardVBox/TopRow"]
+visible = false
+layout_mode = 2
+text = "РЕШЕНО!"
+
+[node name="DescLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter3/CardVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+text = "Законы: B + g, μ, m"
+autowrap_mode = 2
+
+[node name="BottomRow" type="HBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter3/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StatusLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter3/CardVBox/BottomRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Открыть параграф →"
+
+[node name="OpenButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter3/CardVBox/BottomRow"]
+layout_mode = 2
+text = "Открыть"
+
+[node name="CardSandbox" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
+custom_minimum_size = Vector2(320, 126)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CardVBox" type="VBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardSandbox"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="TopRow" type="HBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardSandbox/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardSandbox/CardVBox/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Черновик (Свободная песочница)"
+autowrap_mode = 2
+
+[node name="StampLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardSandbox/CardVBox/TopRow"]
+visible = false
+layout_mode = 2
+text = "РЕШЕНО!"
+
+[node name="DescLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardSandbox/CardVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+text = "Все 5 формул открыты"
+autowrap_mode = 2
+
+[node name="BottomRow" type="HBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardSandbox/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StatusLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardSandbox/CardVBox/BottomRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Свободный опыт"
+
+[node name="OpenButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardSandbox/CardVBox/BottomRow"]
+layout_mode = 2
+text = "Открыть"
+
+[node name="SettingsRow" type="HFlowContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 8
+alignment = 1
+
+[node name="MuteButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/SettingsRow"]
+layout_mode = 2
+text = "Звук: Вкл"
+
+[node name="VectorsButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/SettingsRow"]
+layout_mode = 2
+text = "Векторы сил: Вкл"
+
+[node name="TouchModeButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/SettingsRow"]
+layout_mode = 2
+text = "Тач-кнопки: Авто"

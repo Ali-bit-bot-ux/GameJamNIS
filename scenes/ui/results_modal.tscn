@@ -1,0 +1,84 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/results_modal.gd" id="1"]
+
+[node name="ResultsModal" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="DimRect" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.12, 0.09, 0.07, 0.58)
+
+[node name="CenterContainer" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ExamCard" type="PanelContainer" parent="CenterContainer"]
+custom_minimum_size = Vector2(400, 0)
+layout_mode = 2
+
+[node name="VBox" type="VBoxContainer" parent="CenterContainer/ExamCard"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="StampHolder" type="CenterContainer" parent="CenterContainer/ExamCard/VBox"]
+layout_mode = 2
+
+[node name="StampLabel" type="Label" parent="CenterContainer/ExamCard/VBox/StampHolder"]
+layout_mode = 2
+text = "РЕШЕНО!"
+horizontal_alignment = 1
+
+[node name="ChapterTitleLabel" type="Label" parent="CenterContainer/ExamCard/VBox"]
+layout_mode = 2
+text = "§1. Тяготение и Отскок"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="StarsLabel" type="Label" parent="CenterContainer/ExamCard/VBox"]
+layout_mode = 2
+text = "★★★"
+horizontal_alignment = 1
+
+[node name="TimeLabel" type="Label" parent="CenterContainer/ExamCard/VBox"]
+layout_mode = 2
+text = "Время: 0.0 с"
+horizontal_alignment = 1
+
+[node name="BestTimeLabel" type="Label" parent="CenterContainer/ExamCard/VBox"]
+layout_mode = 2
+text = "Лучшее время: 0.0 с"
+horizontal_alignment = 1
+
+[node name="ButtonsRow" type="HFlowContainer" parent="CenterContainer/ExamCard/VBox"]
+layout_mode = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 8
+alignment = 1
+
+[node name="NextButton" type="Button" parent="CenterContainer/ExamCard/VBox/ButtonsRow"]
+layout_mode = 2
+text = "Следующая глава"
+
+[node name="ReplayButton" type="Button" parent="CenterContainer/ExamCard/VBox/ButtonsRow"]
+layout_mode = 2
+text = "Переиграть"
+
+[node name="MenuButton" type="Button" parent="CenterContainer/ExamCard/VBox/ButtonsRow"]
+layout_mode = 2
+text = "Оглавление"

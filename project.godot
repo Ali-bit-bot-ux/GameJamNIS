@@ -17,6 +17,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 [autoload]
 
 PhysicsLaws="*res://scripts/core/physics_laws.gd"
+SaveManager="*res://scripts/core/save_manager.gd"
 
 [display]
 

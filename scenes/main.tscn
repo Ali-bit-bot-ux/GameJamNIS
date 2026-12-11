@@ -1,3 +1,77 @@
-[gd_scene format=3]
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/game_manager.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/book_spread.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/hero_ball.tscn" id="3"]
+[ext_resource type="Script" path="res://scripts/ui/force_vector_overlay.gd" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/ui/main_menu.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://scenes/ui/game_hud.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://scenes/ui/results_modal.tscn" id="7"]
+
+[sub_resource type="Environment" id="Environment_menu"]
+background_mode = 1
+background_color = Color(0.843137, 0.776471, 0.670588, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.909804, 0.862745, 0.784314, 1)
+ambient_light_energy = 0.68
 
 [node name="Main" type="Node"]
+script = ExtResource("1")
+
+[node name="MenuBackdrop3D" type="Node3D" parent="."]
+
+[node name="BookSpread" parent="MenuBackdrop3D" instance=ExtResource("2")]
+
+[node name="DeskLamp" type="DirectionalLight3D" parent="MenuBackdrop3D"]
+transform = Transform3D(0.882948, -0.314138, 0.348886, 0, 0.743145, 0.669131, -0.469472, -0.590808, 0.656158, 6, 14, 10)
+light_color = Color(1, 0.956863, 0.87451, 1)
+light_energy = 1.35
+shadow_enabled = true
+shadow_bias = 0.03
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="MenuBackdrop3D"]
+environment = SubResource("Environment_menu")
+
+[node name="MenuCamera" type="Camera3D" parent="MenuBackdrop3D"]
+transform = Transform3D(1, 0, 0, 0, 0.951057, 0.309017, 0, -0.309017, 0.951057, 0, 5.4, 16.5)
+current = true
+fov = 42.0
+
+[node name="MenuHeroBall" parent="MenuBackdrop3D" instance=ExtResource("3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
+freeze = true
+freeze_mode = 1
+
+[node name="ChapterHost" type="Node3D" parent="."]
+
+[node name="UILayer" type="CanvasLayer" parent="."]
+layer = 10
+
+[node name="ForceVectorOverlay" type="Control" parent="UILayer"]
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("4")
+
+[node name="MainMenu" parent="UILayer" instance=ExtResource("5")]
+
+[node name="GameHUD" parent="UILayer" instance=ExtResource("6")]
+visible = false
+
+[node name="ResultsModal" parent="UILayer" instance=ExtResource("7")]
+visible = false
+
+[node name="PageTurnOverlay" type="ColorRect" parent="UILayer"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.968627, 0.933333, 0.862745, 1)
