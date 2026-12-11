@@ -37,6 +37,9 @@ Generated deterministically via `res://scripts/tools/generate_assets.gd`.
 | `steel_metal.png` | `512x512` | `mat_steel_metal.tres` | `0.90` | `0.30` | Brushed steel plating with machined seams & rivets |
 | `book_cover.png` | `512x512` | `mat_book_cover.tres` | `0.05` | `0.80` | Deep navy woven cloth hardcover with gold foil border |
 | `flag_red.png` | `512x512` | `mat_flag_red.tres` | `0.00` | `0.78` | Woven crimson fabric pennant with stitched gold trim |
+| `water_ink.png` | `512x512` | `mat_water_ink.tres` | `0.00` | `0.14` | Translucent watercolor turquoise fluid ripples (`transparency = 1`, `cull_mode = 2`, `albedo_color = Color(0.32, 0.72, 0.88, 0.48)`) |
+| `mirror_glass.png` | `512x512` | `mat_mirror_glass.tres` | `0.92` | `0.08` | Silver-cyan brushed optical mirror with diagonal specular reflection streaks |
+| `laser_ruby.png` | `512x512` | `mat_laser_ruby.tres` | `0.00` | `0.18` | Deep ruby crystal with crimson emission (`emission = Color(0.95, 0.14, 0.16, 1.0)`, `emission_energy_multiplier = 1.6`) |
 
 ---
 
@@ -159,3 +162,54 @@ Generated deterministically via `res://scripts/tools/generate_assets.gd`.
   - `StatusLamp` (`MeshInstance3D`): `CylinderMesh(r = 0.08..0.09, h = 0.12)` at `(0.7, 0.24, 0.45)`, duplicated `mat_flag_red.tres` (red closed / green-gold open)
   - `PlateArea` (`Area3D`, layer `32`, mask `6`) at `(0, 0.45, 0)`: `BoxShape3D(1.5 x 0.7 x 1.1)`
   - `GateDoor` (`StaticBody3D`, layer `1`, mask `0`) at `gate_offset` (`(2.2, 1.7, 0)`): `DoorMesh` (`0.55 x 3.4 x 1.4`, `mat_crate_wood.tres`), `DoorTrimTop`/`DoorTrimBottom` (`mat_brass_hero.tres`), `CollisionShape3D` (`BoxShape3D` matching `gate_size`)
+
+### `fluid_tank.tscn`
+- **Root:** `FluidTank` (`Area3D`, layer `32`, mask `6`)
+- **Pivot:** Tank center `(0, 0, 0)`
+- **Dimensions & Parts:**
+  - `WaterMesh` (`MeshInstance3D`): `BoxMesh(6.0 x 4.0 x 1.3)` at `(0, 0, 0)` (`mat_water_ink.tres`)
+  - `TankFrame` (`Node3D` decorative non-colliding frame posts & bottom trim for free top/side entry):
+    - `BottomTrim`: `6.12 x 0.12 x 1.38` at `(0, -2.06, 0)` (`mat_wood_desk.tres`)
+    - `LeftPost` / `RightPost`: `0.12 x 4.12 x 0.16` at `(±3.06, 0, 0.68)` (`mat_brass_hero.tres`)
+    - `BackRim`: `6.12 x 0.12 x 0.12` at `(0, 2.04, -0.68)` (`mat_brass_hero.tres`)
+  - `CollisionShape3D`: `BoxShape3D(6.0 x 4.0 x 1.4)` at `(0, 0, 0)`
+
+### `buoyant_raft.tscn`
+- **Root:** `BuoyantRaft` (`RigidBody3D`, layer `4`, mask `15`, `mass = 2.2`, `axis_lock_linear_z/angular_x/angular_y = true`)
+- **Pivot:** Raft center `(0, 0, 0)`
+- **Dimensions & Parts:**
+  - `CollisionShape3D`: `BoxShape3D(2.6 x 0.34 x 1.0)`
+  - `PlankTop` / `PlankBot`: `2.6 x 0.10 x 0.96` at `(0, ±0.12, 0)` (`mat_wood_ruler.tres`)
+  - `PlankMid`: `2.56 x 0.08 x 0.90` at `(0, 0, 0)` (`mat_wood_ruler.tres`, `0.03` vertical & Z recess)
+  - `StrapL` / `StrapR`: `0.18 x 0.36 x 1.02` at `(±0.85, 0, 0)` (`mat_brass_hero.tres`)
+
+### `laser_emitter.tscn`
+- **Root:** `LaserEmitter` (`StaticBody3D`, layer `1`, mask `0`)
+- **Pivot:** Base bottom center `(0, 0, 0)`
+- **Dimensions & Parts:**
+  - `BaseMount`: `1.0 x 0.20 x 0.9` at `(0, 0.10, 0)` (`mat_wood_desk.tres`)
+  - `CradlePost`: `0.32 x 0.22 x 0.44` at `(-0.08, 0.25, 0)` (`mat_steel_metal.tres`)
+  - `BrassBarrel`: `CylinderMesh(r = 0.16..0.18, h = 0.96)` rotated along X at `(0.04, 0.42, 0)` (`mat_brass_hero.tres`)
+  - `CopperFins`: `CylinderMesh(r = 0.22, h = 0.36)` rotated along X at `(-0.12, 0.42, 0)` (`mat_copper_coil.tres`)
+  - `RubyLens`: `CylinderMesh(r = 0.11..0.13, h = 0.18)` rotated along X at `(0.58, 0.42, 0)` (`mat_laser_ruby.tres`)
+  - `BeamContainer` (`Node3D`) at `(0.62, 0.42, 0)`
+  - `CollisionShape3D`: `BoxShape3D(1.1 x 0.8 x 0.9)` at `(0, 0.4, 0)`
+
+### `optic_mirror.tscn`
+- **Root:** `OpticMirror` (`StaticBody3D`, layer `1`, mask `0`)
+- **Pivot:** Rotation hub center `(0, 0, 0)`
+- **Dimensions & Parts:**
+  - `MountBase`: `0.7 x 0.24 x 0.7` at `(0, -0.45, 0)` (`mat_wood_desk.tres`), `StandPost`: `CylinderMesh(r = 0.09..0.11, h = 0.30)` at `(0, -0.24, 0)` (`mat_steel_metal.tres`), `PivotHub`: `CylinderMesh(r = 0.14, h = 1.12)` along Z at `(0, 0, 0)` (`mat_brass_hero.tres`), `CollisionShape3D`: `BoxShape3D(0.5 x 0.24 x 0.6)` at `(0, -0.45, 0)`
+  - `MirrorHead` (`Node3D` at `(0, 0, 0)`):
+    - `MirrorGlass`: `1.8 x 0.14 x 1.0` at `(0, 0.04, 0)` (`mat_mirror_glass.tres`)
+    - `MirrorBacking`: `1.84 x 0.10 x 1.04` at `(0, -0.09, 0)` (`mat_wood_desk.tres`)
+    - `MirrorCollider` (`StaticBody3D`, layer `1`, mask `0`): `BoxShape3D(1.8 x 0.24 x 1.0)` at `(0, 0, 0)` (rotates with `MirrorHead`)
+
+### `photo_sensor_gate.tscn`
+- **Root:** `PhotoSensorGate` (`Node3D`)
+- **Pivot:** Sensor base bottom center `(0, 0, 0)`
+- **Dimensions & Parts:**
+  - `SensorMount` (`StaticBody3D`, layer `1`, mask `0`) at `(0, 0.45, 0)`: `BoxMesh(0.95 x 0.9 x 0.95)` (`mat_wood_desk.tres`) + `CollisionShape3D`
+  - `SensorLens` (`StaticBody3D`, layer `1`, mask `0`) at `(0, 1.05, 0)`: `BoxMesh(0.8 x 0.8 x 0.9)` (`mat_mirror_glass.tres`) + `BoxShape3D(0.8 x 0.8 x 1.0)`
+  - `StatusLamp` (`MeshInstance3D`) at `(0, 1.60, 0.35)`: `CylinderMesh(r = 0.09..0.11, h = 0.30)` (`mat_flag_red.tres`)
+  - `GateDoor` (`StaticBody3D`, layer `1`, mask `0`) at `(2.2, 1.7, 0)`: `DoorMesh` (`0.55 x 3.4 x 1.4`, `mat_crate_wood.tres`), `DoorTrimTop`/`DoorTrimBottom` (`0.61 x 0.14 x 1.46`, `mat_brass_hero.tres`), `CollisionShape3D` (`BoxShape3D(0.55 x 3.4 x 1.4)`)

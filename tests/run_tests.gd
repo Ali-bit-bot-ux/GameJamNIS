@@ -27,6 +27,11 @@ func _execute() -> void:
 			continue
 
 		var gd_script: GDScript = script_res as GDScript
+		if not gd_script.can_instantiate():
+			printerr("[FAIL] %s: GDScript cannot be instantiated (compile/parse error)" % file_path)
+			suites_failed += 1
+			total_failed += 1
+			continue
 		var instance: Variant = gd_script.new()
 		if not (instance is TestCase):
 			printerr("[FAIL] %s: must extend TestCase" % file_path)

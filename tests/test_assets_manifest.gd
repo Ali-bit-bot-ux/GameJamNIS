@@ -13,6 +13,9 @@ const MATERIAL_PATHS: Array[String] = [
 	"res://resources/materials/mat_steel_metal.tres",
 	"res://resources/materials/mat_book_cover.tres",
 	"res://resources/materials/mat_flag_red.tres",
+	"res://resources/materials/mat_water_ink.tres",
+	"res://resources/materials/mat_mirror_glass.tres",
+	"res://resources/materials/mat_laser_ruby.tres",
 ]
 
 const PREFAB_PATHS: Array[String] = [
@@ -30,6 +33,11 @@ const PREFAB_PATHS: Array[String] = [
 	"res://scenes/prefabs/goal_flag.tscn",
 	"res://scenes/prefabs/hazard_strip.tscn",
 	"res://scenes/prefabs/pressure_gate.tscn",
+	"res://scenes/prefabs/fluid_tank.tscn",
+	"res://scenes/prefabs/buoyant_raft.tscn",
+	"res://scenes/prefabs/laser_emitter.tscn",
+	"res://scenes/prefabs/optic_mirror.tscn",
+	"res://scenes/prefabs/photo_sensor_gate.tscn",
 ]
 
 const RIGIDBODY_PREFABS: Array[String] = [
@@ -40,6 +48,7 @@ const RIGIDBODY_PREFABS: Array[String] = [
 	"res://scenes/prefabs/pendulum.tscn",
 	"res://scenes/prefabs/metal_beam.tscn",
 	"res://scenes/prefabs/steel_ball.tscn",
+	"res://scenes/prefabs/buoyant_raft.tscn",
 ]
 
 
@@ -57,6 +66,15 @@ func _test_materials() -> void:
 		if res is StandardMaterial3D:
 			var std_mat: StandardMaterial3D = res as StandardMaterial3D
 			assert_not_null(std_mat.albedo_texture, "Material must have albedo_texture: %s" % mat_path)
+			if mat_path.ends_with("mat_water_ink.tres"):
+				assert_eq(std_mat.transparency, BaseMaterial3D.TRANSPARENCY_ALPHA, "mat_water_ink must use alpha transparency")
+				assert_eq(std_mat.cull_mode, BaseMaterial3D.CULL_DISABLED, "mat_water_ink must use CULL_DISABLED")
+			elif mat_path.ends_with("mat_mirror_glass.tres"):
+				assert_gt(std_mat.metallic, 0.89, "mat_mirror_glass must be high metallic")
+				assert_lt(std_mat.roughness, 0.12, "mat_mirror_glass must be low roughness")
+			elif mat_path.ends_with("mat_laser_ruby.tres"):
+				assert_true(std_mat.emission_enabled, "mat_laser_ruby must enable emission")
+				assert_gt(std_mat.emission_energy_multiplier, 1.4, "mat_laser_ruby emission energy multiplier >= 1.5")
 
 
 func _test_prefabs() -> void:
@@ -148,6 +166,75 @@ func _test_prefabs() -> void:
 			for mesh_node: MeshInstance3D in meshes:
 				var m: Material = _get_effective_material(mesh_node)
 				assert_true(m is StandardMaterial3D and (m as StandardMaterial3D).albedo_texture != null, "PressureGate mesh %s must have textured StandardMaterial3D" % mesh_node.name)
+
+		if prefab_path.ends_with("fluid_tank.tscn"):
+			assert_true(instance is Area3D, "FluidTank root should be Area3D")
+			if instance is Area3D:
+				assert_eq((instance as Area3D).collision_layer, 32, "FluidTank layer should be 32")
+				assert_eq((instance as Area3D).collision_mask, 6, "FluidTank mask should be 6")
+			assert_not_null(instance.get_node_or_null("WaterMesh"), "FluidTank must contain WaterMesh")
+			assert_not_null(instance.get_node_or_null("TankFrame"), "FluidTank must contain TankFrame")
+			for mesh_node: MeshInstance3D in meshes:
+				var m: Material = _get_effective_material(mesh_node)
+				assert_true(m is StandardMaterial3D and (m as StandardMaterial3D).albedo_texture != null, "FluidTank mesh %s must have textured StandardMaterial3D" % mesh_node.name)
+
+		if prefab_path.ends_with("buoyant_raft.tscn"):
+			assert_true(instance is RigidBody3D, "BuoyantRaft root should be RigidBody3D")
+			if instance is RigidBody3D:
+				var raft_rb: RigidBody3D = instance as RigidBody3D
+				assert_eq(raft_rb.collision_layer, 4, "BuoyantRaft layer should be 4")
+				assert_eq(raft_rb.collision_mask, 15, "BuoyantRaft mask should be 15")
+				assert_approx(raft_rb.mass, 2.2, 0.01, "BuoyantRaft mass should be 2.2")
+			for mesh_node: MeshInstance3D in meshes:
+				var m: Material = _get_effective_material(mesh_node)
+				assert_true(m is StandardMaterial3D and (m as StandardMaterial3D).albedo_texture != null, "BuoyantRaft mesh %s must have textured StandardMaterial3D" % mesh_node.name)
+
+		if prefab_path.ends_with("laser_emitter.tscn"):
+			assert_true(instance is StaticBody3D, "LaserEmitter root should be StaticBody3D")
+			if instance is StaticBody3D:
+				assert_eq((instance as StaticBody3D).collision_layer, 1, "LaserEmitter layer should be 1")
+				assert_eq((instance as StaticBody3D).collision_mask, 0, "LaserEmitter mask should be 0")
+			assert_not_null(instance.get_node_or_null("BeamContainer"), "LaserEmitter must contain BeamContainer")
+			assert_not_null(instance.get_node_or_null("RubyLens"), "LaserEmitter must contain RubyLens")
+			for mesh_node: MeshInstance3D in meshes:
+				var m: Material = _get_effective_material(mesh_node)
+				assert_true(m is StandardMaterial3D and (m as StandardMaterial3D).albedo_texture != null, "LaserEmitter mesh %s must have textured StandardMaterial3D" % mesh_node.name)
+
+		if prefab_path.ends_with("optic_mirror.tscn"):
+			assert_true(instance is StaticBody3D, "OpticMirror root should be StaticBody3D")
+			if instance is StaticBody3D:
+				assert_eq((instance as StaticBody3D).collision_layer, 1, "OpticMirror layer should be 1")
+				assert_eq((instance as StaticBody3D).collision_mask, 0, "OpticMirror mask should be 0")
+			var mirror_head: Node = instance.get_node_or_null("MirrorHead")
+			assert_not_null(mirror_head, "OpticMirror must contain MirrorHead")
+			if mirror_head != null:
+				var mirror_col: Node = mirror_head.get_node_or_null("MirrorCollider")
+				assert_true(mirror_col is StaticBody3D, "MirrorHead must contain MirrorCollider StaticBody3D")
+				if mirror_col is StaticBody3D:
+					assert_eq((mirror_col as StaticBody3D).collision_layer, 1, "MirrorCollider layer should be 1")
+					assert_eq((mirror_col as StaticBody3D).collision_mask, 0, "MirrorCollider mask should be 0")
+					var col_shape: Node = mirror_col.get_node_or_null("CollisionShape3D")
+					assert_true(col_shape is CollisionShape3D, "MirrorCollider must contain CollisionShape3D")
+			for mesh_node: MeshInstance3D in meshes:
+				var m: Material = _get_effective_material(mesh_node)
+				assert_true(m is StandardMaterial3D and (m as StandardMaterial3D).albedo_texture != null, "OpticMirror mesh %s must have textured StandardMaterial3D" % mesh_node.name)
+
+		if prefab_path.ends_with("photo_sensor_gate.tscn"):
+			assert_true(instance is Node3D, "PhotoSensorGate root should be Node3D")
+			var sensor_mount: Node = instance.get_node_or_null("SensorMount")
+			assert_true(sensor_mount is StaticBody3D, "PhotoSensorGate must contain SensorMount StaticBody3D")
+			var sensor_lens: Node = instance.get_node_or_null("SensorLens")
+			assert_true(sensor_lens is StaticBody3D, "PhotoSensorGate must contain SensorLens StaticBody3D")
+			assert_true(instance.get_node_or_null("StatusLamp") is MeshInstance3D, "PhotoSensorGate must contain StatusLamp MeshInstance3D")
+			var gate_door: Node = instance.get_node_or_null("GateDoor")
+			assert_true(gate_door is StaticBody3D, "PhotoSensorGate must contain GateDoor StaticBody3D")
+			if gate_door is StaticBody3D:
+				assert_eq((gate_door as StaticBody3D).collision_layer, 1, "GateDoor layer should be 1")
+				assert_eq((gate_door as StaticBody3D).collision_mask, 0, "GateDoor mask should be 0")
+				assert_true(gate_door.get_node_or_null("CollisionShape3D") is CollisionShape3D, "GateDoor must contain CollisionShape3D")
+			for mesh_node: MeshInstance3D in meshes:
+				var m: Material = _get_effective_material(mesh_node)
+				assert_true(m is StandardMaterial3D and (m as StandardMaterial3D).albedo_texture != null, "PhotoSensorGate mesh %s must have textured StandardMaterial3D" % mesh_node.name)
 
 		temp_root.remove_child(instance)
 		instance.free()

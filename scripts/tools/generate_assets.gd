@@ -27,6 +27,30 @@ func _run() -> void:
 		{"tex": "steel_metal", "mat": "mat_steel_metal", "metallic": 0.90, "roughness": 0.30},
 		{"tex": "book_cover", "mat": "mat_book_cover", "metallic": 0.05, "roughness": 0.80},
 		{"tex": "flag_red", "mat": "mat_flag_red", "metallic": 0.0, "roughness": 0.78},
+		{
+			"tex": "water_ink",
+			"mat": "mat_water_ink",
+			"metallic": 0.0,
+			"roughness": 0.14,
+			"transparency": 1,
+			"cull_mode": 2,
+			"albedo_color": Color(0.32, 0.72, 0.88, 0.48),
+		},
+		{
+			"tex": "mirror_glass",
+			"mat": "mat_mirror_glass",
+			"metallic": 0.92,
+			"roughness": 0.08,
+		},
+		{
+			"tex": "laser_ruby",
+			"mat": "mat_laser_ruby",
+			"metallic": 0.0,
+			"roughness": 0.18,
+			"emission_enabled": true,
+			"emission": Color(0.95, 0.14, 0.16, 1.0),
+			"emission_energy_multiplier": 1.6,
+		},
 	]
 
 	for spec: Dictionary in specs:
@@ -45,8 +69,7 @@ func _run() -> void:
 			mat_path,
 			mat_name,
 			png_path,
-			float(spec["metallic"]),
-			float(spec["roughness"])
+			spec
 		)
 
 	var elapsed: int = Time.get_ticks_msec() - start_ms
@@ -58,9 +81,27 @@ func _write_material_tres(
 	mat_path: String,
 	mat_name: String,
 	tex_res_path: String,
-	metallic: float,
-	roughness: float
+	spec: Dictionary
 ) -> void:
+	var metallic: float = float(spec["metallic"])
+	var roughness: float = float(spec["roughness"])
+	var extra: String = ""
+	if mat_name in ["mat_paper_grid", "mat_paper_lined"]:
+		extra += "metallic_specular = 0.050\n"
+	if spec.has("transparency"):
+		extra += "transparency = %d\n" % int(spec["transparency"])
+	if spec.has("cull_mode"):
+		extra += "cull_mode = %d\n" % int(spec["cull_mode"])
+	if spec.has("albedo_color"):
+		var col: Color = spec["albedo_color"]
+		extra += "albedo_color = Color(%.3f, %.3f, %.3f, %.3f)\n" % [col.r, col.g, col.b, col.a]
+	if bool(spec.get("emission_enabled", false)):
+		var em: Color = spec.get("emission", Color(1.0, 1.0, 1.0, 1.0))
+		var energy: float = float(spec.get("emission_energy_multiplier", 1.0))
+		extra += "emission_enabled = true\n"
+		extra += "emission = Color(%.3f, %.3f, %.3f, %.3f)\n" % [em.r, em.g, em.b, em.a]
+		extra += "emission_energy_multiplier = %.3f\n" % energy
+
 	var content: String = (
 		"[gd_resource type=\"StandardMaterial3D\" load_steps=2 format=3]\n\n"
 		+ "[ext_resource type=\"Texture2D\" path=\"%s\" id=\"1\"]\n\n" % tex_res_path
@@ -69,7 +110,7 @@ func _write_material_tres(
 		+ "albedo_texture = ExtResource(\"1\")\n"
 		+ "metallic = %.3f\n" % metallic
 		+ "roughness = %.3f\n" % roughness
-		+ ("metallic_specular = 0.050\n" if mat_name in ["mat_paper_grid", "mat_paper_lined"] else "")
+		+ extra
 	)
 	var file: FileAccess = FileAccess.open(mat_path, FileAccess.WRITE)
 	if file == null:
@@ -115,6 +156,12 @@ func _generate_texture_image(tex_name: String) -> Image:
 			return _gen_book_cover()
 		"flag_red":
 			return _gen_flag_red()
+		"water_ink":
+			return _gen_water_ink()
+		"mirror_glass":
+			return _gen_mirror_glass()
+		"laser_ruby":
+			return _gen_laser_ruby()
 		_:
 			return Image.create(TEX_SIZE, TEX_SIZE, false, Image.FORMAT_RGB8)
 
@@ -500,6 +547,91 @@ func _gen_flag_red() -> Image:
 					r = 0.94
 					g = 0.82
 					b = 0.45
+
+			_set_rgb(bytes, x, y, r, g, b)
+	return Image.create_from_data(TEX_SIZE, TEX_SIZE, false, Image.FORMAT_RGB8, bytes)
+
+
+func _gen_water_ink() -> Image:
+	var bytes: PackedByteArray = _create_rgb_bytes()
+	var n_flow: PackedByteArray = _make_noise_bytes(1301, 0.024, 3)
+	var n_caustic: PackedByteArray = _make_noise_bytes(1302, 0.065, 2)
+	for y: int in range(TEX_SIZE):
+		for x: int in range(TEX_SIZE):
+			var ni: int = y * TEX_SIZE + x
+			var flow: float = float(n_flow[ni]) / 255.0
+			var caustic: float = float(n_caustic[ni]) / 255.0
+			var wave: float = 0.5 + 0.5 * sin(float(y) * 0.095 + flow * 6.0 + sin(float(x) * 0.04) * 1.4)
+			var ripple: float = pow(wave, 2.2) * 0.24 + (caustic - 0.5) * 0.12
+			var blotch: float = (flow - 0.5) * 0.16
+
+			# Luminous aqua-white base so albedo_color(0.32, 0.72, 0.88, 0.48) produces rich watercolor turquoise
+			var r: float = 0.74 + ripple + blotch * 0.7
+			var g: float = 0.88 + ripple * 0.65 + blotch * 0.45
+			var b: float = 0.92 + ripple * 0.45 + blotch * 0.35
+
+			# Top meniscus watercolor pigment rim
+			if y < 22:
+				var foam: float = 1.0 - float(y) / 22.0
+				r = lerpf(r, 0.97, foam * 0.65)
+				g = lerpf(g, 0.99, foam * 0.65)
+				b = lerpf(b, 1.00, foam * 0.65)
+
+			_set_rgb(bytes, x, y, r, g, b)
+	return Image.create_from_data(TEX_SIZE, TEX_SIZE, false, Image.FORMAT_RGB8, bytes)
+
+
+func _gen_mirror_glass() -> Image:
+	var bytes: PackedByteArray = _create_rgb_bytes()
+	var n_polish: PackedByteArray = _make_noise_bytes(1401, 0.07, 2)
+	for y: int in range(TEX_SIZE):
+		for x: int in range(TEX_SIZE):
+			var ni_streak: int = (y * TEX_SIZE + ((x / 5) * 5)) % (TEX_SIZE * TEX_SIZE)
+			var polish: float = (float(n_polish[ni_streak]) / 255.0 - 0.5) * 0.06
+			var grad: float = 0.04 * sin(float(x + y) * 0.015)
+
+			var r: float = 0.80 + polish + grad
+			var g: float = 0.90 + polish + grad
+			var b: float = 0.94 + polish + grad
+
+			# Diagonal specular reflection streaks
+			var diag: float = float(x) * 0.75 + float(y)
+			var s1: float = exp(-pow((diag - 260.0) / 28.0, 2.0)) * 0.18
+			var s2: float = exp(-pow((diag - 340.0) / 14.0, 2.0)) * 0.14
+			var s3: float = exp(-pow((diag - 560.0) / 22.0, 2.0)) * 0.12
+			var glint: float = s1 + s2 + s3
+			r += glint
+			g += glint
+			b += glint * 0.9
+
+			# Subtle optical bevel edge
+			var edge: int = mini(mini(x, TEX_SIZE - 1 - x), mini(y, TEX_SIZE - 1 - y))
+			if edge < 12:
+				var rim: float = 0.82 + 0.18 * (float(edge) / 12.0)
+				r *= rim
+				g *= rim
+				b *= rim
+
+			_set_rgb(bytes, x, y, r, g, b)
+	return Image.create_from_data(TEX_SIZE, TEX_SIZE, false, Image.FORMAT_RGB8, bytes)
+
+
+func _gen_laser_ruby() -> Image:
+	var bytes: PackedByteArray = _create_rgb_bytes()
+	var n_crystal: PackedByteArray = _make_noise_bytes(1501, 0.045, 3)
+	var n_facet: PackedByteArray = _make_noise_bytes(1502, 0.11, 2)
+	for y: int in range(TEX_SIZE):
+		for x: int in range(TEX_SIZE):
+			var ni: int = y * TEX_SIZE + x
+			var crys: float = float(n_crystal[ni]) / 255.0
+			var facet_raw: float = float(n_facet[ni]) / 255.0
+			# Sharp angular ruby crystal facets
+			var facet: float = absf(sin((float(x) * 0.045 + float(y) * 0.032 + crys * 2.5) * PI))
+			var core: float = 0.5 + 0.5 * sin(float(x - y) * 0.035 + facet_raw * 2.0)
+
+			var r: float = lerpf(0.68, 0.98, facet * 0.65 + core * 0.35)
+			var g: float = lerpf(0.06, 0.24, pow(facet, 3.0) * 0.7 + facet_raw * 0.3)
+			var b: float = lerpf(0.10, 0.30, pow(facet, 2.5) * 0.7 + core * 0.3)
 
 			_set_rgb(bytes, x, y, r, g, b)
 	return Image.create_from_data(TEX_SIZE, TEX_SIZE, false, Image.FORMAT_RGB8, bytes)

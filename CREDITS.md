@@ -16,6 +16,9 @@ Generated deterministically via `res://scripts/tools/generate_assets.gd` (Godot 
 - `steel_metal.png` — Brushed steel plating with machined seams and rivets (Project Original, CC0 / MIT).
 - `book_cover.png` — Deep navy cloth-textured hardcover with gold foil accent border (Project Original, CC0 / MIT).
 - `flag_red.png` — Woven crimson fabric pennant with stitched gold trim (Project Original, CC0 / MIT).
+- `water_ink.png` — Translucent watercolor turquoise fluid ripples for fluid tanks (Project Original, CC0 / MIT).
+- `mirror_glass.png` — Silver-cyan brushed optical mirror with diagonal specular streaks (Project Original, CC0 / MIT).
+- `laser_ruby.png` — Deep ruby crystal texture for optical laser emitters (Project Original, CC0 / MIT).
 
 ## Materials & 3D Prefabs (`resources/materials/`, `scenes/prefabs/`)
-- All 12 `StandardMaterial3D` `.tres` materials and 12 composite 3D `.tscn` prefabs are built using native Godot 4.7.2 meshes (`BoxMesh`, `SphereMesh`, `CylinderMesh`, `TorusMesh`, `PrismMesh`) with procedural textures above (Project Original, CC0 / MIT).
+- All 15 `StandardMaterial3D` `.tres` materials and 19 composite 3D `.tscn` prefabs are built using native Godot 4.7.2 meshes (`BoxMesh`, `SphereMesh`, `CylinderMesh`, `TorusMesh`, `PrismMesh`) with procedural textures above (Project Original, CC0 / MIT).
