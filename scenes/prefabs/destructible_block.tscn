@@ -1,7 +1,8 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Material" path="res://resources/materials/mat_crate_wood.tres" id="1"]
 [ext_resource type="Material" path="res://resources/materials/mat_wood_desk.tres" id="2"]
+[ext_resource type="Script" path="res://scripts/entities/destructible_block.gd" id="3"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_crate"]
 size = Vector3(1, 1, 1)
@@ -27,6 +28,7 @@ max_contacts_reported = 6
 axis_lock_linear_z = true
 axis_lock_angular_x = true
 axis_lock_angular_y = true
+script = ExtResource("3")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 shape = SubResource("BoxShape3D_crate")

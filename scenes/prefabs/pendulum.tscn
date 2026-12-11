@@ -1,7 +1,8 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Material" path="res://resources/materials/mat_brass_hero.tres" id="1"]
 [ext_resource type="Material" path="res://resources/materials/mat_steel_metal.tres" id="2"]
+[ext_resource type="Script" path="res://scripts/entities/pendulum.gd" id="3"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_anchor"]
 size = Vector3(0.8, 0.16, 0.8)
@@ -35,6 +36,7 @@ height = 2.66
 radius = 0.52
 
 [node name="Pendulum" type="Node3D"]
+script = ExtResource("3")
 
 [node name="CeilingAnchor" type="StaticBody3D" parent="."]
 collision_layer = 1

@@ -1,10 +1,11 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Material" path="res://resources/materials/mat_wood_desk.tres" id="1"]
 [ext_resource type="Material" path="res://resources/materials/mat_steel_metal.tres" id="2"]
 [ext_resource type="Material" path="res://resources/materials/mat_brass_hero.tres" id="3"]
 [ext_resource type="Material" path="res://resources/materials/mat_flag_red.tres" id="4"]
 [ext_resource type="Texture2D" path="res://assets/textures/brass_hero.png" id="5"]
+[ext_resource type="Script" path="res://scripts/entities/goal_flag.gd" id="6"]
 
 [sub_resource type="CylinderMesh" id="CylinderMesh_pedestal"]
 top_radius = 0.55
@@ -46,6 +47,7 @@ size = Vector3(1.4, 2.4, 1.2)
 [node name="GoalFlag" type="Area3D"]
 collision_layer = 32
 collision_mask = 2
+script = ExtResource("6")
 
 [node name="WoodPedestal" type="MeshInstance3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.11, 0)

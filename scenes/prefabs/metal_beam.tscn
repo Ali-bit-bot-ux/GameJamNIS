@@ -1,7 +1,8 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Material" path="res://resources/materials/mat_steel_metal.tres" id="1"]
 [ext_resource type="Material" path="res://resources/materials/mat_brass_hero.tres" id="2"]
+[ext_resource type="Script" path="res://scripts/entities/metal_body.gd" id="3"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_beam"]
 size = Vector3(3.2, 0.35, 0.8)
@@ -24,6 +25,7 @@ mass = 3.5
 axis_lock_linear_z = true
 axis_lock_angular_x = true
 axis_lock_angular_y = true
+script = ExtResource("3")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 shape = SubResource("BoxShape3D_beam")

@@ -1,7 +1,8 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Material" path="res://resources/materials/mat_steel_metal.tres" id="1"]
 [ext_resource type="Material" path="res://resources/materials/mat_copper_coil.tres" id="2"]
+[ext_resource type="Script" path="res://scripts/entities/metal_body.gd" id="3"]
 
 [sub_resource type="SphereShape3D" id="SphereShape3D_steel"]
 radius = 0.38
@@ -25,6 +26,7 @@ mass = 2.0
 axis_lock_linear_z = true
 axis_lock_angular_x = true
 axis_lock_angular_y = true
+script = ExtResource("3")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 shape = SubResource("SphereShape3D_steel")
