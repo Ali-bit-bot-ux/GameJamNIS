@@ -46,7 +46,7 @@ func _test_sandbox_mode(tree: SceneTree) -> void:
 	assert_not_null(sandbox.get_script(), "Sandbox root must have SandboxController script attached")
 	assert_eq(str(sandbox.get("chapter_id")), "sandbox", "Sandbox chapter_id must be 'sandbox'")
 
-	# 1. All 7 laws active
+	# 1. All 9 laws active
 	var expected_laws: Array[String] = [
 		"gravity",
 		"elasticity",
@@ -55,13 +55,15 @@ func _test_sandbox_mode(tree: SceneTree) -> void:
 		"magnetic_field",
 		"fluid_density",
 		"mirror_angle",
+		"wind_power",
+		"time_scale",
 	]
 	for law: String in expected_laws:
 		assert_true(
 			PhysicsLaws.is_law_active(law),
 			"PhysicsLaws.active_laws in Sandbox must include '%s'" % law
 		)
-	assert_eq(PhysicsLaws.active_laws.size(), 7, "Sandbox must activate all 7 physics laws")
+	assert_eq(PhysicsLaws.active_laws.size(), 9, "Sandbox must activate all 9 physics laws")
 
 	# 2. Core scene nodes & textured materials check
 	var hero: HeroBall = sandbox.call("get_hero") as HeroBall if sandbox.has_method("get_hero") else null

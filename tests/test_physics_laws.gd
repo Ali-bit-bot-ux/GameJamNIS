@@ -32,6 +32,8 @@ func run_tests(tree: SceneTree) -> void:
 	_test_compute_magnetic_force(laws)
 	_test_compute_buoyancy_force(laws)
 	_test_compute_reflected_ray(laws)
+	_test_compute_wind_force(laws)
+	_test_time_scale_does_not_mutate_engine(laws)
 	_test_clamp_linear_velocity(laws)
 	_test_get_formula_readout(laws)
 	_test_apply_to_world_safe(laws, tree)
@@ -49,6 +51,8 @@ func _test_defaults_and_constants(laws: Object) -> void:
 	assert_approx(float(laws.get("magnetic_field")), 0.0, 0.0001, "Default magnetic_field should be 0.0")
 	assert_approx(float(laws.get("fluid_density")), 1.0, 0.0001, "Default fluid_density should be 1.0")
 	assert_approx(float(laws.get("mirror_angle")), 0.0, 0.0001, "Default mirror_angle should be 0.0")
+	assert_approx(float(laws.get("wind_power")), 0.0, 0.0001, "Default wind_power should be 0.0")
+	assert_approx(float(laws.get("time_scale")), 1.0, 0.0001, "Default time_scale should be 1.0")
 	assert_approx(float(laws.get("MAX_LINEAR_SPEED")), 32.0, 0.0001, "MAX_LINEAR_SPEED constant should be 32.0")
 	assert_approx(float(laws.get("MIN_FLUID_DENSITY")), 0.0, 0.0001, "MIN_FLUID_DENSITY should be 0.0")
 	assert_approx(float(laws.get("MAX_FLUID_DENSITY")), 4.0, 0.0001, "MAX_FLUID_DENSITY should be 4.0")
@@ -57,6 +61,26 @@ func _test_defaults_and_constants(laws: Object) -> void:
 	assert_approx(float(laws.get("MIN_MIRROR_ANGLE")), -60.0, 0.0001, "MIN_MIRROR_ANGLE should be -60.0")
 	assert_approx(float(laws.get("MAX_MIRROR_ANGLE")), 60.0, 0.0001, "MAX_MIRROR_ANGLE should be 60.0")
 	assert_approx(float(laws.get("DEFAULT_MIRROR_ANGLE")), 0.0, 0.0001, "DEFAULT_MIRROR_ANGLE should be 0.0")
+	assert_approx(float(laws.get("DEFAULT_WIND_POWER")), 0.0, 0.0001, "DEFAULT_WIND_POWER should be 0.0")
+	assert_approx(float(laws.get("MIN_WIND_POWER")), -20.0, 0.0001, "MIN_WIND_POWER should be -20.0")
+	assert_approx(float(laws.get("MAX_WIND_POWER")), 20.0, 0.0001, "MAX_WIND_POWER should be 20.0")
+	assert_approx(float(laws.get("MAX_WIND_FORCE")), 180.0, 0.0001, "MAX_WIND_FORCE should be 180.0")
+	assert_approx(float(laws.get("WIND_AREA_GAIN")), 2.2, 0.0001, "WIND_AREA_GAIN should be 2.2")
+	assert_approx(float(laws.get("DEFAULT_TIME_SCALE")), 1.0, 0.0001, "DEFAULT_TIME_SCALE should be 1.0")
+	assert_approx(float(laws.get("MIN_TIME_SCALE")), 0.25, 0.0001, "MIN_TIME_SCALE should be 0.25")
+	assert_approx(float(laws.get("MAX_TIME_SCALE")), 2.0, 0.0001, "MAX_TIME_SCALE should be 2.0")
+	var expected_default_active: PackedStringArray = PackedStringArray([
+		"gravity",
+		"elasticity",
+		"friction",
+		"hero_mass",
+		"magnetic_field",
+		"fluid_density",
+		"mirror_angle",
+		"wind_power",
+		"time_scale",
+	])
+	assert_eq(laws.get("active_laws"), expected_default_active, "Default active_laws should contain all 9 laws")
 
 
 func _test_clamping_bounds(laws: Object) -> void:
@@ -109,6 +133,30 @@ func _test_clamping_bounds(laws: Object) -> void:
 	laws.set("mirror_angle", -INF)
 	assert_approx(float(laws.get("mirror_angle")), 18.5, 0.0001, "mirror_angle -INF must fall back cleanly")
 
+	laws.set("wind_power", -50.0)
+	assert_approx(float(laws.get("wind_power")), -20.0, 0.0001, "wind_power should clamp to min -20.0")
+	laws.set("wind_power", 50.0)
+	assert_approx(float(laws.get("wind_power")), 20.0, 0.0001, "wind_power should clamp to max 20.0")
+	laws.set("wind_power", 7.5)
+	laws.set("wind_power", NAN)
+	assert_approx(float(laws.get("wind_power")), 7.5, 0.0001, "wind_power NAN must fall back cleanly")
+	laws.set("wind_power", INF)
+	assert_approx(float(laws.get("wind_power")), 7.5, 0.0001, "wind_power INF must fall back cleanly")
+	laws.set("wind_power", -INF)
+	assert_approx(float(laws.get("wind_power")), 7.5, 0.0001, "wind_power -INF must fall back cleanly")
+
+	laws.set("time_scale", 0.01)
+	assert_approx(float(laws.get("time_scale")), 0.25, 0.0001, "time_scale should clamp to min 0.25")
+	laws.set("time_scale", 10.0)
+	assert_approx(float(laws.get("time_scale")), 2.0, 0.0001, "time_scale should clamp to max 2.0")
+	laws.set("time_scale", 1.5)
+	laws.set("time_scale", NAN)
+	assert_approx(float(laws.get("time_scale")), 1.5, 0.0001, "time_scale NAN must fall back cleanly")
+	laws.set("time_scale", INF)
+	assert_approx(float(laws.get("time_scale")), 1.5, 0.0001, "time_scale INF must fall back cleanly")
+	laws.set("time_scale", -INF)
+	assert_approx(float(laws.get("time_scale")), 1.5, 0.0001, "time_scale -INF must fall back cleanly")
+
 	laws.call("reset_to_defaults")
 
 
@@ -129,6 +177,8 @@ func _test_laws_changed_signal_and_reset(laws: Object) -> void:
 	laws.set("magnetic_field", 0.0)
 	laws.set("fluid_density", 1.0)
 	laws.set("mirror_angle", 0.0)
+	laws.set("wind_power", 0.0)
+	laws.set("time_scale", 1.0)
 	assert_eq(int(emit_counter["count"]), 0, "Setting identical values must not emit laws_changed")
 
 	# Resetting when already at defaults should NOT emit
@@ -156,6 +206,8 @@ func _test_laws_changed_signal_and_reset(laws: Object) -> void:
 	laws.set("magnetic_field", -0.75)
 	laws.set("fluid_density", 3.2)
 	laws.set("mirror_angle", -45.0)
+	laws.set("wind_power", 12.0)
+	laws.set("time_scale", 0.5)
 	var before_reset_count: int = int(emit_counter["count"])
 	laws.call("reset_to_defaults")
 	assert_eq(int(emit_counter["count"]), before_reset_count + 1, "reset_to_defaults should emit once when values differed")
@@ -166,6 +218,8 @@ func _test_laws_changed_signal_and_reset(laws: Object) -> void:
 	assert_approx(float(laws.get("magnetic_field")), 0.0, 0.0001, "reset_to_defaults restores magnetic_field")
 	assert_approx(float(laws.get("fluid_density")), 1.0, 0.0001, "reset_to_defaults restores fluid_density")
 	assert_approx(float(laws.get("mirror_angle")), 0.0, 0.0001, "reset_to_defaults restores mirror_angle")
+	assert_approx(float(laws.get("wind_power")), 0.0, 0.0001, "reset_to_defaults restores wind_power")
+	assert_approx(float(laws.get("time_scale")), 1.0, 0.0001, "reset_to_defaults restores time_scale")
 
 	# Resetting when only fluid_density differs must still emit and restore
 	laws.set("fluid_density", 2.8)
@@ -180,6 +234,20 @@ func _test_laws_changed_signal_and_reset(laws: Object) -> void:
 	laws.call("reset_to_defaults")
 	assert_eq(int(emit_counter["count"]), only_theta_before + 1, "reset_to_defaults emits when only mirror_angle differs")
 	assert_approx(float(laws.get("mirror_angle")), 0.0, 0.0001, "mirror_angle restored to 0.0")
+
+	# Resetting when only wind_power differs must still emit and restore
+	laws.set("wind_power", -14.0)
+	var only_wind_before: int = int(emit_counter["count"])
+	laws.call("reset_to_defaults")
+	assert_eq(int(emit_counter["count"]), only_wind_before + 1, "reset_to_defaults emits when only wind_power differs")
+	assert_approx(float(laws.get("wind_power")), 0.0, 0.0001, "wind_power restored to 0.0")
+
+	# Resetting when only time_scale differs must still emit and restore
+	laws.set("time_scale", 1.75)
+	var only_time_before: int = int(emit_counter["count"])
+	laws.call("reset_to_defaults")
+	assert_eq(int(emit_counter["count"]), only_time_before + 1, "reset_to_defaults emits when only time_scale differs")
+	assert_approx(float(laws.get("time_scale")), 1.0, 0.0001, "time_scale restored to 1.0")
 
 	laws.disconnect("laws_changed", on_changed)
 
@@ -220,8 +288,29 @@ func _test_configure_for_chapter(laws: Object) -> void:
 	var ch6: PackedStringArray = laws.call("configure_for_chapter", "chapter_6")
 	assert_eq(ch6, expected_all_seven, "chapter_6 active_laws mismatch")
 
+	var ch7: PackedStringArray = laws.call("configure_for_chapter", "chapter_7")
+	assert_eq(ch7, PackedStringArray(["wind_power", "hero_mass", "gravity"]), "chapter_7 active_laws mismatch")
+	assert_true(bool(laws.call("is_law_active", "wind_power")), "wind_power should be active in chapter_7")
+	assert_false(bool(laws.call("is_law_active", "time_scale")), "time_scale should not be active in chapter_7")
+
+	var ch8: PackedStringArray = laws.call("configure_for_chapter", "chapter_8")
+	assert_eq(ch8, PackedStringArray(["time_scale", "gravity", "elasticity", "hero_mass"]), "chapter_8 active_laws mismatch")
+	assert_true(bool(laws.call("is_law_active", "time_scale")), "time_scale should be active in chapter_8")
+	assert_false(bool(laws.call("is_law_active", "wind_power")), "wind_power should not be active in chapter_8")
+
+	var expected_all_nine: PackedStringArray = PackedStringArray([
+		"gravity",
+		"elasticity",
+		"friction",
+		"hero_mass",
+		"magnetic_field",
+		"fluid_density",
+		"mirror_angle",
+		"wind_power",
+		"time_scale",
+	])
 	var sb: PackedStringArray = laws.call("configure_for_chapter", "sandbox")
-	assert_eq(sb, expected_all_seven, "sandbox active_laws mismatch")
+	assert_eq(sb, expected_all_nine, "sandbox active_laws mismatch (must contain all 9 laws)")
 
 
 func _test_compute_gravity_force(laws: Object) -> void:
@@ -377,6 +466,66 @@ func _test_compute_reflected_ray(laws: Object) -> void:
 	assert_eq(laws.call("compute_reflected_ray", Vector2(1.0, 0.0), Vector2(NAN, 1.0)), Vector2.ZERO, "NAN normal returns Vector2.ZERO")
 
 
+func _test_compute_wind_force(laws: Object) -> void:
+	laws.set("wind_power", 10.0)
+	# Default flow_dir = (0, +1) (3D world +Y upward) -> (0, +44, 0)
+	var f_default: Vector3 = laws.call("compute_wind_force", 2.0)
+	assert_approx(f_default.x, 0.0, 0.0001, "Default wind flow_dir X should be 0")
+	assert_approx(f_default.y, 44.0, 0.001, "Default wind force Y should point upward (+Y = +44.0)")
+	assert_approx(f_default.z, 0.0, 0.0001, "Wind force Z must be 0.0")
+
+	# Explicit +Y flow_dir (0, 1) -> (0, +44, 0)
+	var f_plus_y: Vector3 = laws.call("compute_wind_force", 2.0, Vector2(0.0, 1.0))
+	assert_approx(f_plus_y.x, 0.0, 0.0001, "+Y wind X should be 0")
+	assert_approx(f_plus_y.y, 44.0, 0.001, "+Y wind force Y should be 10 * 2 * 2.2 = 44.0")
+	assert_approx(f_plus_y.z, 0.0, 0.0001, "+Y wind force Z must be 0.0")
+
+	# Non-unit flow_dir (3, 4) -> normalized (0.6, 0.8), area=1.5 -> mag = 10 * 1.5 * 2.2 = 33.0
+	var f_diag: Vector3 = laws.call("compute_wind_force", 1.5, Vector2(3.0, 4.0))
+	assert_approx(f_diag.x, 33.0 * 0.6, 0.001, "Wind force X should use normalized flow_dir")
+	assert_approx(f_diag.y, 33.0 * 0.8, 0.001, "Wind force Y should use normalized flow_dir")
+	assert_approx(f_diag.z, 0.0, 0.0001, "Diagonal wind force Z must be 0.0")
+
+	# Negative wind_power reverses direction
+	laws.set("wind_power", -10.0)
+	var f_neg: Vector3 = laws.call("compute_wind_force", 2.0, Vector2.RIGHT)
+	assert_approx(f_neg.x, -44.0, 0.001, "Negative wind_power must reverse force along flow_dir")
+	assert_approx(f_neg.y, 0.0, 0.0001, "Horizontal wind Y must be 0")
+
+	# Clamping to [-MAX_WIND_FORCE, MAX_WIND_FORCE] = [-180.0, 180.0]
+	laws.set("wind_power", 20.0)
+	var f_max: Vector3 = laws.call("compute_wind_force", 20.0, Vector2(0.0, 1.0))
+	assert_approx(f_max.y, 180.0, 0.001, "Wind force must clamp to +180.0")
+	laws.set("wind_power", -20.0)
+	var f_min: Vector3 = laws.call("compute_wind_force", 20.0, Vector2(0.0, 1.0))
+	assert_approx(f_min.y, -180.0, 0.001, "Wind force must clamp to -180.0")
+
+	# Zero wind_power and invalid/non-finite guards
+	laws.set("wind_power", 0.0)
+	assert_eq(laws.call("compute_wind_force", 2.0, Vector2.UP), Vector3.ZERO, "Zero wind_power returns Vector3.ZERO")
+	laws.set("wind_power", 10.0)
+	assert_eq(laws.call("compute_wind_force", 0.0, Vector2.UP), Vector3.ZERO, "Zero area returns Vector3.ZERO")
+	assert_eq(laws.call("compute_wind_force", -1.5, Vector2.UP), Vector3.ZERO, "Negative area returns Vector3.ZERO")
+	assert_eq(laws.call("compute_wind_force", NAN, Vector2.UP), Vector3.ZERO, "NAN area returns Vector3.ZERO")
+	assert_eq(laws.call("compute_wind_force", INF, Vector2.UP), Vector3.ZERO, "INF area returns Vector3.ZERO")
+	assert_eq(laws.call("compute_wind_force", 2.0, Vector2.ZERO), Vector3.ZERO, "Zero flow_dir returns Vector3.ZERO")
+	assert_eq(laws.call("compute_wind_force", 2.0, Vector2(0.00001, 0.0)), Vector3.ZERO, "Tiny flow_dir returns Vector3.ZERO")
+	assert_eq(laws.call("compute_wind_force", 2.0, Vector2(NAN, 1.0)), Vector3.ZERO, "NAN flow_dir returns Vector3.ZERO")
+	assert_eq(laws.call("compute_wind_force", 2.0, Vector2(1.0, INF)), Vector3.ZERO, "INF flow_dir returns Vector3.ZERO")
+
+	laws.call("reset_to_defaults")
+
+
+func _test_time_scale_does_not_mutate_engine(laws: Object) -> void:
+	var initial_engine_scale: float = Engine.time_scale
+	laws.set("time_scale", 0.25)
+	assert_approx(Engine.time_scale, initial_engine_scale, 0.0001, "PhysicsLaws.time_scale must NOT mutate Engine.time_scale")
+	laws.set("time_scale", 2.0)
+	assert_approx(Engine.time_scale, initial_engine_scale, 0.0001, "PhysicsLaws.time_scale must NOT mutate Engine.time_scale")
+	laws.call("reset_to_defaults")
+	assert_approx(Engine.time_scale, initial_engine_scale, 0.0001, "reset_to_defaults must NOT mutate Engine.time_scale")
+
+
 func _test_clamp_linear_velocity(laws: Object) -> void:
 	var v_small: Vector3 = laws.call("clamp_linear_velocity", Vector3(3.0, -4.0, 9.5))
 	assert_approx(v_small.x, 3.0, 0.0001, "Small XY velocity X preserved")
@@ -404,6 +553,8 @@ func _test_get_formula_readout(laws: Object) -> void:
 		"magnetic_field",
 		"fluid_density",
 		"mirror_angle",
+		"wind_power",
+		"time_scale",
 	]
 	var forbidden_glyphs: Array[String] = ["→", "←", "↑", "▾", "∝", "★", "☆"]
 	for law_name: String in law_names:
@@ -415,10 +566,12 @@ func _test_get_formula_readout(laws: Object) -> void:
 		assert_false(str(readout["symbol"]).is_empty(), "%s symbol should not be empty" % law_name)
 		assert_false(str(readout["formula"]).is_empty(), "%s formula should not be empty" % law_name)
 		assert_false(str(readout["value_text"]).is_empty(), "%s value_text should not be empty" % law_name)
-		if law_name == "fluid_density" or law_name == "mirror_angle":
+		if law_name in ["fluid_density", "mirror_angle", "wind_power", "time_scale"]:
 			assert_false(str(readout["unit"]).is_empty(), "%s unit should not be empty" % law_name)
 		for field: String in ["symbol", "formula", "value_text", "unit"]:
 			var txt: String = str(readout[field])
+			assert_false(txt.to_upper().contains("NAN"), "%s.%s must not contain NaN" % [law_name, field])
+			assert_false(txt.to_upper().contains("INF"), "%s.%s must not contain INF" % [law_name, field])
 			for bad: String in forbidden_glyphs:
 				assert_false(txt.contains(bad), "%s.%s must not contain tofu glyph '%s'" % [law_name, field, bad])
 
@@ -439,6 +592,20 @@ func _test_get_formula_readout(laws: Object) -> void:
 	var updated_theta: Dictionary = laws.call("get_formula_readout", "mirror_angle", 4.0, 19.6)
 	assert_true(str(updated_theta["value_text"]).contains("-35.5"), "Updated mirror_angle value_text should reflect -35.5")
 	assert_true(str(updated_theta["formula"]).contains("-35.5"), "Updated mirror_angle formula should reflect -35.5")
+
+	laws.set("wind_power", 10.0)
+	var updated_wind: Dictionary = laws.call("get_formula_readout", "wind_power", 4.0, 19.6)
+	assert_eq(str(updated_wind["symbol"]), "W", "wind_power readout symbol must be 'W'")
+	assert_eq(str(updated_wind["unit"]), "м/с", "wind_power readout unit must be 'м/с'")
+	assert_true(str(updated_wind["value_text"]).contains("+10.0"), "Updated wind_power value_text should reflect +10.0")
+	assert_true(str(updated_wind["formula"]).contains("+22.0"), "Updated wind_power formula should reflect W * 2.2 = +22.0")
+
+	laws.set("time_scale", 0.5)
+	var updated_time: Dictionary = laws.call("get_formula_readout", "time_scale", 4.0, 19.6)
+	assert_eq(str(updated_time["symbol"]), "dt", "time_scale readout symbol must be 'dt'")
+	assert_eq(str(updated_time["unit"]), "x", "time_scale readout unit must be 'x'")
+	assert_true(str(updated_time["value_text"]).contains("0.50"), "Updated time_scale value_text should reflect 0.50")
+	assert_true(str(updated_time["formula"]).contains("0.50x"), "Updated time_scale formula should reflect 0.50x")
 
 	var unknown_readout: Dictionary = laws.call("get_formula_readout", "unknown_law", 4.0, 19.6)
 	assert_eq(str(unknown_readout.get("symbol", "")), "", "Unknown law readout returns empty symbol")

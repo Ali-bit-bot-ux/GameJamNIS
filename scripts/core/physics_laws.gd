@@ -10,6 +10,8 @@ signal active_laws_changed(active: PackedStringArray)
 const MAX_LINEAR_SPEED: float = 32.0
 const MAX_MAGNETIC_FORCE: float = 120.0
 const MAX_BUOYANCY_FORCE: float = 250.0
+const MAX_WIND_FORCE: float = 180.0
+const WIND_AREA_GAIN: float = 2.2
 const MAGNETIC_EPSILON: float = 0.01
 const DISTANCE_EPSILON: float = 0.001
 const REFLECT_DIR_EPSILON: float = 0.0001
@@ -23,6 +25,8 @@ const DEFAULT_HERO_MASS: float = 2.0
 const DEFAULT_MAGNETIC_FIELD: float = 0.0
 const DEFAULT_FLUID_DENSITY: float = 1.0
 const DEFAULT_MIRROR_ANGLE: float = 0.0
+const DEFAULT_WIND_POWER: float = 0.0
+const DEFAULT_TIME_SCALE: float = 1.0
 
 const MIN_GRAVITY: float = -15.0
 const MAX_GRAVITY: float = 25.0
@@ -38,6 +42,10 @@ const MIN_FLUID_DENSITY: float = 0.0
 const MAX_FLUID_DENSITY: float = 4.0
 const MIN_MIRROR_ANGLE: float = -60.0
 const MAX_MIRROR_ANGLE: float = 60.0
+const MIN_WIND_POWER: float = -20.0
+const MAX_WIND_POWER: float = 20.0
+const MIN_TIME_SCALE: float = 0.25
+const MAX_TIME_SCALE: float = 2.0
 
 const CHAPTER_LAWS: Dictionary = {
 	"chapter_1": ["gravity", "elasticity"],
@@ -46,7 +54,9 @@ const CHAPTER_LAWS: Dictionary = {
 	"chapter_4": ["fluid_density", "hero_mass", "gravity"],
 	"chapter_5": ["mirror_angle", "hero_mass", "magnetic_field", "gravity"],
 	"chapter_6": ["gravity", "elasticity", "friction", "hero_mass", "magnetic_field", "fluid_density", "mirror_angle"],
-	"sandbox": ["gravity", "elasticity", "friction", "hero_mass", "magnetic_field", "fluid_density", "mirror_angle"],
+	"chapter_7": ["wind_power", "hero_mass", "gravity"],
+	"chapter_8": ["time_scale", "gravity", "elasticity", "hero_mass"],
+	"sandbox": ["gravity", "elasticity", "friction", "hero_mass", "magnetic_field", "fluid_density", "mirror_angle", "wind_power", "time_scale"],
 }
 
 var _suppress_signal: bool = false
@@ -107,6 +117,22 @@ var mirror_angle: float = DEFAULT_MIRROR_ANGLE:
 			if not _suppress_signal:
 				laws_changed.emit()
 
+var wind_power: float = DEFAULT_WIND_POWER:
+	set(value):
+		var clamped: float = _clamp_finite(value, MIN_WIND_POWER, MAX_WIND_POWER, wind_power)
+		if absf(clamped - wind_power) > CHANGE_EPSILON:
+			wind_power = clamped
+			if not _suppress_signal:
+				laws_changed.emit()
+
+var time_scale: float = DEFAULT_TIME_SCALE:
+	set(value):
+		var clamped: float = _clamp_finite(value, MIN_TIME_SCALE, MAX_TIME_SCALE, time_scale)
+		if absf(clamped - time_scale) > CHANGE_EPSILON:
+			time_scale = clamped
+			if not _suppress_signal:
+				laws_changed.emit()
+
 var active_laws: PackedStringArray = PackedStringArray([
 	"gravity",
 	"elasticity",
@@ -115,6 +141,8 @@ var active_laws: PackedStringArray = PackedStringArray([
 	"magnetic_field",
 	"fluid_density",
 	"mirror_angle",
+	"wind_power",
+	"time_scale",
 ])
 
 
@@ -127,7 +155,9 @@ func clamp_laws() -> void:
 	var target_b: float = _clamp_finite(magnetic_field, MIN_MAGNETIC_FIELD, MAX_MAGNETIC_FIELD, DEFAULT_MAGNETIC_FIELD)
 	var target_rho: float = _clamp_finite(fluid_density, MIN_FLUID_DENSITY, MAX_FLUID_DENSITY, DEFAULT_FLUID_DENSITY)
 	var target_theta: float = _clamp_finite(mirror_angle, MIN_MIRROR_ANGLE, MAX_MIRROR_ANGLE, DEFAULT_MIRROR_ANGLE)
-	if not _has_any_difference(target_g, target_e, target_mu, target_m, target_b, target_rho, target_theta):
+	var target_w: float = _clamp_finite(wind_power, MIN_WIND_POWER, MAX_WIND_POWER, DEFAULT_WIND_POWER)
+	var target_dt: float = _clamp_finite(time_scale, MIN_TIME_SCALE, MAX_TIME_SCALE, DEFAULT_TIME_SCALE)
+	if not _has_any_difference(target_g, target_e, target_mu, target_m, target_b, target_rho, target_theta, target_w, target_dt):
 		return
 	_suppress_signal = true
 	gravity = target_g
@@ -137,6 +167,8 @@ func clamp_laws() -> void:
 	magnetic_field = target_b
 	fluid_density = target_rho
 	mirror_angle = target_theta
+	wind_power = target_w
+	time_scale = target_dt
 	_suppress_signal = false
 	laws_changed.emit()
 
@@ -150,7 +182,9 @@ func reset_to_defaults() -> void:
 		DEFAULT_HERO_MASS,
 		DEFAULT_MAGNETIC_FIELD,
 		DEFAULT_FLUID_DENSITY,
-		DEFAULT_MIRROR_ANGLE
+		DEFAULT_MIRROR_ANGLE,
+		DEFAULT_WIND_POWER,
+		DEFAULT_TIME_SCALE
 	):
 		return
 	_suppress_signal = true
@@ -161,6 +195,8 @@ func reset_to_defaults() -> void:
 	magnetic_field = DEFAULT_MAGNETIC_FIELD
 	fluid_density = DEFAULT_FLUID_DENSITY
 	mirror_angle = DEFAULT_MIRROR_ANGLE
+	wind_power = DEFAULT_WIND_POWER
+	time_scale = DEFAULT_TIME_SCALE
 	_suppress_signal = false
 	laws_changed.emit()
 
@@ -250,6 +286,20 @@ func compute_reflected_ray(incoming_dir: Vector2, normal: Vector2) -> Vector2:
 	return reflected.normalized()
 
 
+## Computes 2.5D aerodynamic wind force F_w = clamp(W * A * k, -180, 180) * normalize(flow_dir).
+func compute_wind_force(area: float, flow_dir: Vector2 = Vector2(0.0, 1.0)) -> Vector3:
+	if (
+		not is_finite(area)
+		or area <= 0.0
+		or not flow_dir.is_finite()
+		or flow_dir.length_squared() < REFLECT_DIR_EPSILON
+	):
+		return Vector3.ZERO
+	var dir_n: Vector2 = flow_dir.normalized()
+	var mag: float = clampf(wind_power * area * WIND_AREA_GAIN, -MAX_WIND_FORCE, MAX_WIND_FORCE)
+	return Vector3(dir_n.x * mag, dir_n.y * mag, 0.0)
+
+
 ## Constrains linear velocity to the XY plane and clamps speed to MAX_LINEAR_SPEED.
 func clamp_linear_velocity(vel: Vector3) -> Vector3:
 	if not is_finite(vel.x) or not is_finite(vel.y):
@@ -326,6 +376,20 @@ func get_formula_readout(
 				"value_text": "%+.1f" % mirror_angle,
 				"unit": "°",
 			}
+		"wind_power":
+			return {
+				"symbol": "W",
+				"formula": "F_w = k · W · A = %+.1f · %.1f = %+.1f Н" % [wind_power, 1.0, wind_power * WIND_AREA_GAIN],
+				"value_text": "%+.1f" % wind_power,
+				"unit": "м/с",
+			}
+		"time_scale":
+			return {
+				"symbol": "dt",
+				"formula": "t' = dt · t = %.2fx" % time_scale,
+				"value_text": "%.2f" % time_scale,
+				"unit": "x",
+			}
 		_:
 			return {
 				"symbol": "",
@@ -368,7 +432,9 @@ func _has_any_difference(
 	target_mass: float,
 	target_magnetic: float,
 	target_fluid_density: float,
-	target_mirror_angle: float
+	target_mirror_angle: float,
+	target_wind_power: float,
+	target_time_scale: float
 ) -> bool:
 	return (
 		absf(gravity - target_gravity) > CHANGE_EPSILON
@@ -378,4 +444,6 @@ func _has_any_difference(
 		or absf(magnetic_field - target_magnetic) > CHANGE_EPSILON
 		or absf(fluid_density - target_fluid_density) > CHANGE_EPSILON
 		or absf(mirror_angle - target_mirror_angle) > CHANGE_EPSILON
+		or absf(wind_power - target_wind_power) > CHANGE_EPSILON
+		or absf(time_scale - target_time_scale) > CHANGE_EPSILON
 	)
