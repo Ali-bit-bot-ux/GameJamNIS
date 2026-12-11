@@ -1,0 +1,79 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Material" path="res://resources/materials/mat_wood_desk.tres" id="1"]
+[ext_resource type="Material" path="res://resources/materials/mat_brass_hero.tres" id="2"]
+[ext_resource type="Material" path="res://resources/materials/mat_wood_ruler.tres" id="3"]
+
+[sub_resource type="PrismMesh" id="PrismMesh_fulcrum"]
+size = Vector3(0.75, 0.65, 0.9)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_pin"]
+top_radius = 0.06
+bottom_radius = 0.06
+height = 1.0
+
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_fulcrum"]
+points = PackedVector3Array(-0.375, -0.325, -0.45, 0.375, -0.325, -0.45, 0, 0.325, -0.45, -0.375, -0.325, 0.45, 0.375, -0.325, 0.45, 0, 0.325, 0.45)
+
+[sub_resource type="BoxMesh" id="BoxMesh_plank"]
+size = Vector3(4.2, 0.18, 0.85)
+
+[sub_resource type="BoxMesh" id="BoxMesh_endcap"]
+size = Vector3(0.06, 0.2, 0.88)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_plank"]
+size = Vector3(4.2, 0.18, 0.85)
+
+[node name="RulerCatapult" type="Node3D"]
+
+[node name="FulcrumBody" type="StaticBody3D" parent="."]
+collision_layer = 1
+collision_mask = 0
+
+[node name="FulcrumMesh" type="MeshInstance3D" parent="FulcrumBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.325, 0)
+mesh = SubResource("PrismMesh_fulcrum")
+surface_material_override/0 = ExtResource("1")
+
+[node name="BrassPin" type="MeshInstance3D" parent="FulcrumBody"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0.65, 0)
+mesh = SubResource("CylinderMesh_pin")
+surface_material_override/0 = ExtResource("2")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="FulcrumBody"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.325, 0)
+shape = SubResource("ConvexPolygonShape3D_fulcrum")
+
+[node name="RulerPlank" type="RigidBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.78, 0)
+collision_layer = 4
+collision_mask = 15
+mass = 2.5
+axis_lock_linear_z = true
+axis_lock_angular_x = true
+axis_lock_angular_y = true
+
+[node name="PlankMesh" type="MeshInstance3D" parent="RulerPlank"]
+mesh = SubResource("BoxMesh_plank")
+surface_material_override/0 = ExtResource("3")
+
+[node name="BrassEndCapL" type="MeshInstance3D" parent="RulerPlank"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.1, 0, 0)
+mesh = SubResource("BoxMesh_endcap")
+surface_material_override/0 = ExtResource("2")
+
+[node name="BrassEndCapR" type="MeshInstance3D" parent="RulerPlank"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.1, 0, 0)
+mesh = SubResource("BoxMesh_endcap")
+surface_material_override/0 = ExtResource("2")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="RulerPlank"]
+shape = SubResource("BoxShape3D_plank")
+
+[node name="PivotHinge" type="HingeJoint3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.68, 0)
+node_a = NodePath("../FulcrumBody")
+node_b = NodePath("../RulerPlank")
+angular_limit/enable = true
+angular_limit/upper = 0.85
+angular_limit/lower = -0.85
