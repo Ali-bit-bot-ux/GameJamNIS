@@ -74,6 +74,32 @@ const LAW_SPECS: Array[Dictionary] = [
 			{"label": "Притяж", "value": 1.0},
 		],
 	},
+	{
+		"name": "fluid_density",
+		"hotkey": "6",
+		"title": "Плотность (ρ)",
+		"min": 0.0,
+		"max": 4.0,
+		"step": 0.1,
+		"presets": [
+			{"label": "Эфир", "value": 0.2},
+			{"label": "Вода", "value": 1.0},
+			{"label": "Ртуть", "value": 3.5},
+		],
+	},
+	{
+		"name": "mirror_angle",
+		"hotkey": "7",
+		"title": "Зеркала (θ)",
+		"min": -60.0,
+		"max": 60.0,
+		"step": 1.0,
+		"presets": [
+			{"label": "-35°", "value": -35.0},
+			{"label": "0°", "value": 0.0},
+			{"label": "+35°", "value": 35.0},
+		],
+	},
 ]
 
 const SANDBOX_LABELS: Dictionary = {
@@ -161,7 +187,7 @@ func _ready() -> void:
 	_refresh_settings_buttons()
 	_sync_sliders_from_laws()
 	_refresh_visible_laws()
-	update_responsive_layout(get_viewport_rect().size)
+	update_responsive_layout(_get_effective_layout_size())
 
 
 func _exit_tree() -> void:
@@ -258,6 +284,24 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				else:
 					PhysicsLaws.magnetic_field = 1.0
 				handled = true
+		KEY_6, KEY_KP_6:
+			if PhysicsLaws.is_law_active("fluid_density"):
+				if PhysicsLaws.fluid_density < 0.6:
+					PhysicsLaws.fluid_density = 1.0
+				elif PhysicsLaws.fluid_density < 2.2:
+					PhysicsLaws.fluid_density = 3.5
+				else:
+					PhysicsLaws.fluid_density = 0.2
+				handled = true
+		KEY_7, KEY_KP_7:
+			if PhysicsLaws.is_law_active("mirror_angle"):
+				if PhysicsLaws.mirror_angle < -15.0:
+					PhysicsLaws.mirror_angle = 0.0
+				elif PhysicsLaws.mirror_angle < 15.0:
+					PhysicsLaws.mirror_angle = 35.0
+				else:
+					PhysicsLaws.mirror_angle = -35.0
+				handled = true
 
 	if handled:
 		_play_ui_click()
@@ -310,10 +354,10 @@ func bind_chapter(controller: ChapterController) -> void:
 	_sync_sliders_from_laws()
 	_refresh_visible_laws()
 	_refresh_settings_buttons()
-	update_responsive_layout(get_viewport_rect().size)
+	update_responsive_layout(_get_effective_layout_size())
 
 
-## Returns the Control row for the given law name ("gravity", "elasticity", "friction", "hero_mass", "magnetic_field").
+## Returns the Control row for the given law name ("gravity", "elasticity", "friction", "hero_mass", "magnetic_field", "fluid_density", "mirror_angle").
 func get_law_row(law_name: String) -> Control:
 	return _law_rows.get(law_name, null) as Control
 
@@ -372,7 +416,7 @@ func update_responsive_layout(viewport_size: Vector2) -> void:
 			var bottom_reserve: float = 104.0 if (_touch_controls != null and _touch_controls.visible) else 24.0
 			if _sandbox_bar != null and _sandbox_bar.visible:
 				bottom_reserve = absf(_sandbox_bar.offset_top) + 10.0
-			var max_card_h: float = maxf(160.0, height - top_offset - bottom_reserve)
+			var max_card_h: float = clampf(height - top_offset - bottom_reserve, 120.0, maxf(120.0, height - top_offset - 8.0))
 			var active_count: int = maxi(1, PhysicsLaws.active_laws.size())
 			var ideal_card_h: float = 54.0 + float(active_count) * 116.0
 			var card_h: float = minf(ideal_card_h, max_card_h)
@@ -589,7 +633,7 @@ func _refresh_visible_laws() -> void:
 		var row: Control = _law_rows.get(law_name, null) as Control
 		if row != null:
 			row.visible = PhysicsLaws.is_law_active(law_name)
-	update_responsive_layout(get_viewport_rect().size)
+	update_responsive_layout(_get_effective_layout_size())
 
 
 func _build_controls_hint() -> void:
@@ -605,7 +649,7 @@ func _build_controls_hint() -> void:
 	panel.offset_bottom = -10.0
 	TextbookTheme.style_panel(panel, false, 12, 5)
 	var lbl := Label.new()
-	lbl.text = "A/D — движение  |  Space — прыжок  |  1-5 — законы  |  F — норма  |  R — заново"
+	lbl.text = "A/D — движение  |  Space — прыжок  |  1-7 — законы  |  F — норма  |  R — заново"
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	TextbookTheme.style_label(lbl, 12, TextbookTheme.COLOR_INK_MUTED)
 	panel.add_child(lbl)
@@ -807,16 +851,22 @@ func _set_formulas_collapsed_state(collapsed: bool, relayout: bool) -> void:
 	if _collapse_btn != null:
 		_collapse_btn.text = "Формулы [+]" if _formulas_collapsed else "Формулы [-]"
 	if relayout:
-		update_responsive_layout(get_viewport_rect().size)
+		update_responsive_layout(_get_effective_layout_size())
 
 
 func _on_save_settings_changed(_key: String, _value: Variant) -> void:
 	_refresh_settings_buttons()
-	update_responsive_layout(get_viewport_rect().size)
+	update_responsive_layout(_get_effective_layout_size())
 
 
 func _on_resized() -> void:
-	update_responsive_layout(get_viewport_rect().size)
+	update_responsive_layout(_get_effective_layout_size())
+
+
+func _get_effective_layout_size() -> Vector2:
+	if size.x > 1.0 and size.y > 1.0:
+		return size
+	return get_viewport_rect().size
 
 
 func _on_touch_left_down() -> void:

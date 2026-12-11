@@ -1,6 +1,6 @@
 # PROGRESS LOG — «Формулы на полях» (Margins of Physics)
 
-## Текущий статус: Этап 5 — Расширение глав IV–VI (Шаг 14 в работе)
+## Текущий статус: Этап 5 — Расширение глав IV–VI (Шаг 15 в работе)
 
 - [x] Просмотр референсного видео и настройка 3 субагентов (`asset-modeler`, `game-coder`, `gamedesign-sound-integrator`)
 - [x] Проведено интервью и сформулированы `SPEC.md`, `AGENTS.md` и `PLAN.md`
@@ -18,8 +18,8 @@
 - [x] Шаг 11: Живой плейтест в Playwright MCP, полировка и независимое код-ревью + анти-чиз редизайн Глав I–III (**997 passed, 0 failed**)
 - [x] Шаг 12: Расширение `PhysicsLaws` ($\rho$ Архимед и $\theta$ Оптика) (393 assertions PASS, итого 1276 PASS)
 - [x] Шаг 13: Текстуры и 5 префабов воды/оптики (341 assertions PASS, итого 1397 PASS)
-- [/] Шаг 14: Контроллеры `FluidTank`, `BuoyantRaft`, `LaserEmitter`, `OpticMirror`, `PhotoSensorGate` и HUD `[6]`/`[7]`
-- [ ] Шаг 15: Главы IV («Плавучесть») и V («Оптика и Зеркала»)
+- [x] Шаг 14: Контроллеры `FluidTank`, `BuoyantRaft`, `LaserEmitter`, `OpticMirror`, `PhotoSensorGate` и HUD `[6]`/`[7]` (104 assertions PASS, итого 1501 PASS)
+- [/] Шаг 15: Главы IV («Плавучесть») и V («Оптика и Зеркала»)
 - [ ] Шаг 16: Глава VI («Контрольная работа»), расширение «Черновика» (11 объектов) и Оглавления
 - [ ] Шаг 17: Web-сборка, Playwright-проверка Глав IV–VI и независимое ревью
 

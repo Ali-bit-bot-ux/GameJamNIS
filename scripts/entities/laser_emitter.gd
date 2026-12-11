@@ -1,0 +1,166 @@
+class_name LaserEmitter
+extends StaticBody3D
+
+## 2.5D ruby laser emitter tracing reflections off OpticMirror nodes onto PhotoSensorGate sensors.
+
+const LASER_MAT_PATH: String = "res://resources/materials/mat_laser_ruby.tres"
+const RAY_COLLISION_MASK: int = 13 # 1 (World) | 4 (DynamicProps) | 8 (Destructible); ignores Hero (Layer 2)
+const OpticMirrorScript := preload("res://scripts/entities/optic_mirror.gd")
+const PhotoSensorGateScript := preload("res://scripts/entities/photo_sensor_gate.gd")
+
+@export var max_bounces: int = 6
+@export var max_ray_distance: float = 48.0
+@export var beam_direction: Vector2 = Vector2(1.0, 0.0)
+@export var enabled: bool = true
+@export var beam_thickness: float = 0.06
+
+var _beam_points: PackedVector3Array = PackedVector3Array()
+var _beam_segments: Array[MeshInstance3D] = []
+var _laser_material: Material = null
+
+@onready var _beam_container: Node3D = get_node_or_null("BeamContainer") as Node3D
+
+
+func _ready() -> void:
+	if ResourceLoader.exists(LASER_MAT_PATH):
+		_laser_material = load(LASER_MAT_PATH) as Material
+
+
+func _physics_process(_delta: float) -> void:
+	_trace_beam()
+	_sync_beam_meshes()
+
+
+## Returns the latest traced beam polyline points in world space.
+func get_beam_points() -> PackedVector3Array:
+	return _beam_points.duplicate()
+
+
+func _trace_beam() -> void:
+	if not enabled or not is_inside_tree():
+		_beam_points = PackedVector3Array()
+		return
+
+	var world: World3D = get_world_3d()
+	if world == null:
+		_beam_points = PackedVector3Array()
+		return
+	var space_state: PhysicsDirectSpaceState3D = world.direct_space_state
+	if space_state == null:
+		_beam_points = PackedVector3Array()
+		return
+
+	var start_pos: Vector3 = _beam_container.global_position if _beam_container != null else global_position
+	start_pos.z = 0.0
+
+	var dir_2d: Vector2 = beam_direction.normalized() if beam_direction.length_squared() > 0.0001 else Vector2.RIGHT
+	var points := PackedVector3Array([start_pos])
+	var remaining_dist: float = maxf(0.1, max_ray_distance)
+	var exclude_rids: Array[RID] = [get_rid()]
+
+	for _bounce: int in range(maxi(0, max_bounces) + 1):
+		if remaining_dist <= 0.01:
+			break
+		var ray_to: Vector3 = start_pos + Vector3(dir_2d.x, dir_2d.y, 0.0) * remaining_dist
+		var query := PhysicsRayQueryParameters3D.create(start_pos, ray_to, RAY_COLLISION_MASK, exclude_rids)
+		var hit: Dictionary = space_state.intersect_ray(query)
+		if hit.is_empty():
+			points.append(ray_to)
+			break
+
+		var hit_pos: Vector3 = hit.get("position", ray_to)
+		hit_pos.z = 0.0
+		points.append(hit_pos)
+		remaining_dist -= start_pos.distance_to(hit_pos)
+
+		var collider: Object = hit.get("collider", null)
+		if collider is Node:
+			var col_node: Node = collider as Node
+			if col_node.is_in_group("optic_mirror"):
+				var mirror: OpticMirrorScript = _resolve_optic_mirror(col_node)
+				if mirror != null:
+					var reflected: Vector2 = PhysicsLaws.compute_reflected_ray(dir_2d, mirror.get_mirror_normal_2d())
+					if reflected.length_squared() < 0.0001:
+						break
+					var hit_normal_3d: Vector3 = hit.get("normal", Vector3(-dir_2d.x, -dir_2d.y, 0.0))
+					var hit_normal_2d := Vector2(hit_normal_3d.x, hit_normal_3d.y)
+					if hit_normal_2d.length_squared() > 0.0001:
+						hit_normal_2d = hit_normal_2d.normalized()
+					else:
+						hit_normal_2d = -dir_2d
+					start_pos = hit_pos + Vector3(hit_normal_2d.x, hit_normal_2d.y, 0.0) * 0.03
+					dir_2d = reflected
+					exclude_rids = [get_rid()]
+					if hit.has("rid"):
+						exclude_rids.append(hit["rid"] as RID)
+					continue
+			elif col_node.is_in_group("photo_sensor"):
+				var gate: PhotoSensorGateScript = _resolve_photo_sensor_gate(col_node)
+				if gate != null:
+					gate.register_laser_hit()
+				break
+
+		break
+
+	_beam_points = points
+
+
+func _resolve_optic_mirror(col_node: Node) -> OpticMirrorScript:
+	if col_node.has_meta("optic_mirror"):
+		var meta_val: Variant = col_node.get_meta("optic_mirror")
+		if meta_val is OpticMirrorScript:
+			return meta_val as OpticMirrorScript
+	var parent: Node = col_node.get_parent()
+	while parent != null:
+		if parent is OpticMirrorScript:
+			return parent as OpticMirrorScript
+		parent = parent.get_parent()
+	return null
+
+
+func _resolve_photo_sensor_gate(col_node: Node) -> PhotoSensorGateScript:
+	if col_node.has_meta("photo_sensor_gate"):
+		var meta_val: Variant = col_node.get_meta("photo_sensor_gate")
+		if meta_val is PhotoSensorGateScript:
+			return meta_val as PhotoSensorGateScript
+	var parent: Node = col_node.get_parent()
+	while parent != null:
+		if parent is PhotoSensorGateScript:
+			return parent as PhotoSensorGateScript
+		parent = parent.get_parent()
+	return null
+
+
+func _sync_beam_meshes() -> void:
+	if _beam_container == null:
+		return
+
+	var seg_count: int = maxi(0, _beam_points.size() - 1)
+	while _beam_segments.size() < seg_count:
+		var seg := MeshInstance3D.new()
+		seg.name = "BeamSeg_%d" % _beam_segments.size()
+		var box := BoxMesh.new()
+		box.size = Vector3(1.0, beam_thickness, beam_thickness)
+		seg.mesh = box
+		if _laser_material != null:
+			seg.material_override = _laser_material
+		_beam_container.add_child(seg)
+		_beam_segments.append(seg)
+
+	for i: int in range(_beam_segments.size()):
+		var seg: MeshInstance3D = _beam_segments[i]
+		if i >= seg_count:
+			seg.visible = false
+			continue
+		var lp0: Vector3 = _beam_container.to_local(_beam_points[i])
+		var lp1: Vector3 = _beam_container.to_local(_beam_points[i + 1])
+		var delta: Vector3 = lp1 - lp0
+		var seg_len: float = delta.length()
+		if seg_len < 0.002:
+			seg.visible = false
+			continue
+		seg.visible = true
+		seg.position = (lp0 + lp1) * 0.5
+		seg.rotation = Vector3(0.0, 0.0, atan2(delta.y, delta.x))
+		if seg.mesh is BoxMesh:
+			(seg.mesh as BoxMesh).size = Vector3(seg_len, beam_thickness, beam_thickness)

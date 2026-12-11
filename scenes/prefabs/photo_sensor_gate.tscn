@@ -1,10 +1,11 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Material" path="res://resources/materials/mat_wood_desk.tres" id="1"]
 [ext_resource type="Material" path="res://resources/materials/mat_mirror_glass.tres" id="2"]
 [ext_resource type="Material" path="res://resources/materials/mat_flag_red.tres" id="3"]
 [ext_resource type="Material" path="res://resources/materials/mat_crate_wood.tres" id="4"]
 [ext_resource type="Material" path="res://resources/materials/mat_brass_hero.tres" id="5"]
+[ext_resource type="Script" path="res://scripts/entities/photo_sensor_gate.gd" id="6"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_mount"]
 size = Vector3(0.95, 0.9, 0.95)
@@ -33,6 +34,7 @@ size = Vector3(0.61, 0.14, 1.46)
 size = Vector3(0.55, 3.4, 1.4)
 
 [node name="PhotoSensorGate" type="Node3D"]
+script = ExtResource("6")
 
 [node name="SensorMount" type="StaticBody3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)

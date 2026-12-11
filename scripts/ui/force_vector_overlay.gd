@@ -1,13 +1,14 @@
 class_name ForceVectorOverlay
 extends Control
 
-## Transparent 2D overlay projecting live 2.5D physics force vectors (Fg, v, Fтр, FB)
+## Transparent 2D overlay projecting live 2.5D physics force vectors (Fg, v, Fтр, FB, FA)
 ## and a 10-dot parabolic ballistic trajectory arc over HeroBall.
 
 const COLOR_FG: Color = Color(0.82, 0.16, 0.16, 0.94)
 const COLOR_VEL: Color = Color(0.14, 0.36, 0.85, 0.94)
 const COLOR_FRIC: Color = Color(0.84, 0.52, 0.08, 0.94)
 const COLOR_MAG: Color = Color(0.55, 0.18, 0.78, 0.94)
+const COLOR_BUOYANCY: Color = Color(0.06, 0.68, 0.78, 0.94)
 const COLOR_TRAJECTORY: Color = Color(0.22, 0.25, 0.42, 0.78)
 const COLOR_INK_SHADOW: Color = Color(0.14, 0.10, 0.08, 0.65)
 
@@ -134,6 +135,15 @@ func compute_active_vectors() -> Array[Dictionary]:
 				"color": COLOR_MAG,
 				"scale": 0.14,
 			})
+
+	if _hero.current_buoyancy_force.length() > 0.05:
+		result.append({
+			"id": "FA",
+			"label": "FA",
+			"force_world": _hero.current_buoyancy_force,
+			"color": COLOR_BUOYANCY,
+			"scale": 0.11,
+		})
 
 	return result
 

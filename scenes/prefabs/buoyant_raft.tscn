@@ -1,7 +1,8 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Material" path="res://resources/materials/mat_wood_ruler.tres" id="1"]
 [ext_resource type="Material" path="res://resources/materials/mat_brass_hero.tres" id="2"]
+[ext_resource type="Script" path="res://scripts/entities/buoyant_raft.gd" id="3"]
 
 [sub_resource type="BoxShape3D" id="BoxShape3D_raft"]
 size = Vector3(2.6, 0.34, 1)
@@ -22,6 +23,7 @@ mass = 2.2
 axis_lock_linear_z = true
 axis_lock_angular_x = true
 axis_lock_angular_y = true
+script = ExtResource("3")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 shape = SubResource("BoxShape3D_raft")
