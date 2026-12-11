@@ -1,0 +1,38 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Material" path="res://resources/materials/mat_flag_red.tres" id="1"]
+[ext_resource type="Material" path="res://resources/materials/mat_wood_desk.tres" id="2"]
+[ext_resource type="Script" path="res://scripts/entities/hazard_strip.gd" id="3"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_bar"]
+size = Vector3(2, 0.22, 1.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_rail"]
+size = Vector3(2.06, 0.24, 0.1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_hazard"]
+size = Vector3(2, 0.24, 1.2)
+
+[node name="HazardStrip" type="Area3D"]
+collision_layer = 32
+collision_mask = 2
+script = ExtResource("3")
+
+[node name="HazardBar" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.11, 0)
+mesh = SubResource("BoxMesh_bar")
+surface_material_override/0 = ExtResource("1")
+
+[node name="RailFront" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, 0.68)
+mesh = SubResource("BoxMesh_rail")
+surface_material_override/0 = ExtResource("2")
+
+[node name="RailBack" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, -0.68)
+mesh = SubResource("BoxMesh_rail")
+surface_material_override/0 = ExtResource("2")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, 0)
+shape = SubResource("BoxShape3D_hazard")

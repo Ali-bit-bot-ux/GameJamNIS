@@ -17,6 +17,7 @@ const TEST_SAVE_PATH: String = "user://test_save_data.json"
 func run_tests(tree: SceneTree) -> void:
 	await _test_save_manager(tree)
 	await _test_game_hud_laws_and_sandbox(tree)
+	await _test_game_hud_law_hotkeys(tree)
 	await _test_game_hud_responsive_touch(tree)
 	await _test_force_vector_overlay(tree)
 	await _test_main_game_manager_flow(tree)
@@ -183,6 +184,100 @@ func _test_game_hud_laws_and_sandbox(tree: SceneTree) -> void:
 		assert_not_null(sandbox_bar.find_child("PauseButton", true, false), "Sandbox toolbar must contain PauseButton")
 		assert_not_null(sandbox_bar.find_child("ClearButton", true, false), "Sandbox toolbar must contain ClearButton")
 		assert_not_null(sandbox_bar.find_child("CounterLabel", true, false), "Sandbox toolbar must contain CounterLabel")
+
+	DestructibleBlock.clear_all_debris()
+	sb.queue_free()
+	hud.queue_free()
+	await tree.process_frame
+	await tree.physics_frame
+	PhysicsLaws.reset_to_defaults()
+
+
+func _test_game_hud_law_hotkeys(tree: SceneTree) -> void:
+	var packed_hud: PackedScene = load(GAME_HUD_SCENE_PATH) as PackedScene
+	var hud: Control = packed_hud.instantiate() as Control
+	tree.root.add_child(hud)
+	await tree.process_frame
+
+	var ch1_packed: PackedScene = load("res://scenes/chapters/chapter_1.tscn") as PackedScene
+	var ch1: Node3D = ch1_packed.instantiate() as Node3D
+	tree.root.add_child(ch1)
+	await tree.process_frame
+
+	hud.call("bind_chapter", ch1)
+	await tree.process_frame
+
+	# Check law row titles include [1]..[5] hotkey labels
+	var row_g: Control = hud.call("get_law_row", "gravity") as Control
+	var title_g: Label = row_g.find_child("TitleLabel", true, false) as Label if row_g != null else null
+	assert_not_null(title_g, "gravity row must have TitleLabel")
+	if title_g != null:
+		assert_true(title_g.text.begins_with("[1]"), "gravity TitleLabel must start with [1], got '%s'" % title_g.text)
+
+	# KEY_1 toggles gravity between 9.8 and -10.0 in chapter_1
+	var ev_1 := InputEventKey.new()
+	ev_1.keycode = KEY_1
+	ev_1.pressed = true
+	ev_1.echo = false
+	hud.call("_unhandled_key_input", ev_1)
+	await tree.process_frame
+	assert_approx(PhysicsLaws.gravity, -10.0, 0.05, "KEY_1 in chapter_1 must toggle gravity from 9.8 to -10.0")
+
+	hud.call("_unhandled_key_input", ev_1)
+	await tree.process_frame
+	assert_approx(PhysicsLaws.gravity, 9.8, 0.05, "Second KEY_1 in chapter_1 must toggle gravity back to 9.8")
+
+	# KEY_3 (friction) is inactive in chapter_1 and must be ignored
+	var prev_friction: float = PhysicsLaws.friction
+	var ev_3 := InputEventKey.new()
+	ev_3.keycode = KEY_3
+	ev_3.pressed = true
+	ev_3.echo = false
+	hud.call("_unhandled_key_input", ev_3)
+	await tree.process_frame
+	assert_approx(PhysicsLaws.friction, prev_friction, 0.01, "KEY_3 must be ignored in chapter_1 where friction is inactive")
+
+	ch1.queue_free()
+	await tree.process_frame
+
+	# In Sandbox, all hotkeys [1]..[5] are active
+	var sb_packed: PackedScene = load("res://scenes/chapters/sandbox.tscn") as PackedScene
+	var sb: Node3D = sb_packed.instantiate() as Node3D
+	tree.root.add_child(sb)
+	await tree.process_frame
+	hud.call("bind_chapter", sb)
+	await tree.process_frame
+
+	var ev_2 := InputEventKey.new()
+	ev_2.keycode = KEY_2
+	ev_2.pressed = true
+	hud.call("_unhandled_key_input", ev_2)
+	await tree.process_frame
+	assert_approx(PhysicsLaws.elasticity, 0.90, 0.02, "KEY_2 in sandbox must toggle elasticity from 0.35 to 0.90")
+
+	hud.call("_unhandled_key_input", ev_3)
+	await tree.process_frame
+	assert_approx(PhysicsLaws.friction, 0.05, 0.02, "KEY_3 in sandbox must toggle friction from 0.55 to 0.05")
+
+	var ev_4 := InputEventKey.new()
+	ev_4.keycode = KEY_4
+	ev_4.pressed = true
+	hud.call("_unhandled_key_input", ev_4)
+	await tree.process_frame
+	assert_approx(PhysicsLaws.hero_mass, 9.0, 0.05, "KEY_4 in sandbox must toggle hero_mass from 2.0 to 9.0")
+
+	var ev_5 := InputEventKey.new()
+	ev_5.keycode = KEY_5
+	ev_5.pressed = true
+	hud.call("_unhandled_key_input", ev_5)
+	await tree.process_frame
+	assert_approx(PhysicsLaws.magnetic_field, 1.0, 0.05, "KEY_5 in sandbox must cycle magnetic_field from 0.0 to 1.0")
+	hud.call("_unhandled_key_input", ev_5)
+	await tree.process_frame
+	assert_approx(PhysicsLaws.magnetic_field, -1.0, 0.05, "Second KEY_5 must cycle magnetic_field from 1.0 to -1.0")
+	hud.call("_unhandled_key_input", ev_5)
+	await tree.process_frame
+	assert_approx(PhysicsLaws.magnetic_field, 0.0, 0.05, "Third KEY_5 must cycle magnetic_field from -1.0 to 0.0")
 
 	DestructibleBlock.clear_all_debris()
 	sb.queue_free()

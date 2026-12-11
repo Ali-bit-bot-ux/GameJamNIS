@@ -15,10 +15,10 @@ const IMPACT_SIGNAL_MIN_SPEED: float = 2.0
 const IMPACT_COOLDOWN_MS: int = 80
 const HORIZONTAL_CONTROL_GAIN: float = 5.0
 
-@export var move_max_speed: float = 9.5
+@export var move_max_speed: float = 6.2
 @export var move_acceleration: float = 28.0
 @export var air_control_factor: float = 0.6
-@export var jump_velocity: float = 8.2
+@export var jump_velocity: float = 5.4
 @export var out_of_bounds_y: float = -10.0
 @export var affect_by_magnet: bool = true
 
@@ -226,10 +226,12 @@ func _apply_horizontal_control(state: PhysicsDirectBodyState3D) -> void:
 		return
 
 	var target_vx: float = move_axis * move_max_speed
-	var control_limit: float = move_acceleration if _grounded else move_acceleration * air_control_factor
+	var friction_scale: float = lerpf(0.24, 1.18, clampf(PhysicsLaws.friction, 0.0, 1.0)) if _grounded else air_control_factor
+	var control_limit: float = move_acceleration * friction_scale
 	var dv_x: float = target_vx - state.linear_velocity.x
 	if signf(move_axis) != signf(state.linear_velocity.x) or absf(state.linear_velocity.x) < absf(target_vx):
-		var accel_x: float = clampf(dv_x * HORIZONTAL_CONTROL_GAIN, -control_limit, control_limit)
+		var gain_scale: float = friction_scale if _grounded else 1.0
+		var accel_x: float = clampf(dv_x * HORIZONTAL_CONTROL_GAIN * gain_scale, -control_limit, control_limit)
 		state.apply_central_force(Vector3(accel_x * mass, 0.0, 0.0))
 	state.apply_torque(Vector3(0.0, 0.0, -move_axis * mass * 6.0))
 

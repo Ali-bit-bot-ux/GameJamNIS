@@ -14,6 +14,7 @@ const OOB_TOAST_DURATION: float = 1.8
 const LAW_SPECS: Array[Dictionary] = [
 	{
 		"name": "gravity",
+		"hotkey": "1",
 		"title": "Тяготение (g)",
 		"min": -15.0,
 		"max": 25.0,
@@ -26,6 +27,7 @@ const LAW_SPECS: Array[Dictionary] = [
 	},
 	{
 		"name": "elasticity",
+		"hotkey": "2",
 		"title": "Упругость (e)",
 		"min": 0.0,
 		"max": 0.98,
@@ -37,6 +39,7 @@ const LAW_SPECS: Array[Dictionary] = [
 	},
 	{
 		"name": "friction",
+		"hotkey": "3",
 		"title": "Трение (μ)",
 		"min": 0.0,
 		"max": 1.0,
@@ -48,6 +51,7 @@ const LAW_SPECS: Array[Dictionary] = [
 	},
 	{
 		"name": "hero_mass",
+		"hotkey": "4",
 		"title": "Масса (m)",
 		"min": 0.5,
 		"max": 10.0,
@@ -59,6 +63,7 @@ const LAW_SPECS: Array[Dictionary] = [
 	},
 	{
 		"name": "magnetic_field",
+		"hotkey": "5",
 		"title": "Магнит (B)",
 		"min": -1.0,
 		"max": 1.0,
@@ -207,6 +212,55 @@ func _unhandled_input(event: InputEvent) -> void:
 	var world_pos: Vector3 = _sandbox.screen_to_play_plane(pointer_pos)
 	_sandbox.spawn_at_world_pos(world_pos)
 	get_viewport().set_input_as_handled()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not visible or not (event is InputEventKey):
+		return
+	var key_event: InputEventKey = event as InputEventKey
+	if not key_event.pressed or key_event.echo:
+		return
+	if key_event.ctrl_pressed or key_event.alt_pressed or key_event.meta_pressed:
+		return
+
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		var focus_owner: Control = vp.gui_get_focus_owner()
+		if focus_owner is LineEdit or focus_owner is TextEdit:
+			return
+
+	var handled: bool = false
+	match key_event.keycode:
+		KEY_1, KEY_KP_1:
+			if PhysicsLaws.is_law_active("gravity"):
+				PhysicsLaws.gravity = 9.8 if PhysicsLaws.gravity < 0.0 else -10.0
+				handled = true
+		KEY_2, KEY_KP_2:
+			if PhysicsLaws.is_law_active("elasticity"):
+				PhysicsLaws.elasticity = 0.05 if PhysicsLaws.elasticity >= 0.5 else 0.90
+				handled = true
+		KEY_3, KEY_KP_3:
+			if PhysicsLaws.is_law_active("friction"):
+				PhysicsLaws.friction = 0.95 if PhysicsLaws.friction <= 0.4 else 0.05
+				handled = true
+		KEY_4, KEY_KP_4:
+			if PhysicsLaws.is_law_active("hero_mass"):
+				PhysicsLaws.hero_mass = 1.0 if PhysicsLaws.hero_mass >= 5.0 else 9.0
+				handled = true
+		KEY_5, KEY_KP_5:
+			if PhysicsLaws.is_law_active("magnetic_field"):
+				if PhysicsLaws.magnetic_field > 0.2:
+					PhysicsLaws.magnetic_field = -1.0
+				elif PhysicsLaws.magnetic_field < -0.2:
+					PhysicsLaws.magnetic_field = 0.0
+				else:
+					PhysicsLaws.magnetic_field = 1.0
+				handled = true
+
+	if handled:
+		_play_ui_click()
+		if vp != null:
+			vp.set_input_as_handled()
 
 
 ## Binds the HUD to a ChapterController or SandboxController (or null to clear).
@@ -393,7 +447,8 @@ func _build_law_rows() -> void:
 
 		var title_lbl := Label.new()
 		title_lbl.name = "TitleLabel"
-		title_lbl.text = str(spec["title"])
+		var hotkey: String = str(spec.get("hotkey", ""))
+		title_lbl.text = "[%s] %s" % [hotkey, str(spec["title"])] if not hotkey.is_empty() else str(spec["title"])
 		TextbookTheme.style_label(title_lbl, 14, TextbookTheme.COLOR_INK_TEXT)
 		row.add_child(title_lbl)
 

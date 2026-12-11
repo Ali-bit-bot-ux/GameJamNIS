@@ -9,6 +9,8 @@ const STEEL_BALL_SCENE_PATH: String = "res://scenes/prefabs/steel_ball.tscn"
 const PENDULUM_SCENE_PATH: String = "res://scenes/prefabs/pendulum.tscn"
 const CHECKPOINT_SCENE_PATH: String = "res://scenes/prefabs/checkpoint_pin.tscn"
 const GOAL_SCENE_PATH: String = "res://scenes/prefabs/goal_flag.tscn"
+const HAZARD_SCENE_PATH: String = "res://scenes/prefabs/hazard_strip.tscn"
+const PRESSURE_GATE_SCENE_PATH: String = "res://scenes/prefabs/pressure_gate.tscn"
 
 const DESTRUCTIBLE_SCRIPT_PATH: String = "res://scripts/entities/destructible_block.gd"
 
@@ -16,9 +18,13 @@ const DESTRUCTIBLE_SCRIPT_PATH: String = "res://scripts/entities/destructible_bl
 func run_tests(tree: SceneTree) -> void:
 	await _test_hero_ball_physics_laws_sync_and_clamp(tree)
 	await _test_hero_ball_jump_and_coyote(tree)
+	await _test_hero_ball_jump_apex_earth_vs_moon(tree)
+	await _test_hero_ball_friction_control_scaling(tree)
 	await _test_hero_ball_touch_move(tree)
 	await _test_hero_ball_antigravity(tree)
 	await _test_hero_ball_out_of_bounds_and_respawn(tree)
+	await _test_hazard_strip_respawn(tree)
+	await _test_pressure_gate_mass_trigger(tree)
 	await _test_destructible_block_impulse_and_debris_pool(tree)
 	await _test_magnet_coil_and_metal_body(tree)
 	await _test_bouncy_eraser(tree)
@@ -515,5 +521,164 @@ func _test_pendulum_prop(tree: SceneTree) -> void:
 			absf(bob.linear_velocity.x) > 0.05 or absf(bob.position.x) > 0.05,
 			"PendulumBob should swing along X when sustain_swing is active"
 		)
+
+	await _cleanup_arena(tree, arena)
+
+
+func _test_hero_ball_jump_apex_earth_vs_moon(tree: SceneTree) -> void:
+	# Earth gravity (9.8): jump apex must stay < 2.2m
+	var earth_arena: Node3D = await _create_arena(tree, true)
+	var earth_hero: RigidBody3D = _instantiate_prefab(HERO_SCENE_PATH) as RigidBody3D
+	earth_arena.add_child(earth_hero)
+	earth_hero.global_position = Vector3(0.0, 0.46, 0.0)
+	await _step_physics(tree, 15)
+
+	assert_approx(float(earth_hero.get("jump_velocity")), 5.4, 0.01, "HeroBall jump_velocity default must be 5.4")
+	assert_approx(float(earth_hero.get("move_max_speed")), 6.2, 0.01, "HeroBall move_max_speed default must be 6.2")
+
+	earth_hero.call("trigger_touch_jump")
+	var earth_max_y: float = earth_hero.global_position.y
+	for _i: int in range(55):
+		await tree.physics_frame
+		earth_max_y = maxf(earth_max_y, earth_hero.global_position.y)
+
+	assert_gt(earth_max_y, 1.2, "Earth jump must lift HeroBall noticeably above floor")
+	assert_lt(earth_max_y, 2.2, "Earth jump apex (%.2f) must remain < 2.2m" % earth_max_y)
+	await _cleanup_arena(tree, earth_arena)
+
+	# Moon gravity (1.6): jump apex must exceed 3.5m
+	var moon_arena: Node3D = await _create_arena(tree, true)
+	var moon_hero: RigidBody3D = _instantiate_prefab(HERO_SCENE_PATH) as RigidBody3D
+	moon_arena.add_child(moon_hero)
+	moon_hero.global_position = Vector3(0.0, 0.46, 0.0)
+	await _step_physics(tree, 15)
+
+	PhysicsLaws.gravity = 1.6
+	await _step_physics(tree, 2)
+	moon_hero.call("trigger_touch_jump")
+	var moon_max_y: float = moon_hero.global_position.y
+	for _i: int in range(130):
+		await tree.physics_frame
+		moon_max_y = maxf(moon_max_y, moon_hero.global_position.y)
+
+	assert_gt(moon_max_y, 3.5, "Moon (g=1.6) jump apex (%.2f) must exceed 3.5m" % moon_max_y)
+	await _cleanup_arena(tree, moon_arena)
+
+
+func _test_hero_ball_friction_control_scaling(tree: SceneTree) -> void:
+	# Low friction (0.05) should accelerate noticeably slower on ground than high friction (0.95)
+	var arena_low: Node3D = await _create_arena(tree, true)
+	var hero_low: RigidBody3D = _instantiate_prefab(HERO_SCENE_PATH) as RigidBody3D
+	arena_low.add_child(hero_low)
+	hero_low.global_position = Vector3(0.0, 0.46, 0.0)
+	PhysicsLaws.friction = 0.05
+	await _step_physics(tree, 12)
+	hero_low.call("set_touch_move", 1.0)
+	await _step_physics(tree, 18)
+	var vx_low: float = hero_low.linear_velocity.x
+	await _cleanup_arena(tree, arena_low)
+
+	var arena_high: Node3D = await _create_arena(tree, true)
+	var hero_high: RigidBody3D = _instantiate_prefab(HERO_SCENE_PATH) as RigidBody3D
+	arena_high.add_child(hero_high)
+	hero_high.global_position = Vector3(0.0, 0.46, 0.0)
+	PhysicsLaws.friction = 0.95
+	await _step_physics(tree, 12)
+	hero_high.call("set_touch_move", 1.0)
+	await _step_physics(tree, 18)
+	var vx_high: float = hero_high.linear_velocity.x
+	await _cleanup_arena(tree, arena_high)
+
+	assert_gt(vx_high, vx_low + 1.0, "High friction (%.2f) must accelerate grounded HeroBall faster than low friction (%.2f)" % [vx_high, vx_low])
+
+
+func _test_hazard_strip_respawn(tree: SceneTree) -> void:
+	assert_true(ResourceLoader.exists(HAZARD_SCENE_PATH), "hazard_strip.tscn must exist")
+	if not ResourceLoader.exists(HAZARD_SCENE_PATH):
+		return
+
+	var arena: Node3D = await _create_arena(tree, true)
+	var hazard: Area3D = _instantiate_prefab(HAZARD_SCENE_PATH) as Area3D
+	var hero: RigidBody3D = _instantiate_prefab(HERO_SCENE_PATH) as RigidBody3D
+	assert_not_null(hazard, "HazardStrip prefab must instantiate as Area3D")
+	if hazard == null:
+		await _cleanup_arena(tree, arena)
+		return
+
+	arena.add_child(hazard)
+	arena.add_child(hero)
+	hazard.global_position = Vector3(3.0, 0.0, 0.0)
+	hero.global_position = Vector3(-2.0, 0.5, 0.0)
+	hero.call("set_checkpoint", Vector3(-2.0, 1.2, 0.0))
+
+	assert_true(hazard.has_signal("hazard_touched"), "HazardStrip must define hazard_touched signal")
+	var touched_count: Dictionary = {"n": 0}
+	var oob_count: Dictionary = {"n": 0}
+	var respawn_count: Dictionary = {"n": 0}
+	if hazard.has_signal("hazard_touched"):
+		hazard.connect("hazard_touched", func(_pos: Vector3) -> void: touched_count["n"] = int(touched_count["n"]) + 1)
+	hero.connect("out_of_bounds_triggered", func(_pos: Vector3) -> void: oob_count["n"] = int(oob_count["n"]) + 1)
+	hero.connect("respawned", func(_pos: Vector3) -> void: respawn_count["n"] = int(respawn_count["n"]) + 1)
+
+	await _step_physics(tree, 5)
+	hero.global_position = Vector3(3.0, 0.45, 0.0)
+	await _step_physics(tree, 6)
+
+	assert_gt(float(touched_count["n"]), 0.0, "Entering HazardStrip must emit hazard_touched")
+	assert_gt(float(oob_count["n"]), 0.0, "Entering HazardStrip must emit HeroBall.out_of_bounds_triggered")
+	assert_gt(float(respawn_count["n"]), 0.0, "Entering HazardStrip must respawn HeroBall at checkpoint")
+	assert_approx(hero.global_position.x, -2.0, 0.3, "Respawned HeroBall X must return to checkpoint X (-2.0)")
+
+	await _cleanup_arena(tree, arena)
+
+
+func _test_pressure_gate_mass_trigger(tree: SceneTree) -> void:
+	assert_true(ResourceLoader.exists(PRESSURE_GATE_SCENE_PATH), "pressure_gate.tscn must exist")
+	if not ResourceLoader.exists(PRESSURE_GATE_SCENE_PATH):
+		return
+
+	var arena: Node3D = await _create_arena(tree, true)
+	var gate: Node3D = _instantiate_prefab(PRESSURE_GATE_SCENE_PATH) as Node3D
+	var hero: RigidBody3D = _instantiate_prefab(HERO_SCENE_PATH) as RigidBody3D
+	assert_not_null(gate, "PressureGate prefab must instantiate as Node3D")
+	if gate == null:
+		await _cleanup_arena(tree, arena)
+		return
+
+	arena.add_child(gate)
+	arena.add_child(hero)
+	gate.global_position = Vector3(0.0, 0.0, 0.0)
+	hero.global_position = Vector3(0.0, 0.62, 0.0)
+
+	assert_true(gate.has_signal("gate_opened"), "PressureGate must define gate_opened signal")
+	assert_true(gate.has_signal("gate_closed"), "PressureGate must define gate_closed signal")
+	assert_true(gate.has_signal("plate_mass_changed"), "PressureGate must define plate_mass_changed signal")
+	assert_true(gate.has_method("is_gate_open"), "PressureGate must expose is_gate_open()")
+	assert_true(gate.has_method("reset_gate"), "PressureGate must expose reset_gate()")
+	assert_true(gate.has_method("get_current_plate_mass"), "PressureGate must expose get_current_plate_mass()")
+
+	var opened_count: Dictionary = {"n": 0}
+	if gate.has_signal("gate_opened"):
+		gate.connect("gate_opened", func() -> void: opened_count["n"] = int(opened_count["n"]) + 1)
+
+	PhysicsLaws.hero_mass = 2.0
+	await _step_physics(tree, 20)
+
+	assert_false(bool(gate.call("is_gate_open")), "PressureGate must stay closed at hero_mass = 2.0 (< 6.5)")
+	assert_eq(int(opened_count["n"]), 0, "gate_opened must not emit at hero_mass = 2.0")
+	assert_approx(float(gate.call("get_current_plate_mass")), 2.0, 0.15, "Plate mass must read ~2.0 while hero stands on plate")
+
+	PhysicsLaws.hero_mass = 8.0
+	await _step_physics(tree, 30)
+
+	assert_true(bool(gate.call("is_gate_open")), "PressureGate must open when hero_mass changes to 8.0 on plate")
+	assert_eq(int(opened_count["n"]), 1, "gate_opened must emit once when threshold is reached")
+	assert_approx(float(gate.call("get_current_plate_mass")), 8.0, 0.15, "Plate mass must update to ~8.0")
+
+	var gate_door: Node3D = gate.get_node_or_null("GateDoor") as Node3D
+	assert_not_null(gate_door, "PressureGate must contain GateDoor")
+	if gate_door != null:
+		var base_y: float = (gate.get("gate_offset") as Vector3).y
+		assert_gt(gate_door.position.y, base_y + 1.0, "GateDoor must raise upward after opening")
 
 	await _cleanup_arena(tree, arena)

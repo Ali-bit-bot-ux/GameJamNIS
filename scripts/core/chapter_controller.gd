@@ -33,6 +33,7 @@ var _camera: Camera3D = null
 var _checkpoints: Array[CheckpointPin] = []
 var _blocks: Array[DestructibleBlock] = []
 var _erasers: Array[BouncyEraser] = []
+var _hazards: Array[HazardStrip] = []
 
 var _elapsed_time: float = 0.0
 var _completed: bool = false
@@ -151,6 +152,10 @@ func wire_dynamic_entity(node: Node) -> void:
 		var cp: CheckpointPin = node as CheckpointPin
 		if not cp.checkpoint_reached.is_connected(_on_checkpoint_reached):
 			cp.checkpoint_reached.connect(_on_checkpoint_reached)
+	elif node is HazardStrip:
+		var hazard: HazardStrip = node as HazardStrip
+		if not hazard.hazard_touched.is_connected(_on_hazard_touched):
+			hazard.hazard_touched.connect(_on_hazard_touched)
 	for child: Node in node.get_children():
 		wire_dynamic_entity(child)
 
@@ -195,6 +200,8 @@ func _discover_scene_nodes(node: Node) -> void:
 		_blocks.append(node as DestructibleBlock)
 	if node is BouncyEraser:
 		_erasers.append(node as BouncyEraser)
+	if node is HazardStrip:
+		_hazards.append(node as HazardStrip)
 
 	for child: Node in node.get_children():
 		_discover_scene_nodes(child)
@@ -223,6 +230,10 @@ func _wire_scene_signals() -> void:
 	for cp: CheckpointPin in _checkpoints:
 		if not cp.checkpoint_reached.is_connected(_on_checkpoint_reached):
 			cp.checkpoint_reached.connect(_on_checkpoint_reached)
+
+	for hazard: HazardStrip in _hazards:
+		if not hazard.hazard_touched.is_connected(_on_hazard_touched):
+			hazard.hazard_touched.connect(_on_hazard_touched)
 
 
 func _update_camera(delta: float) -> void:
@@ -340,6 +351,11 @@ func _on_checkpoint_reached(pos: Vector3) -> void:
 		audio_mgr.call("play_sfx", "checkpoint")
 	if _vfx != null and is_instance_valid(_vfx):
 		_vfx.spawn_checkpoint_sparkle(pos)
+
+
+func _on_hazard_touched(pos: Vector3) -> void:
+	if _vfx != null and is_instance_valid(_vfx):
+		_vfx.spawn_dust_puff(pos, 0.95)
 
 
 func _on_laws_changed_audio() -> void:

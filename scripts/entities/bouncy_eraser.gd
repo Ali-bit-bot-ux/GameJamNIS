@@ -7,8 +7,8 @@ signal bounced(strength: float, pos: Vector3)
 
 const BOUNCE_COOLDOWN_MS: int = 120
 
-@export var base_bounce_speed: float = 2.5
-@export var max_bounce_speed: float = 20.0
+@export var base_bounce_speed: float = 4.2
+@export var max_bounce_speed: float = 13.0
 @export var min_trigger_upward_speed: float = 1.5
 
 var _last_bounce_by_id: Dictionary = {}
@@ -46,13 +46,9 @@ func trigger_bounce(rb: RigidBody3D, incoming_vy: float = INF) -> float:
 		return -1.0
 	_last_bounce_by_id[id] = now_ms
 
-	var impact_down_speed: float = maxf(
-		absf(minf(0.0, rb.linear_velocity.y)),
-		absf(minf(0.0, prev_vy))
-	)
-	var e: float = PhysicsLaws.elasticity
+	var e: float = clampf(PhysicsLaws.elasticity, 0.0, 0.98)
 	var bounce_vy: float = clampf(
-		base_bounce_speed + e * 11.5 + impact_down_speed * (0.25 + e * 0.75),
+		lerpf(base_bounce_speed, max_bounce_speed, e),
 		base_bounce_speed,
 		max_bounce_speed
 	)

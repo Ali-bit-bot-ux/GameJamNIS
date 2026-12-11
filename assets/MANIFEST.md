@@ -141,3 +141,21 @@ Generated deterministically via `res://scripts/tools/generate_assets.gd`.
 - **Dimensions & Parts:**
   - `WoodPedestal` (`mat_wood_desk.tres`), `FlagPole` (`mat_steel_metal.tres`), `BrassFinial` (`mat_brass_hero.tres`), `FlagBanner` (`PrismMesh` pennant, `mat_flag_red.tres`), `GlowRing` (emissive `brass_hero.png`)
   - `CollisionShape3D`: `BoxShape3D(1.4 x 2.4 x 1.2)` at `(0, 1.2, 0)`
+
+### `hazard_strip.tscn`
+- **Root:** `HazardStrip` (`Area3D`, layer `32`, mask `2`)
+- **Pivot:** Floor strip base center `(0, 0, 0)`
+- **Dimensions & Parts:**
+  - `HazardBar` (`BoxMesh` `2.0 x 0.22 x 1.2` at `(0, 0.11, 0)`, `mat_flag_red.tres` with subtle pulsing red emission)
+  - `RailFront` / `RailBack` (`BoxMesh` `2.06 x 0.24 x 0.10` at `(0, 0.12, ±0.68)`, `mat_wood_desk.tres`)
+  - `CollisionShape3D`: `BoxShape3D(2.0 x 0.24 x 1.2)` at `(0, 0.12, 0)`
+
+### `pressure_gate.tscn`
+- **Root:** `PressureGate` (`Node3D`)
+- **Pivot:** Scale base bottom center `(0, 0, 0)`
+- **Dimensions & Parts:**
+  - `ScaleBase` (`StaticBody3D`, layer `1`, mask `0`): `BaseMesh` (`1.8 x 0.16 x 1.1`, `mat_wood_desk.tres`) + `CollisionShape3D` at `(0, 0.02, 0)`
+  - `ScalePlate` (`MeshInstance3D`): `1.5 x 0.10 x 0.96` (`mat_brass_hero.tres`) at `(0, 0.14, 0)` (depresses to `y = 0.09` under load)
+  - `StatusLamp` (`MeshInstance3D`): `CylinderMesh(r = 0.08..0.09, h = 0.12)` at `(0.7, 0.24, 0.45)`, duplicated `mat_flag_red.tres` (red closed / green-gold open)
+  - `PlateArea` (`Area3D`, layer `32`, mask `6`) at `(0, 0.45, 0)`: `BoxShape3D(1.5 x 0.7 x 1.1)`
+  - `GateDoor` (`StaticBody3D`, layer `1`, mask `0`) at `gate_offset` (`(2.2, 1.7, 0)`): `DoorMesh` (`0.55 x 3.4 x 1.4`, `mat_crate_wood.tres`), `DoorTrimTop`/`DoorTrimBottom` (`mat_brass_hero.tres`), `CollisionShape3D` (`BoxShape3D` matching `gate_size`)

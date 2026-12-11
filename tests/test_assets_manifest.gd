@@ -28,6 +28,8 @@ const PREFAB_PATHS: Array[String] = [
 	"res://scenes/prefabs/steel_ball.tscn",
 	"res://scenes/prefabs/checkpoint_pin.tscn",
 	"res://scenes/prefabs/goal_flag.tscn",
+	"res://scenes/prefabs/hazard_strip.tscn",
+	"res://scenes/prefabs/pressure_gate.tscn",
 ]
 
 const RIGIDBODY_PREFABS: Array[String] = [
@@ -125,6 +127,27 @@ func _test_prefabs() -> void:
 			if field_area is Area3D:
 				assert_eq((field_area as Area3D).collision_layer, 64, "FieldArea layer should be 64")
 				assert_eq((field_area as Area3D).collision_mask, 6, "FieldArea mask should be 6")
+
+		if prefab_path.ends_with("hazard_strip.tscn"):
+			assert_true(instance is Area3D, "HazardStrip root should be Area3D")
+			if instance is Area3D:
+				assert_eq((instance as Area3D).collision_layer, 32, "HazardStrip layer should be 32")
+				assert_eq((instance as Area3D).collision_mask, 2, "HazardStrip mask should be 2")
+			for mesh_node: MeshInstance3D in meshes:
+				var m: Material = _get_effective_material(mesh_node)
+				assert_true(m is StandardMaterial3D and (m as StandardMaterial3D).albedo_texture != null, "HazardStrip mesh %s must have textured StandardMaterial3D" % mesh_node.name)
+
+		if prefab_path.ends_with("pressure_gate.tscn"):
+			var plate_area: Node = instance.get_node_or_null("PlateArea")
+			assert_true(plate_area is Area3D, "PressureGate must contain PlateArea Area3D")
+			if plate_area is Area3D:
+				assert_eq((plate_area as Area3D).collision_layer, 32, "PlateArea layer should be 32")
+				assert_eq((plate_area as Area3D).collision_mask, 6, "PlateArea mask should be 6")
+			var gate_door: Node = instance.get_node_or_null("GateDoor")
+			assert_true(gate_door is StaticBody3D, "PressureGate must contain GateDoor StaticBody3D")
+			for mesh_node: MeshInstance3D in meshes:
+				var m: Material = _get_effective_material(mesh_node)
+				assert_true(m is StandardMaterial3D and (m as StandardMaterial3D).albedo_texture != null, "PressureGate mesh %s must have textured StandardMaterial3D" % mesh_node.name)
 
 		temp_root.remove_child(instance)
 		instance.free()
