@@ -110,6 +110,10 @@ const SANDBOX_LABELS: Dictionary = {
 	"magnet_coil": "Магнит",
 	"pendulum": "Маятник",
 	"ruler_catapult": "Катапульта",
+	"fluid_tank": "Резервуар",
+	"buoyant_raft": "Плот",
+	"laser_emitter": "Лазер",
+	"optic_mirror": "Зеркало",
 }
 
 @onready var _top_bar_panel: PanelContainer = $TopBarPanel
@@ -397,12 +401,11 @@ func update_responsive_layout(viewport_size: Vector2) -> void:
 		_touch_controls.visible = show_touch
 
 	if _sandbox_bar != null:
-		if _touch_controls != null and _touch_controls.visible:
-			_sandbox_bar.offset_top = -172.0
-			_sandbox_bar.offset_bottom = -96.0
-		else:
-			_sandbox_bar.offset_top = -94.0
-			_sandbox_bar.offset_bottom = -10.0
+		var bar_width: float = maxf(240.0, width - 24.0)
+		var bar_height: float = _compute_sandbox_bar_height(bar_width)
+		var bottom_offset: float = -96.0 if (_touch_controls != null and _touch_controls.visible) else -10.0
+		_sandbox_bar.offset_bottom = bottom_offset
+		_sandbox_bar.offset_top = bottom_offset - bar_height
 
 	if _margin_card != null:
 		var card_width: float = 252.0 if is_narrow else 330.0
@@ -634,6 +637,36 @@ func _refresh_visible_laws() -> void:
 		if row != null:
 			row.visible = PhysicsLaws.is_law_active(law_name)
 	update_responsive_layout(_get_effective_layout_size())
+
+
+func _compute_sandbox_bar_height(panel_width: float) -> float:
+	if _sandbox_items_row == null:
+		return 84.0
+	var h_sep: float = float(_sandbox_items_row.get_theme_constant("h_separation"))
+	var v_sep: float = float(_sandbox_items_row.get_theme_constant("v_separation"))
+	var inner_w: float = maxf(200.0, panel_width - 20.0)
+	var row_w: float = 0.0
+	var row_h: float = 0.0
+	var total_h: float = 0.0
+
+	for child: Node in _sandbox_items_row.get_children():
+		if not (child is Control):
+			continue
+		var ctrl: Control = child as Control
+		if not ctrl.visible:
+			continue
+		var cmin: Vector2 = ctrl.get_combined_minimum_size()
+		if row_w > 0.0 and row_w + h_sep + cmin.x > inner_w:
+			total_h += row_h + v_sep
+			row_w = cmin.x
+			row_h = cmin.y
+		else:
+			row_w = cmin.x if row_w <= 0.0 else row_w + h_sep + cmin.x
+			row_h = maxf(row_h, cmin.y)
+	total_h += row_h
+
+	var flow_min_y: float = _sandbox_items_row.get_combined_minimum_size().y
+	return maxf(54.0, maxf(total_h, flow_min_y) + 20.0)
 
 
 func _build_controls_hint() -> void:

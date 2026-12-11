@@ -1,7 +1,7 @@
 class_name SandboxController
 extends ChapterController
 
-## Free-play sandbox ("Черновик") controller with all 5 laws unlocked,
+## Free-play sandbox ("Черновик") controller with all 7 laws unlocked,
 ## click/tap object spawning on the XY plane, FIFO 60-object cap, pause/resume, and sheet reset.
 
 signal object_spawned(node: Node3D, total_count: int)
@@ -23,6 +23,10 @@ const CATALOG_ORDER: Array[String] = [
 	"magnet_coil",
 	"pendulum",
 	"ruler_catapult",
+	"fluid_tank",
+	"buoyant_raft",
+	"laser_emitter",
+	"optic_mirror",
 ]
 
 const SPAWN_CATALOG: Dictionary = {
@@ -54,6 +58,22 @@ const SPAWN_CATALOG: Dictionary = {
 		"name": "Линейка-катапульта",
 		"scene": "res://scenes/prefabs/ruler_catapult.tscn",
 	},
+	"fluid_tank": {
+		"name": "Резервуар воды",
+		"scene": "res://scenes/prefabs/fluid_tank.tscn",
+	},
+	"buoyant_raft": {
+		"name": "Плот",
+		"scene": "res://scenes/prefabs/buoyant_raft.tscn",
+	},
+	"laser_emitter": {
+		"name": "Лазер",
+		"scene": "res://scenes/prefabs/laser_emitter.tscn",
+	},
+	"optic_mirror": {
+		"name": "Зеркало",
+		"scene": "res://scenes/prefabs/optic_mirror.tscn",
+	},
 }
 
 @export var hero_start_pos: Vector3 = Vector3(-10.0, 1.4, 0.0)
@@ -76,7 +96,7 @@ func _ready() -> void:
 		_hero.set_checkpoint(_hero_start_pos)
 
 
-## Returns the ordered catalog IDs for all 7 spawnable sandbox objects.
+## Returns the ordered catalog IDs for all 11 spawnable sandbox objects.
 func get_catalog_ids() -> PackedStringArray:
 	return PackedStringArray(CATALOG_ORDER)
 

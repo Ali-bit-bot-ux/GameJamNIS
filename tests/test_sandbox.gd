@@ -88,7 +88,7 @@ func _test_sandbox_mode(tree: SceneTree) -> void:
 		"Every MeshInstance3D in sandbox.tscn must have albedo_texture != null; untextured: %s" % str(untextured)
 	)
 
-	# 3. Catalog IDs and labels
+	# 3. Catalog IDs and labels (11 prefabs)
 	var expected_catalog: Array[String] = [
 		"steel_ball",
 		"destructible_block",
@@ -97,17 +97,29 @@ func _test_sandbox_mode(tree: SceneTree) -> void:
 		"magnet_coil",
 		"pendulum",
 		"ruler_catapult",
+		"fluid_tank",
+		"buoyant_raft",
+		"laser_emitter",
+		"optic_mirror",
 	]
 	assert_true(sandbox.has_method("get_catalog_ids"), "SandboxController must define get_catalog_ids()")
 	var raw_ids: PackedStringArray = sandbox.call("get_catalog_ids") if sandbox.has_method("get_catalog_ids") else PackedStringArray()
 	var actual_ids: Array[String] = []
 	for item_id: String in raw_ids:
 		actual_ids.append(item_id)
-	assert_eq(actual_ids, expected_catalog, "get_catalog_ids() must return all 7 catalog IDs")
+	assert_eq(actual_ids, expected_catalog, "get_catalog_ids() must return all 11 catalog IDs")
 
+	var expected_new_labels: Dictionary = {
+		"fluid_tank": "Резервуар воды",
+		"buoyant_raft": "Плот",
+		"laser_emitter": "Лазер",
+		"optic_mirror": "Зеркало",
+	}
 	for item_id: String in expected_catalog:
 		var label: String = str(sandbox.call("get_catalog_label", item_id)) if sandbox.has_method("get_catalog_label") else ""
 		assert_false(label.is_empty(), "get_catalog_label('%s') must return a non-empty Russian label" % item_id)
+		if expected_new_labels.has(item_id):
+			assert_eq(label, str(expected_new_labels[item_id]), "get_catalog_label('%s') must match expected label" % item_id)
 
 	# 4. select_item & selected_item_changed
 	var selected_events: Array[String] = []
@@ -122,7 +134,7 @@ func _test_sandbox_mode(tree: SceneTree) -> void:
 	if selected_events.size() == 1:
 		assert_eq(selected_events[0], "magnet_coil", "selected_item_changed must carry 'magnet_coil'")
 
-	# 5. spawn_at_world_pos for all 7 items + XY clamping + Z=0 + object_spawned signal
+	# 5. spawn_at_world_pos for all 11 items + XY clamping + Z=0 + object_spawned signal
 	var spawned_events: Array[Dictionary] = []
 	if sandbox.has_signal("object_spawned"):
 		sandbox.connect("object_spawned", func(node: Node3D, total_count: int) -> void:
@@ -137,6 +149,10 @@ func _test_sandbox_mode(tree: SceneTree) -> void:
 		Vector3(2.0, 1.0, 0.5),
 		Vector3(5.0, 8.0, -1.5),
 		Vector3(8.5, 1.2, 2.0),
+		Vector3(-10.0, 3.0, 1.1),    # fluid_tank
+		Vector3(-10.0, 4.5, -2.4),   # buoyant_raft
+		Vector3(11.0, 2.2, 0.9),     # laser_emitter
+		Vector3(14.0, 2.2, -1.8),    # optic_mirror
 	]
 
 	for i: int in range(expected_catalog.size()):
@@ -164,9 +180,10 @@ func _test_sandbox_mode(tree: SceneTree) -> void:
 		var count_now: int = int(sandbox.call("get_spawned_count")) if sandbox.has_method("get_spawned_count") else -1
 		assert_eq(count_now, i + 1, "get_spawned_count() must increment to %d" % (i + 1))
 
-	assert_eq(spawned_events.size(), 7, "Spawning 7 items must emit object_spawned 7 times")
-	if spawned_events.size() == 7:
-		assert_eq(int(spawned_events[6]["count"]), 7, "Last object_spawned total_count must be 7")
+	await tree.physics_frame
+	assert_eq(spawned_events.size(), 11, "Spawning 11 items must emit object_spawned 11 times")
+	if spawned_events.size() == 11:
+		assert_eq(int(spawned_events[10]["count"]), 11, "Last object_spawned total_count must be 11")
 
 	# Verify screen_to_play_plane returns valid z == 0 world point
 	if sandbox.has_method("screen_to_play_plane"):

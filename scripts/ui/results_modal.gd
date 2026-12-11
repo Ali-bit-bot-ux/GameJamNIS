@@ -47,7 +47,7 @@ func show_results(
 		_best_label.text = "Лучшее время: %s" % TextbookTheme.format_time_short(resolved_best)
 
 	if _next_btn != null:
-		if chapter_id == "chapter_3":
+		if chapter_id == "chapter_6":
 			_next_btn.text = "В «Черновик»"
 			_next_btn.visible = true
 		elif chapter_id == "sandbox":

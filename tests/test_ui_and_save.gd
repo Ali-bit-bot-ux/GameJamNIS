@@ -20,6 +20,7 @@ func run_tests(tree: SceneTree) -> void:
 	await _test_game_hud_law_hotkeys(tree)
 	await _test_game_hud_responsive_touch(tree)
 	await _test_force_vector_overlay(tree)
+	await _test_main_menu_cards(tree)
 	await _test_main_game_manager_flow(tree)
 
 
@@ -124,11 +125,15 @@ func _test_game_hud_laws_and_sandbox(tree: SceneTree) -> void:
 	var row_mu: Control = hud.call("get_law_row", "friction") as Control
 	var row_m: Control = hud.call("get_law_row", "hero_mass") as Control
 	var row_b: Control = hud.call("get_law_row", "magnetic_field") as Control
+	var row_rho: Control = hud.call("get_law_row", "fluid_density") as Control
+	var row_theta: Control = hud.call("get_law_row", "mirror_angle") as Control
 	assert_not_null(row_g, "HUD must provide row for gravity")
 	assert_not_null(row_e, "HUD must provide row for elasticity")
 	assert_not_null(row_mu, "HUD must provide row for friction")
 	assert_not_null(row_m, "HUD must provide row for hero_mass")
 	assert_not_null(row_b, "HUD must provide row for magnetic_field")
+	assert_not_null(row_rho, "HUD must provide row for fluid_density")
+	assert_not_null(row_theta, "HUD must provide row for mirror_angle")
 
 	if row_g != null:
 		assert_true(row_g.visible, "gravity row must be visible in chapter_1")
@@ -140,6 +145,10 @@ func _test_game_hud_laws_and_sandbox(tree: SceneTree) -> void:
 		assert_false(row_m.visible, "hero_mass row must be hidden in chapter_1")
 	if row_b != null:
 		assert_false(row_b.visible, "magnetic_field row must be hidden in chapter_1")
+	if row_rho != null:
+		assert_false(row_rho.visible, "fluid_density row must be hidden in chapter_1")
+	if row_theta != null:
+		assert_false(row_theta.visible, "mirror_angle row must be hidden in chapter_1")
 
 	var sandbox_bar: Control = hud.call("get_sandbox_bar") as Control
 	assert_not_null(sandbox_bar, "HUD must provide get_sandbox_bar()")
@@ -162,7 +171,7 @@ func _test_game_hud_laws_and_sandbox(tree: SceneTree) -> void:
 	ch1.queue_free()
 	await tree.process_frame
 
-	# Bind to SandboxController: all 5 laws visible + sandbox bar with 7 catalog buttons, pause, clear, counter
+	# Bind to SandboxController: all 7 laws visible + sandbox bar with 11 catalog buttons, pause, clear, counter
 	var sb_packed: PackedScene = load("res://scenes/chapters/sandbox.tscn") as PackedScene
 	var sb: Node3D = sb_packed.instantiate() as Node3D
 	tree.root.add_child(sb)
@@ -171,7 +180,7 @@ func _test_game_hud_laws_and_sandbox(tree: SceneTree) -> void:
 	hud.call("bind_chapter", sb)
 	await tree.process_frame
 
-	for law_name: String in ["gravity", "elasticity", "friction", "hero_mass", "magnetic_field"]:
+	for law_name: String in ["gravity", "elasticity", "friction", "hero_mass", "magnetic_field", "fluid_density", "mirror_angle"]:
 		var row: Control = hud.call("get_law_row", law_name) as Control
 		assert_not_null(row, "Sandbox HUD must have row for '%s'" % law_name)
 		if row != null:
@@ -180,10 +189,48 @@ func _test_game_hud_laws_and_sandbox(tree: SceneTree) -> void:
 	if sandbox_bar != null:
 		assert_true(sandbox_bar.visible, "Sandbox toolbar must be visible when bound to SandboxController")
 		var catalog_buttons: Array[Button] = _collect_buttons_with_prefix(sandbox_bar, "CatalogBtn_")
-		assert_eq(catalog_buttons.size(), 7, "Sandbox toolbar must contain 7 catalog buttons")
+		assert_eq(catalog_buttons.size(), 11, "Sandbox toolbar must contain 11 catalog buttons")
+		var expected_item_ids: Array[String] = [
+			"steel_ball",
+			"destructible_block",
+			"domino_tile",
+			"bouncy_eraser",
+			"magnet_coil",
+			"pendulum",
+			"ruler_catapult",
+			"fluid_tank",
+			"buoyant_raft",
+			"laser_emitter",
+			"optic_mirror",
+		]
+		for item_id: String in expected_item_ids:
+			var cbtn: Button = sandbox_bar.find_child("CatalogBtn_%s" % item_id, true, false) as Button
+			assert_not_null(cbtn, "Sandbox toolbar must contain CatalogBtn_%s" % item_id)
+			if cbtn != null:
+				assert_false(cbtn.text.is_empty(), "CatalogBtn_%s must have non-empty label" % item_id)
 		assert_not_null(sandbox_bar.find_child("PauseButton", true, false), "Sandbox toolbar must contain PauseButton")
 		assert_not_null(sandbox_bar.find_child("ClearButton", true, false), "Sandbox toolbar must contain ClearButton")
 		assert_not_null(sandbox_bar.find_child("CounterLabel", true, false), "Sandbox toolbar must contain CounterLabel")
+
+		# Layout check at desktop (1280x720) and mobile (844x390) so SandboxBar never clips buttons
+		var sandbox_flow: Control = sandbox_bar.get_node_or_null("SandboxFlow") as Control
+		for vp_size: Vector2 in [Vector2(1280.0, 720.0), Vector2(844.0, 390.0)]:
+			hud.size = vp_size
+			hud.call("update_responsive_layout", vp_size)
+			await tree.process_frame
+			await tree.process_frame
+			var bar_height: float = sandbox_bar.size.y
+			var flow_min_h: float = sandbox_flow.get_combined_minimum_size().y if sandbox_flow != null else 0.0
+			assert_true(
+				bar_height >= flow_min_h,
+				"SandboxBar height (%f) must accommodate SandboxFlow min height (%f) at %s" % [bar_height, flow_min_h, str(vp_size)]
+			)
+			for cbtn: Button in catalog_buttons:
+				var btn_bottom_in_bar: float = (sandbox_flow.position.y if sandbox_flow != null else 0.0) + cbtn.position.y + cbtn.size.y
+				assert_true(
+					btn_bottom_in_bar <= sandbox_bar.size.y + 1.0,
+					"Catalog button '%s' must not be clipped vertically at %s" % [cbtn.name, str(vp_size)]
+				)
 
 	DestructibleBlock.clear_all_debris()
 	sb.queue_free()
@@ -384,6 +431,106 @@ func _test_force_vector_overlay(tree: SceneTree) -> void:
 	PhysicsLaws.reset_to_defaults()
 
 
+func _test_main_menu_cards(tree: SceneTree) -> void:
+	assert_true(ResourceLoader.exists(MAIN_MENU_SCENE_PATH), "main_menu.tscn must exist")
+	assert_true(ResourceLoader.exists(MAIN_MENU_SCRIPT_PATH), "main_menu.gd must exist")
+	if not ResourceLoader.exists(MAIN_MENU_SCENE_PATH):
+		return
+
+	var packed_menu: PackedScene = load(MAIN_MENU_SCENE_PATH) as PackedScene
+	assert_not_null(packed_menu, "main_menu.tscn must load as PackedScene")
+	if packed_menu == null:
+		return
+
+	var menu: Control = packed_menu.instantiate() as Control
+	assert_not_null(menu, "main_menu.tscn must instantiate as Control")
+	if menu == null:
+		return
+
+	tree.root.add_child(menu)
+	await tree.process_frame
+
+	var expected_cards: Array[Dictionary] = [
+		{"id": "chapter_1", "node": "CardChapter1", "title_prefix": "§1."},
+		{"id": "chapter_2", "node": "CardChapter2", "title_prefix": "§2."},
+		{"id": "chapter_3", "node": "CardChapter3", "title_prefix": "§3."},
+		{"id": "chapter_4", "node": "CardChapter4", "title_prefix": "§4."},
+		{"id": "chapter_5", "node": "CardChapter5", "title_prefix": "§5."},
+		{"id": "chapter_6", "node": "CardChapter6", "title_prefix": "§6."},
+		{"id": "sandbox", "node": "CardSandbox", "title_prefix": "Черновик"},
+	]
+	var forbidden_glyphs: Array[String] = ["→", "←", "↑", "▾", "∝", "★", "☆", "•"]
+
+	var clicked_ids: Array[String] = []
+	if menu.has_signal("chapter_selected"):
+		menu.connect("chapter_selected", func(cid: String) -> void:
+			clicked_ids.append(cid)
+		)
+
+	var cards_grid: GridContainer = menu.find_child("CardsGrid", true, false) as GridContainer
+	assert_not_null(cards_grid, "MainMenu must contain CardsGrid")
+
+	for spec: Dictionary in expected_cards:
+		var card_name: String = str(spec["node"])
+		var cid: String = str(spec["id"])
+		var title_prefix: String = str(spec["title_prefix"])
+		var card: PanelContainer = cards_grid.get_node_or_null(card_name) as PanelContainer if cards_grid != null else null
+		assert_not_null(card, "MainMenu CardsGrid must contain %s" % card_name)
+		if card == null:
+			continue
+
+		var title_lbl: Label = card.get_node_or_null("CardVBox/TopRow/TitleLabel") as Label
+		var desc_lbl: Label = card.get_node_or_null("CardVBox/DescLabel") as Label
+		var status_lbl: Label = card.get_node_or_null("CardVBox/BottomRow/StatusLabel") as Label
+		var open_btn: Button = card.get_node_or_null("CardVBox/BottomRow/OpenButton") as Button
+		assert_not_null(title_lbl, "%s must have TitleLabel" % card_name)
+		assert_not_null(desc_lbl, "%s must have DescLabel" % card_name)
+		assert_not_null(status_lbl, "%s must have StatusLabel" % card_name)
+		assert_not_null(open_btn, "%s must have OpenButton" % card_name)
+
+		if title_lbl != null:
+			assert_true(title_lbl.text.begins_with(title_prefix), "%s TitleLabel '%s' must start with '%s'" % [card_name, title_lbl.text, title_prefix])
+			for bad: String in forbidden_glyphs:
+				assert_false(title_lbl.text.contains(bad), "%s TitleLabel must not contain tofu glyph '%s'" % [card_name, bad])
+		if desc_lbl != null:
+			assert_false(desc_lbl.text.is_empty(), "%s DescLabel must not be empty" % card_name)
+			for bad: String in forbidden_glyphs:
+				assert_false(desc_lbl.text.contains(bad), "%s DescLabel must not contain tofu glyph '%s'" % [card_name, bad])
+			if cid == "sandbox":
+				assert_eq(desc_lbl.text, "Все 7 формул открыты  |  11 объектов для опытов", "CardSandbox DescLabel must reflect 7 laws and 11 objects")
+		if status_lbl != null:
+			for bad: String in forbidden_glyphs:
+				assert_false(status_lbl.text.contains(bad), "%s StatusLabel must not contain tofu glyph '%s'" % [card_name, bad])
+		if open_btn != null:
+			assert_true(open_btn.visible and not open_btn.disabled, "%s OpenButton must be visible and enabled" % card_name)
+			open_btn.emit_signal("pressed")
+
+	assert_eq(
+		clicked_ids,
+		["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "sandbox"],
+		"Clicking all 7 MainMenu cards must emit chapter_selected for chapter_1..6 and sandbox"
+	)
+
+	if cards_grid != null:
+		var cover_panel: Control = menu.find_child("CoverPanel", true, false) as Control
+		menu.size = Vector2(1280.0, 720.0)
+		await tree.process_frame
+		assert_eq(cards_grid.columns, 2, "MainMenu CardsGrid must use 2 columns at 1280px")
+		if cover_panel != null:
+			assert_true(cover_panel.size.y <= 720.0, "MainMenu CoverPanel height (%f) must fit inside 720px desktop viewport" % cover_panel.size.y)
+		menu.size = Vector2(844.0, 390.0)
+		await tree.process_frame
+		assert_eq(cards_grid.columns, 2, "MainMenu CardsGrid must use 2 columns at 844px")
+		if cover_panel != null:
+			assert_true(cover_panel.size.x <= 844.0, "MainMenu CoverPanel width (%f) must fit inside 844px mobile landscape viewport" % cover_panel.size.x)
+		menu.size = Vector2(640.0, 800.0)
+		await tree.process_frame
+		assert_eq(cards_grid.columns, 1, "MainMenu CardsGrid must use 1 column when width < 720px")
+
+	menu.queue_free()
+	await tree.process_frame
+
+
 func _test_main_game_manager_flow(tree: SceneTree) -> void:
 	assert_true(ResourceLoader.exists(MAIN_MENU_SCENE_PATH), "main_menu.tscn must exist")
 	assert_true(ResourceLoader.exists(MAIN_MENU_SCRIPT_PATH), "main_menu.gd must exist")
@@ -416,10 +563,27 @@ func _test_main_game_manager_flow(tree: SceneTree) -> void:
 	tree.root.add_child(main_node)
 	await tree.process_frame
 
+	var gm_script: GDScript = load(GAME_MANAGER_SCRIPT_PATH) as GDScript
+	if gm_script != null:
+		var gm_consts: Dictionary = gm_script.get_script_constant_map()
+		var chapter_scenes: Dictionary = gm_consts.get("CHAPTER_SCENES", {}) as Dictionary
+		for cid: String in ["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "sandbox"]:
+			assert_true(chapter_scenes.has(cid), "GameManager.CHAPTER_SCENES must include '%s'" % cid)
+		var next_map: Dictionary = gm_consts.get("NEXT_CHAPTER_MAP", {}) as Dictionary
+		assert_eq(str(next_map.get("chapter_1", "")), "chapter_2", "NEXT_CHAPTER_MAP chapter_1 -> chapter_2")
+		assert_eq(str(next_map.get("chapter_2", "")), "chapter_3", "NEXT_CHAPTER_MAP chapter_2 -> chapter_3")
+		assert_eq(str(next_map.get("chapter_3", "")), "chapter_4", "NEXT_CHAPTER_MAP chapter_3 -> chapter_4")
+		assert_eq(str(next_map.get("chapter_4", "")), "chapter_5", "NEXT_CHAPTER_MAP chapter_4 -> chapter_5")
+		assert_eq(str(next_map.get("chapter_5", "")), "chapter_6", "NEXT_CHAPTER_MAP chapter_5 -> chapter_6")
+		assert_eq(str(next_map.get("chapter_6", "")), "sandbox", "NEXT_CHAPTER_MAP chapter_6 -> sandbox")
+
 	assert_true(bool(main_node.call("is_in_menu")), "Main must start in Main Menu (is_in_menu() == true)")
 
-	# Switch through all 4 playable chapters
-	for cid: String in ["chapter_1", "chapter_2", "chapter_3", "sandbox"]:
+	# Switch through all available playable chapters (plus chapter_6 when chapter_6.tscn is present)
+	var playable_chapters: Array[String] = ["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "sandbox"]
+	if ResourceLoader.exists("res://scenes/chapters/chapter_6.tscn"):
+		playable_chapters = ["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "sandbox"]
+	for cid: String in playable_chapters:
 		main_node.call("load_chapter", cid)
 		await tree.process_frame
 		await tree.physics_frame
@@ -429,12 +593,45 @@ func _test_main_game_manager_flow(tree: SceneTree) -> void:
 		if current_ch != null:
 			assert_eq(str(current_ch.get("chapter_id")), cid, "Loaded chapter_id must match '%s'" % cid)
 
+	# Verify ResultsModal next button labels and transitions for chapter_3, chapter_6, and sandbox
+	var results_modal: Control = main_node.call("get_results_modal") as Control
+	assert_not_null(results_modal, "Main must provide get_results_modal()")
+	if results_modal != null:
+		var next_btn: Button = results_modal.find_child("NextButton", true, false) as Button
+		assert_not_null(next_btn, "ResultsModal must contain NextButton")
+		if next_btn != null:
+			results_modal.call("show_results", "chapter_3", "§3. Магнетизм и Цепная Реакция", 20.0, 3, 20.0)
+			assert_true(next_btn.visible, "ResultsModal NextButton must be visible for chapter_3")
+			assert_eq(next_btn.text, "Следующая глава", "ResultsModal NextButton for chapter_3 must say 'Следующая глава'")
+
+			results_modal.call("show_results", "chapter_6", "§6. Контрольная работа", 45.0, 3, 45.0)
+			assert_true(next_btn.visible, "ResultsModal NextButton must be visible for chapter_6")
+			assert_eq(next_btn.text, "В «Черновик»", "ResultsModal NextButton for chapter_6 must say 'В «Черновик»'")
+
+			results_modal.call("show_results", "sandbox", "Черновик", 10.0, 3, 10.0)
+			assert_false(next_btn.visible, "ResultsModal NextButton must be hidden for sandbox")
+			results_modal.call("hide_modal")
+
+	# Verify next_requested from chapter_3 loads chapter_4
+	main_node.call("load_chapter", "chapter_3")
+	await tree.process_frame
+	var ch3: Node = main_node.call("get_current_chapter")
+	if ch3 != null:
+		ch3.emit_signal("chapter_completed", "chapter_3", 21.5, 3)
+		await tree.process_frame
+	if results_modal != null:
+		results_modal.emit_signal("next_requested")
+		await tree.process_frame
+		await tree.physics_frame
+		var after_ch3: Node = main_node.call("get_current_chapter")
+		assert_not_null(after_ch3, "next_requested from chapter_3 must load chapter_4")
+		if after_ch3 != null:
+			assert_eq(str(after_ch3.get("chapter_id")), "chapter_4", "next_requested from chapter_3 must transition to chapter_4")
+
 	# Switch back to chapter_1 and emit chapter_completed -> opens ResultsModal & records SaveManager
 	main_node.call("load_chapter", "chapter_1")
 	await tree.process_frame
 	var ch1: Node = main_node.call("get_current_chapter")
-	var results_modal: Control = main_node.call("get_results_modal") as Control
-	assert_not_null(results_modal, "Main must provide get_results_modal()")
 	if results_modal != null:
 		assert_false(results_modal.visible, "ResultsModal must be hidden during active gameplay")
 

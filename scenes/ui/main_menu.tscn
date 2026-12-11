@@ -33,10 +33,10 @@ grow_vertical = 2
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
-theme_override_constants/margin_left = 24
-theme_override_constants/margin_top = 20
-theme_override_constants/margin_right = 24
-theme_override_constants/margin_bottom = 20
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 12
 
 [node name="CoverPanel" type="PanelContainer" parent="ScrollContainer/CenterMargin"]
 custom_minimum_size = Vector2(320, 0)
@@ -46,11 +46,11 @@ size_flags_vertical = 4
 
 [node name="VBox" type="VBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel"]
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 10
 
 [node name="HeaderBox" type="VBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox"]
 layout_mode = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 3
 
 [node name="TitleLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/HeaderBox"]
 layout_mode = 2
@@ -69,18 +69,18 @@ color = Color(0.788, 0.251, 0.22, 1)
 
 [node name="CardsGrid" type="GridContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox"]
 layout_mode = 2
-theme_override_constants/h_separation = 14
-theme_override_constants/v_separation = 14
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 10
 columns = 2
 
 [node name="CardChapter1" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
-custom_minimum_size = Vector2(320, 126)
+custom_minimum_size = Vector2(310, 98)
 layout_mode = 2
 size_flags_horizontal = 3
 
 [node name="CardVBox" type="VBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter1"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 4
 
 [node name="TopRow" type="HBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter1/CardVBox"]
 layout_mode = 2
@@ -117,13 +117,13 @@ layout_mode = 2
 text = "Открыть"
 
 [node name="CardChapter2" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
-custom_minimum_size = Vector2(320, 126)
+custom_minimum_size = Vector2(310, 98)
 layout_mode = 2
 size_flags_horizontal = 3
 
 [node name="CardVBox" type="VBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter2"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 4
 
 [node name="TopRow" type="HBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter2/CardVBox"]
 layout_mode = 2
@@ -160,13 +160,13 @@ layout_mode = 2
 text = "Открыть"
 
 [node name="CardChapter3" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
-custom_minimum_size = Vector2(320, 126)
+custom_minimum_size = Vector2(310, 98)
 layout_mode = 2
 size_flags_horizontal = 3
 
 [node name="CardVBox" type="VBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter3"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 4
 
 [node name="TopRow" type="HBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter3/CardVBox"]
 layout_mode = 2
@@ -202,14 +202,143 @@ text = "Открыть параграф"
 layout_mode = 2
 text = "Открыть"
 
+[node name="CardChapter4" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
+custom_minimum_size = Vector2(310, 98)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CardVBox" type="VBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter4"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TopRow" type="HBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter4/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter4/CardVBox/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "§4. Плавучесть (Закон Архимеда)"
+autowrap_mode = 2
+
+[node name="StampLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter4/CardVBox/TopRow"]
+visible = false
+layout_mode = 2
+text = "РЕШЕНО!"
+
+[node name="DescLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter4/CardVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+text = "Законы: ρ, m, g"
+autowrap_mode = 2
+
+[node name="BottomRow" type="HBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter4/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StatusLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter4/CardVBox/BottomRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Открыть параграф"
+
+[node name="OpenButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter4/CardVBox/BottomRow"]
+layout_mode = 2
+text = "Открыть"
+
+[node name="CardChapter5" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
+custom_minimum_size = Vector2(310, 98)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CardVBox" type="VBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter5"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TopRow" type="HBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter5/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter5/CardVBox/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "§5. Оптика и Зеркала"
+autowrap_mode = 2
+
+[node name="StampLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter5/CardVBox/TopRow"]
+visible = false
+layout_mode = 2
+text = "РЕШЕНО!"
+
+[node name="DescLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter5/CardVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+text = "Законы: θ, m, B, g"
+autowrap_mode = 2
+
+[node name="BottomRow" type="HBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter5/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StatusLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter5/CardVBox/BottomRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Открыть параграф"
+
+[node name="OpenButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter5/CardVBox/BottomRow"]
+layout_mode = 2
+text = "Открыть"
+
+[node name="CardChapter6" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
+custom_minimum_size = Vector2(310, 98)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CardVBox" type="VBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter6"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TopRow" type="HBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter6/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter6/CardVBox/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "§6. Контрольная работа"
+autowrap_mode = 2
+
+[node name="StampLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter6/CardVBox/TopRow"]
+visible = false
+layout_mode = 2
+text = "РЕШЕНО!"
+
+[node name="DescLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter6/CardVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+text = "Все 7 законов: g, e, μ, m, B, ρ, θ"
+autowrap_mode = 2
+
+[node name="BottomRow" type="HBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter6/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StatusLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter6/CardVBox/BottomRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Открыть параграф"
+
+[node name="OpenButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter6/CardVBox/BottomRow"]
+layout_mode = 2
+text = "Открыть"
+
 [node name="CardSandbox" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
-custom_minimum_size = Vector2(320, 126)
+custom_minimum_size = Vector2(310, 98)
 layout_mode = 2
 size_flags_horizontal = 3
 
 [node name="CardVBox" type="VBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardSandbox"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 4
 
 [node name="TopRow" type="HBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardSandbox/CardVBox"]
 layout_mode = 2
@@ -229,7 +358,7 @@ text = "РЕШЕНО!"
 [node name="DescLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardSandbox/CardVBox"]
 layout_mode = 2
 size_flags_vertical = 3
-text = "Все 5 формул открыты"
+text = "Все 7 формул открыты  |  11 объектов для опытов"
 autowrap_mode = 2
 
 [node name="BottomRow" type="HBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardSandbox/CardVBox"]

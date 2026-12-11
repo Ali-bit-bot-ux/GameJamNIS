@@ -10,25 +10,43 @@ const CHAPTER_ENTRIES: Array[Dictionary] = [
 		"id": "chapter_1",
 		"node": "CardChapter1",
 		"title": "§1. Тяготение и Отскок",
-		"desc": "Законы: g, e  •  Катапульта, батуты и антигравитация",
+		"desc": "Законы: g, e  |  Катапульта, батуты и антигравитация",
 	},
 	{
 		"id": "chapter_2",
 		"node": "CardChapter2",
 		"title": "§2. Трение и Сокрушительный Импульс",
-		"desc": "Законы: μ, m  •  Калька, весы-качели и таран стен",
+		"desc": "Законы: μ, m  |  Калька, весы-качели и таран стен",
 	},
 	{
 		"id": "chapter_3",
 		"node": "CardChapter3",
 		"title": "§3. Магнетизм и Цепная Реакция",
-		"desc": "Законы: B + g, μ, m  •  Мосты, ускоритель и задача со звёздочкой",
+		"desc": "Законы: B + g, μ, m  |  Мосты, ускоритель и задача со звёздочкой",
+	},
+	{
+		"id": "chapter_4",
+		"node": "CardChapter4",
+		"title": "§4. Плавучесть (Закон Архимеда)",
+		"desc": "Законы: ρ, m, g  |  Резервуары воды, плоты и подводные шлюзы",
+	},
+	{
+		"id": "chapter_5",
+		"node": "CardChapter5",
+		"title": "§5. Оптика и Зеркала",
+		"desc": "Законы: θ, m, B, g  |  Лазеры, зеркала и фотодатчики",
+	},
+	{
+		"id": "chapter_6",
+		"node": "CardChapter6",
+		"title": "§6. Контрольная работа",
+		"desc": "Все 7 законов: g, e, μ, m, B, ρ, θ  |  Финальный экзамен",
 	},
 	{
 		"id": "sandbox",
 		"node": "CardSandbox",
 		"title": "Черновик (Свободная песочница)",
-		"desc": "Все 5 формул открыты  •  Спавн объектов и опыты без границ",
+		"desc": "Все 7 формул открыты  |  11 объектов для опытов",
 	},
 ]
 
@@ -90,15 +108,15 @@ func refresh_from_save() -> void:
 		if completed:
 			stamp_lbl.visible = true
 			stamp_lbl.text = "РЕШЕНО!"
-			status_lbl.text = "%s  •  Лучшее: %s" % [
+			status_lbl.text = "%s  |  Лучшее: %s" % [
 				TextbookTheme.format_stars(stars),
 				TextbookTheme.format_time_short(best_time),
 			]
-			TextbookTheme.style_label(status_lbl, 14, TextbookTheme.COLOR_INK_TEXT)
+			TextbookTheme.style_label(status_lbl, 13, TextbookTheme.COLOR_INK_TEXT)
 		else:
 			stamp_lbl.visible = false
 			status_lbl.text = "Свободный опыт" if cid == "sandbox" else "Открыть параграф"
-			TextbookTheme.style_label(status_lbl, 14, TextbookTheme.COLOR_INK_MUTED)
+			TextbookTheme.style_label(status_lbl, 13, TextbookTheme.COLOR_INK_MUTED)
 
 	var muted: bool = false
 	var show_vectors: bool = true
@@ -123,20 +141,20 @@ func refresh_from_save() -> void:
 
 func _apply_styles() -> void:
 	if _cover_panel != null:
-		TextbookTheme.style_panel(_cover_panel, false, 22, 18)
+		TextbookTheme.style_panel(_cover_panel, false, 18, 14)
 	if _title_label != null:
-		TextbookTheme.style_label(_title_label, 32, TextbookTheme.COLOR_INK_TEXT)
+		TextbookTheme.style_label(_title_label, 28, TextbookTheme.COLOR_INK_TEXT)
 	if _subtitle_label != null:
-		TextbookTheme.style_label(_subtitle_label, 16, TextbookTheme.COLOR_INK_MUTED)
+		TextbookTheme.style_label(_subtitle_label, 15, TextbookTheme.COLOR_INK_MUTED)
 	if _red_rule != null:
 		_red_rule.color = TextbookTheme.COLOR_RED_RULE
 
 	if _mute_btn != null:
-		TextbookTheme.style_paper_button(_mute_btn, 14, 14, 8)
+		TextbookTheme.style_paper_button(_mute_btn, 13, 12, 6)
 	if _vectors_btn != null:
-		TextbookTheme.style_paper_button(_vectors_btn, 14, 14, 8)
+		TextbookTheme.style_paper_button(_vectors_btn, 13, 12, 6)
 	if _touch_btn != null:
-		TextbookTheme.style_paper_button(_touch_btn, 14, 14, 8)
+		TextbookTheme.style_paper_button(_touch_btn, 13, 12, 6)
 
 
 func _wire_cards() -> void:
@@ -150,7 +168,7 @@ func _wire_cards() -> void:
 		if card == null:
 			continue
 
-		TextbookTheme.style_panel(card, true, 14, 12)
+		TextbookTheme.style_panel(card, true, 12, 9)
 
 		var title_lbl: Label = card.get_node_or_null("CardVBox/TopRow/TitleLabel") as Label
 		var stamp_lbl: Label = card.get_node_or_null("CardVBox/TopRow/StampLabel") as Label
@@ -160,16 +178,16 @@ func _wire_cards() -> void:
 
 		if title_lbl != null:
 			title_lbl.text = str(entry["title"])
-			TextbookTheme.style_label(title_lbl, 17, TextbookTheme.COLOR_INK_TEXT)
+			TextbookTheme.style_label(title_lbl, 15, TextbookTheme.COLOR_INK_TEXT)
 		if desc_lbl != null:
 			desc_lbl.text = str(entry["desc"])
-			TextbookTheme.style_label(desc_lbl, 13, TextbookTheme.COLOR_INK_MUTED)
+			TextbookTheme.style_label(desc_lbl, 12, TextbookTheme.COLOR_INK_MUTED)
 		if stamp_lbl != null:
 			stamp_lbl.add_theme_stylebox_override("normal", TextbookTheme.make_stamp_style())
-			TextbookTheme.style_label(stamp_lbl, 12, TextbookTheme.COLOR_RED_RULE)
+			TextbookTheme.style_label(stamp_lbl, 11, TextbookTheme.COLOR_RED_RULE)
 		if open_btn != null:
 			open_btn.text = "Открыть"
-			TextbookTheme.style_button(open_btn, 14, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 14, 7)
+			TextbookTheme.style_button(open_btn, 13, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 12, 5)
 			if not open_btn.pressed.is_connected(_on_card_pressed):
 				open_btn.pressed.connect(_on_card_pressed.bind(cid))
 
