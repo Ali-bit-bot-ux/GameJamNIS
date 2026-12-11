@@ -40,6 +40,9 @@ Generated deterministically via `res://scripts/tools/generate_assets.gd`.
 | `water_ink.png` | `512x512` | `mat_water_ink.tres` | `0.00` | `0.14` | Translucent watercolor turquoise fluid ripples (`transparency = 1`, `cull_mode = 2`, `albedo_color = Color(0.32, 0.72, 0.88, 0.48)`) |
 | `mirror_glass.png` | `512x512` | `mat_mirror_glass.tres` | `0.92` | `0.08` | Silver-cyan brushed optical mirror with diagonal specular reflection streaks |
 | `laser_ruby.png` | `512x512` | `mat_laser_ruby.tres` | `0.00` | `0.18` | Deep ruby crystal with crimson emission (`emission = Color(0.95, 0.14, 0.16, 1.0)`, `emission_energy_multiplier = 1.6`) |
+| `pencil_yellow.png` | `512x512` | `mat_pencil_yellow.tres` | `0.05` | `0.45` | Warm yellow-ochre lacquered hexagonal pencil body with facet hatching & cedar wood seam |
+| `wind_stream.png` | `512x512` | `mat_wind_stream.tres` | `0.00` | `0.25` | Translucent watercolor mint airflow ribbons (`transparency = 1`, `cull_mode = 2`, `albedo_color = Color(0.55, 0.88, 0.72, 0.34)`) |
+| `chrono_brass.png` | `512x512` | `mat_chrono_brass.tres` | `0.82` | `0.32` | Aged brass chronometer dial with 12/60 tick scale & warm patina |
 
 ---
 
@@ -57,6 +60,8 @@ Generated deterministically via `res://scripts/tools/generate_assets.gd`.
   - `PageGutterCrease`: `0.24 x 14.06 x 0.10` at `(0, 6.2, -1.19)` (`mat_paper_lined.tres`)
   - `BookmarkRibbon`: `0.32 x 15.0 x 0.04` at `(0.22, 5.5, -1.12)` (`mat_flag_red.tres`)
   - `MarginFloor` (`StaticBody3D`, layer `1`, mask `0`): `38.0 x 0.7 x 2.0` at `(0, -0.35, 0)`, top surface at `y = 0.0` (`mat_wood_desk.tres` + `BrassTrim` `mat_brass_hero.tres`)
+  - `DeskPencil` (`Node3D`, non-colliding desk prop at `(-20.8, -1.21, -2.5)`): hexagonal `PencilBody` (`mat_pencil_yellow.tres`), `WoodCone` (`mat_wood_ruler.tres`), `GraphiteTip` (`mat_steel_metal.tres`), `BrassFerrule` (`mat_brass_hero.tres`), `PencilEraser` (`mat_eraser_rubber.tres`)
+  - `DeskCompass` (`Node3D`, non-colliding desk prop at `(21.1, -1.24, -2.6)`): `CompassHinge`/`CompassHandle`/`LeftLeg`/`RightLeg` (`mat_brass_hero.tres`), `CrossBrace`/`LeftNeedle`/`RightNeedle` (`mat_steel_metal.tres`)
 
 ### `hero_ball.tscn`
 - **Root:** `HeroBall` (`RigidBody3D`, `continuous_cd = true`, `contact_monitor = true`, `max_contacts_reported = 8`)
@@ -213,3 +218,20 @@ Generated deterministically via `res://scripts/tools/generate_assets.gd`.
   - `SensorLens` (`StaticBody3D`, layer `1`, mask `0`) at `(0, 1.05, 0)`: `BoxMesh(0.8 x 0.8 x 0.9)` (`mat_mirror_glass.tres`) + `BoxShape3D(0.8 x 0.8 x 1.0)`
   - `StatusLamp` (`MeshInstance3D`) at `(0, 1.60, 0.35)`: `CylinderMesh(r = 0.09..0.11, h = 0.30)` (`mat_flag_red.tres`)
   - `GateDoor` (`StaticBody3D`, layer `1`, mask `0`) at `(2.2, 1.7, 0)`: `DoorMesh` (`0.55 x 3.4 x 1.4`, `mat_crate_wood.tres`), `DoorTrimTop`/`DoorTrimBottom` (`0.61 x 0.14 x 1.46`, `mat_brass_hero.tres`), `CollisionShape3D` (`BoxShape3D(0.55 x 3.4 x 1.4)`)
+
+### `thermal_vent.tscn`
+- **Root:** `ThermalVent` (`Area3D`, layer `32`, mask `6`)
+- **Pivot:** Airflow column center `(0, 0, 0)`
+- **Dimensions & Parts:**
+  - `StreamMesh` (`MeshInstance3D`): `BoxMesh(2.6 x 5.2 x 1.2)` at `(0, 0, 0)` (`mat_wind_stream.tres`)
+  - `VentBase` (`Node3D` at `(0, -2.5, 0)`, decorative non-colliding wood/brass grate): `BaseFrame` (`2.74 x 0.16 x 1.34`, `mat_wood_desk.tres`), `RimFront`/`RimBack` (`2.78 x 0.14 x 0.08`, `mat_brass_hero.tres`), `LouverLeft`/`LouverCenter`/`LouverRight` (`0.26 x 0.08 x 1.24`, `mat_brass_hero.tres`)
+  - `CollisionShape3D`: `BoxShape3D(2.6 x 5.2 x 1.4)` at `(0, 0, 0)`
+
+### `timed_gate.tscn`
+- **Root:** `TimedGate` (`Node3D`)
+- **Pivot:** Base floor center `(0, 0, 0)`
+- **Dimensions & Parts:**
+  - `ClockHousing` (`StaticBody3D`, layer `1`, mask `0`) at `(0, 1.3, -0.45)`: `HousingMesh` (`1.08 x 1.08 x 0.24`, `mat_wood_desk.tres`), `ClockFace` (`CylinderMesh(r = 0.44, h = 0.08)` rotated along Z, `mat_chrono_brass.tres`), `CollisionShape3D` (`BoxShape3D(1.08 x 1.08 x 0.24)` at `(0, 0, -0.14)`)
+  - `ClockHand` (`MeshInstance3D`) at `(0, 1.3, -0.25)`: `BoxMesh(0.08 x 0.36 x 0.05)` (`mat_flag_red.tres`)
+  - `StatusLamp` (`MeshInstance3D`) at `(0, 2.05, 0.25)`: `CylinderMesh(r = 0.09..0.11, h = 0.26)` (`mat_flag_red.tres`)
+  - `GateDoor` (`StaticBody3D`, layer `1`, mask `0`) at `(1.6, 1.7, 0)`: `DoorMesh` (`0.55 x 3.4 x 1.4`, `mat_crate_wood.tres`), `DoorTrimTop`/`DoorTrimBottom` (`0.61 x 0.14 x 1.46`, `mat_brass_hero.tres`), `CollisionShape3D` (`BoxShape3D(0.55 x 3.4 x 1.4)`)

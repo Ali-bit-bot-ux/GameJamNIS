@@ -16,6 +16,9 @@ const MATERIAL_PATHS: Array[String] = [
 	"res://resources/materials/mat_water_ink.tres",
 	"res://resources/materials/mat_mirror_glass.tres",
 	"res://resources/materials/mat_laser_ruby.tres",
+	"res://resources/materials/mat_pencil_yellow.tres",
+	"res://resources/materials/mat_wind_stream.tres",
+	"res://resources/materials/mat_chrono_brass.tres",
 ]
 
 const PREFAB_PATHS: Array[String] = [
@@ -38,6 +41,8 @@ const PREFAB_PATHS: Array[String] = [
 	"res://scenes/prefabs/laser_emitter.tscn",
 	"res://scenes/prefabs/optic_mirror.tscn",
 	"res://scenes/prefabs/photo_sensor_gate.tscn",
+	"res://scenes/prefabs/thermal_vent.tscn",
+	"res://scenes/prefabs/timed_gate.tscn",
 ]
 
 const RIGIDBODY_PREFABS: Array[String] = [
@@ -75,6 +80,17 @@ func _test_materials() -> void:
 			elif mat_path.ends_with("mat_laser_ruby.tres"):
 				assert_true(std_mat.emission_enabled, "mat_laser_ruby must enable emission")
 				assert_gt(std_mat.emission_energy_multiplier, 1.4, "mat_laser_ruby emission energy multiplier >= 1.5")
+			elif mat_path.ends_with("mat_pencil_yellow.tres"):
+				assert_approx(std_mat.metallic, 0.05, 0.01, "mat_pencil_yellow metallic should be 0.05")
+				assert_approx(std_mat.roughness, 0.45, 0.01, "mat_pencil_yellow roughness should be 0.45")
+			elif mat_path.ends_with("mat_wind_stream.tres"):
+				assert_eq(std_mat.transparency, BaseMaterial3D.TRANSPARENCY_ALPHA, "mat_wind_stream must use alpha transparency")
+				assert_eq(std_mat.cull_mode, BaseMaterial3D.CULL_DISABLED, "mat_wind_stream must use CULL_DISABLED")
+				assert_approx(std_mat.roughness, 0.25, 0.01, "mat_wind_stream roughness should be 0.25")
+				assert_approx(std_mat.albedo_color.a, 0.34, 0.02, "mat_wind_stream alpha should be ~0.34")
+			elif mat_path.ends_with("mat_chrono_brass.tres"):
+				assert_approx(std_mat.metallic, 0.82, 0.01, "mat_chrono_brass metallic should be 0.82")
+				assert_approx(std_mat.roughness, 0.32, 0.01, "mat_chrono_brass roughness should be 0.32")
 
 
 func _test_prefabs() -> void:
@@ -235,6 +251,67 @@ func _test_prefabs() -> void:
 			for mesh_node: MeshInstance3D in meshes:
 				var m: Material = _get_effective_material(mesh_node)
 				assert_true(m is StandardMaterial3D and (m as StandardMaterial3D).albedo_texture != null, "PhotoSensorGate mesh %s must have textured StandardMaterial3D" % mesh_node.name)
+
+		if prefab_path.ends_with("book_spread.tscn"):
+			var desk_pencil: Node = instance.get_node_or_null("DeskPencil")
+			var desk_compass: Node = instance.get_node_or_null("DeskCompass")
+			assert_not_null(desk_pencil, "BookSpread must contain DeskPencil")
+			assert_not_null(desk_compass, "BookSpread must contain DeskCompass")
+			for decor_prop: Node in [desk_pencil, desk_compass]:
+				if decor_prop != null:
+					var d_meshes: Array[MeshInstance3D] = []
+					var d_cols: Array[CollisionShape3D] = []
+					var d_rbs: Array[RigidBody3D] = []
+					_collect_nodes(decor_prop, d_meshes, d_cols, d_rbs)
+					assert_gt(float(d_meshes.size()), 0.0, "%s must have MeshInstance3D children" % decor_prop.name)
+					assert_eq(d_cols.size(), 0, "%s must have no CollisionShape3D" % decor_prop.name)
+					assert_eq(d_rbs.size(), 0, "%s must have no RigidBody3D" % decor_prop.name)
+			for mesh_node: MeshInstance3D in meshes:
+				var m: Material = _get_effective_material(mesh_node)
+				assert_true(m is StandardMaterial3D and (m as StandardMaterial3D).albedo_texture != null, "BookSpread mesh %s must have textured StandardMaterial3D" % mesh_node.name)
+
+		if prefab_path.ends_with("thermal_vent.tscn"):
+			assert_true(instance is Area3D, "ThermalVent root should be Area3D")
+			if instance is Area3D:
+				assert_eq((instance as Area3D).collision_layer, 32, "ThermalVent layer should be 32")
+				assert_eq((instance as Area3D).collision_mask, 6, "ThermalVent mask should be 6")
+			assert_true(instance.get_node_or_null("StreamMesh") is MeshInstance3D, "ThermalVent must contain StreamMesh MeshInstance3D")
+			var vent_base: Node = instance.get_node_or_null("VentBase")
+			assert_not_null(vent_base, "ThermalVent must contain VentBase")
+			if vent_base != null:
+				var vb_meshes: Array[MeshInstance3D] = []
+				var vb_cols: Array[CollisionShape3D] = []
+				var vb_rbs: Array[RigidBody3D] = []
+				_collect_nodes(vent_base, vb_meshes, vb_cols, vb_rbs)
+				assert_gt(float(vb_meshes.size()), 0.0, "VentBase must contain decorative meshes")
+				assert_eq(vb_cols.size(), 0, "VentBase must not have collisions")
+			for mesh_node: MeshInstance3D in meshes:
+				var m: Material = _get_effective_material(mesh_node)
+				assert_true(m is StandardMaterial3D and (m as StandardMaterial3D).albedo_texture != null, "ThermalVent mesh %s must have textured StandardMaterial3D" % mesh_node.name)
+
+		if prefab_path.ends_with("timed_gate.tscn"):
+			assert_true(instance is Node3D, "TimedGate root should be Node3D")
+			var clock_housing: Node = instance.get_node_or_null("ClockHousing")
+			assert_true(clock_housing is StaticBody3D, "TimedGate must contain ClockHousing StaticBody3D")
+			if clock_housing is StaticBody3D:
+				assert_eq((clock_housing as StaticBody3D).collision_layer, 1, "ClockHousing layer should be 1")
+				assert_eq((clock_housing as StaticBody3D).collision_mask, 0, "ClockHousing mask should be 0")
+				assert_true(clock_housing.get_node_or_null("ClockFace") is MeshInstance3D, "ClockHousing must contain ClockFace MeshInstance3D")
+				assert_true(clock_housing.get_node_or_null("CollisionShape3D") is CollisionShape3D, "ClockHousing must contain CollisionShape3D")
+			assert_true(instance.get_node_or_null("ClockHand") is MeshInstance3D, "TimedGate must contain ClockHand MeshInstance3D")
+			assert_true(instance.get_node_or_null("StatusLamp") is MeshInstance3D, "TimedGate must contain StatusLamp MeshInstance3D")
+			var gate_door: Node = instance.get_node_or_null("GateDoor")
+			assert_true(gate_door is StaticBody3D, "TimedGate must contain GateDoor StaticBody3D")
+			if gate_door is StaticBody3D:
+				assert_eq((gate_door as StaticBody3D).collision_layer, 1, "GateDoor layer should be 1")
+				assert_eq((gate_door as StaticBody3D).collision_mask, 0, "GateDoor mask should be 0")
+				assert_true(gate_door.get_node_or_null("DoorMesh") is MeshInstance3D, "GateDoor must contain DoorMesh MeshInstance3D")
+				assert_true(gate_door.get_node_or_null("DoorTrimTop") is MeshInstance3D, "GateDoor must contain DoorTrimTop MeshInstance3D")
+				assert_true(gate_door.get_node_or_null("DoorTrimBottom") is MeshInstance3D, "GateDoor must contain DoorTrimBottom MeshInstance3D")
+				assert_true(gate_door.get_node_or_null("CollisionShape3D") is CollisionShape3D, "GateDoor must contain CollisionShape3D")
+			for mesh_node: MeshInstance3D in meshes:
+				var m: Material = _get_effective_material(mesh_node)
+				assert_true(m is StandardMaterial3D and (m as StandardMaterial3D).albedo_texture != null, "TimedGate mesh %s must have textured StandardMaterial3D" % mesh_node.name)
 
 		temp_root.remove_child(instance)
 		instance.free()

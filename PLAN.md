@@ -96,7 +96,7 @@
 ### Этап 6 — Полное издание (Аэродинамика, Масштаб времени, Дневник оценок, Сочность и Релиз)
 - [x] **Шаг 18 (`game-coder`):** Обновление `SPEC.md`/`PLAN.md`/`PROGRESS.md` и TDD-расширение `PhysicsLaws`: добавление `wind_power` ($W \in [-20.0, 20.0]$), `time_scale` ($\Delta t \in [0.25, 2.00]$), `compute_wind_force`, конфигураций `chapter_7`, `chapter_8`, и всех 9 законов в `sandbox` (при сохранении 7 законов для `chapter_6`).
   - *Проверка:* юнит-тесты в `tests/test_physics_laws.gd` и `tests/test_sandbox.gd`.
-- [ ] **Шаг 19 (`asset-modeler`):** Декор парты (`DeskPencil`, `DeskCompass`) в `book_spread.tscn`, 3 PBR-текстуры/материала (`pencil_yellow`, `wind_stream`, `chrono_brass`) и 2 композитных префаба: `thermal_vent.tscn` и `timed_gate.tscn` + обновление `assets/MANIFEST.md`, `CREDITS.md` и `tests/test_assets_manifest.gd`.
+- [x] **Шаг 19 (`asset-modeler`):** Декор парты (`DeskPencil`, `DeskCompass`) в `book_spread.tscn`, 3 PBR-текстуры/материала (`pencil_yellow`, `wind_stream`, `chrono_brass`) и 2 композитных префаба: `thermal_vent.tscn` и `timed_gate.tscn` + обновление `assets/MANIFEST.md`, `CREDITS.md` и `tests/test_assets_manifest.gd`.
   - *Проверка:* валидация всех 18 материалов и 21 префаба без ошибок импорта.
 - [ ] **Шаг 20 (`game-coder` + `gamedesign-sound-integrator`):** Контроллеры `ThermalVent`, `TimedGate`, модуляция `PendulumProp` по `time_scale`, VFX всплесков/искр/ветра, `"water_splash"` и процедурная музыка в `AudioManager`, строки HUD `[8]`–`[9]` и вектор `Fw` в `ForceVectorOverlay`.
   - *Проверка:* TDD-набор `tests/test_aero_chrono_and_juice.gd` и прогон всех 10 наборов тестов.

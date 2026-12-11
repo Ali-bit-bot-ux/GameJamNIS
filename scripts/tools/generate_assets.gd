@@ -51,6 +51,17 @@ func _run() -> void:
 			"emission": Color(0.95, 0.14, 0.16, 1.0),
 			"emission_energy_multiplier": 1.6,
 		},
+		{"tex": "pencil_yellow", "mat": "mat_pencil_yellow", "metallic": 0.05, "roughness": 0.45},
+		{
+			"tex": "wind_stream",
+			"mat": "mat_wind_stream",
+			"metallic": 0.0,
+			"roughness": 0.25,
+			"transparency": 1,
+			"cull_mode": 2,
+			"albedo_color": Color(0.55, 0.88, 0.72, 0.34),
+		},
+		{"tex": "chrono_brass", "mat": "mat_chrono_brass", "metallic": 0.82, "roughness": 0.32},
 	]
 
 	for spec: Dictionary in specs:
@@ -162,6 +173,12 @@ func _generate_texture_image(tex_name: String) -> Image:
 			return _gen_mirror_glass()
 		"laser_ruby":
 			return _gen_laser_ruby()
+		"pencil_yellow":
+			return _gen_pencil_yellow()
+		"wind_stream":
+			return _gen_wind_stream()
+		"chrono_brass":
+			return _gen_chrono_brass()
 		_:
 			return Image.create(TEX_SIZE, TEX_SIZE, false, Image.FORMAT_RGB8)
 
@@ -632,6 +649,163 @@ func _gen_laser_ruby() -> Image:
 			var r: float = lerpf(0.68, 0.98, facet * 0.65 + core * 0.35)
 			var g: float = lerpf(0.06, 0.24, pow(facet, 3.0) * 0.7 + facet_raw * 0.3)
 			var b: float = lerpf(0.10, 0.30, pow(facet, 2.5) * 0.7 + core * 0.3)
+
+			_set_rgb(bytes, x, y, r, g, b)
+	return Image.create_from_data(TEX_SIZE, TEX_SIZE, false, Image.FORMAT_RGB8, bytes)
+
+
+func _gen_pencil_yellow() -> Image:
+	var bytes: PackedByteArray = _create_rgb_bytes()
+	var n_lacquer: PackedByteArray = _make_noise_bytes(1601, 0.06, 3)
+	var n_wood: PackedByteArray = _make_noise_bytes(1602, 0.12, 2)
+	var facet_width: float = float(TEX_SIZE) / 6.0
+	for y: int in range(TEX_SIZE):
+		for x: int in range(TEX_SIZE):
+			var ni: int = y * TEX_SIZE + x
+			var lacquer: float = (float(n_lacquer[ni]) / 255.0 - 0.5) * 0.055
+			var grain: float = (float(n_wood[(y * TEX_SIZE + ((x / 3) * 3)) % (TEX_SIZE * TEX_SIZE)]) / 255.0 - 0.5) * 0.04
+
+			# Six hexagonal pencil facets across U with crisp highlight/shadow ridges
+			var f_pos: float = fposmod(float(x), facet_width) / facet_width
+			var facet_idx: int = int(floor(float(x) / facet_width)) % 6
+			var facet_tone: float = 0.94 + 0.10 * sin(float(facet_idx) * 1.15)
+			var edge_dist: float = minf(f_pos, 1.0 - f_pos)
+			var edge_shade: float = 1.0
+			if edge_dist < 0.055:
+				edge_shade = 0.74 + 0.26 * (edge_dist / 0.055)
+			elif f_pos > 0.10 and f_pos < 0.24:
+				edge_shade = 1.06
+
+			var r: float = (0.93 * facet_tone + lacquer + grain * 0.6) * edge_shade
+			var g: float = (0.71 * facet_tone + lacquer * 0.85 + grain * 0.5) * edge_shade
+			var b: float = (0.16 * facet_tone + lacquer * 0.4 + grain * 0.3) * edge_shade
+
+			# Fine dark-ochre hatching strokes along each facet
+			if (x + y * 2) % 29 == 0 and edge_dist > 0.10:
+				r *= 0.92
+				g *= 0.90
+				b *= 0.86
+
+			# Subtle dark-green/gold stamped school pencil stripe on facet 2
+			if facet_idx == 2 and f_pos > 0.38 and f_pos < 0.62 and y > 70 and y < 190:
+				if (y % 18) < 10:
+					r = lerpf(r, 0.20, 0.70)
+					g = lerpf(g, 0.36, 0.70)
+					b = lerpf(b, 0.24, 0.70)
+
+			# Raw cedar wood collar seam near sharpening end (visible on CylinderMesh side UVs v in [0, 0.5])
+			var v_side_dist: int = mini(y, abs(256 - y))
+			if v_side_dist < 18 or y > TEX_SIZE - 20:
+				var wood_tone: float = 1.0 - float(mini(v_side_dist, TEX_SIZE - 1 - y)) / 20.0
+				r = lerpf(r, 0.78 + grain, 0.85 * wood_tone)
+				g = lerpf(g, 0.56 + grain * 0.8, 0.85 * wood_tone)
+				b = lerpf(b, 0.33 + grain * 0.5, 0.85 * wood_tone)
+
+			_set_rgb(bytes, x, y, r, g, b)
+	return Image.create_from_data(TEX_SIZE, TEX_SIZE, false, Image.FORMAT_RGB8, bytes)
+
+
+func _gen_wind_stream() -> Image:
+	var bytes: PackedByteArray = _create_rgb_bytes()
+	var n_flow: PackedByteArray = _make_noise_bytes(1701, 0.022, 3)
+	var n_wisp: PackedByteArray = _make_noise_bytes(1702, 0.075, 2)
+	for y: int in range(TEX_SIZE):
+		for x: int in range(TEX_SIZE):
+			var ni: int = y * TEX_SIZE + x
+			var flow: float = float(n_flow[ni]) / 255.0
+			var wisp: float = float(n_wisp[ni]) / 255.0
+
+			# Watercolor aerodynamic vertical streamlines & gentle swirling eddies
+			var streak_phase: float = float(x) * 0.095 + sin(float(y) * 0.025 + flow * 4.0) * 2.1
+			var ribbon: float = pow(0.5 + 0.5 * sin(streak_phase), 2.4)
+			var secondary: float = pow(0.5 + 0.5 * sin(float(x) * 0.19 - float(y) * 0.03 + wisp * 3.5), 3.0)
+			var air_band: float = ribbon * 0.65 + secondary * 0.35
+
+			var r: float = 0.76 + air_band * 0.22 + (wisp - 0.5) * 0.06
+			var g: float = 0.88 + air_band * 0.12 + (flow - 0.5) * 0.05
+			var b: float = 0.84 + air_band * 0.15 + (wisp - 0.5) * 0.05
+
+			# Soft watercolor edge wash at top and bottom
+			var edge_y: int = mini(y, TEX_SIZE - 1 - y)
+			if edge_y < 28:
+				var wash: float = float(edge_y) / 28.0
+				r = lerpf(0.95, r, wash)
+				g = lerpf(0.99, g, wash)
+				b = lerpf(0.97, b, wash)
+
+			_set_rgb(bytes, x, y, r, g, b)
+	return Image.create_from_data(TEX_SIZE, TEX_SIZE, false, Image.FORMAT_RGB8, bytes)
+
+
+func _gen_chrono_brass() -> Image:
+	var bytes: PackedByteArray = _create_rgb_bytes()
+	var n_brush: PackedByteArray = _make_noise_bytes(1801, 0.04, 3)
+	var n_patina: PackedByteArray = _make_noise_bytes(1802, 0.09, 2)
+	var top_center := Vector2(128.0, 384.0)
+	var bot_center := Vector2(384.0, 384.0)
+	var cap_radius: float = 128.0
+
+	for y: int in range(TEX_SIZE):
+		for x: int in range(TEX_SIZE):
+			var ni: int = y * TEX_SIZE + x
+			var ni_brush: int = (y * TEX_SIZE + ((x / 4) * 4)) % (TEX_SIZE * TEX_SIZE)
+			var brush: float = (float(n_brush[ni_brush]) / 255.0 - 0.5) * 0.09
+			var patina: float = (float(n_patina[ni]) / 255.0 - 0.5) * 0.08
+
+			# Warm aged brass base (also used on CylinderMesh side wall v in [0, 0.5])
+			var knurl: float = 0.05 * sin(float(x) * 0.24) if y < 256 else 0.0
+			var r: float = 0.84 + brush + patina + knurl
+			var g: float = 0.66 + brush * 0.85 + patina * 0.8 + knurl * 0.8
+			var b: float = 0.29 + brush * 0.50 + patina * 0.5 + knurl * 0.4
+
+			# Check CylinderMesh top cap (center 128, 384) and bottom cap (center 384, 384)
+			var p := Vector2(float(x), float(y))
+			var d_top: float = p.distance_to(top_center)
+			var d_bot: float = p.distance_to(bot_center)
+			var use_top: bool = d_top <= cap_radius
+			var use_bot: bool = d_bot <= cap_radius
+			if use_top or use_bot:
+				var center: Vector2 = top_center if use_top else bot_center
+				var rel: Vector2 = p - center
+				var r_norm: float = rel.length() / cap_radius
+				var angle: float = atan2(rel.y, rel.x)
+
+				if r_norm > 0.89:
+					# Dark patinated bronze bezel rim
+					r = 0.62 + brush + patina * 0.7
+					g = 0.45 + brush * 0.8 + patina * 0.6
+					b = 0.18 + brush * 0.4 + patina * 0.4
+				elif r_norm < 0.76:
+					# Warm antique cream-gold inner dial face
+					r = 0.93 + brush * 0.6 + patina * 0.5
+					g = 0.84 + brush * 0.55 + patina * 0.45
+					b = 0.56 + brush * 0.4 + patina * 0.35
+
+				# Concentric engraved chapter rings
+				if absf(r_norm - 0.88) < 0.018 or absf(r_norm - 0.73) < 0.014 or absf(r_norm - 0.40) < 0.012:
+					r *= 0.42
+					g *= 0.38
+					b *= 0.32
+
+				# 12 bold hour ticks & 60 fine minute ticks
+				if r_norm >= 0.73 and r_norm <= 0.88:
+					var deg: float = fposmod(rad_to_deg(angle) + 360.0, 360.0)
+					var mod_hour: float = fposmod(deg + 2.5, 30.0) - 2.5
+					var mod_min: float = fposmod(deg + 1.0, 6.0) - 1.0
+					if absf(mod_hour) < 2.2:
+						r = 0.18
+						g = 0.14
+						b = 0.11
+					elif absf(mod_min) < 0.95 and r_norm >= 0.78:
+						r = 0.28
+						g = 0.22
+						b = 0.16
+
+				# Center brass pivot boss
+				if r_norm < 0.10:
+					r = 0.88 + brush
+					g = 0.69 + brush * 0.8
+					b = 0.28 + brush * 0.5
 
 			_set_rgb(bytes, x, y, r, g, b)
 	return Image.create_from_data(TEX_SIZE, TEX_SIZE, false, Image.FORMAT_RGB8, bytes)

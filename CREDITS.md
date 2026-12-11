@@ -19,6 +19,9 @@ Generated deterministically via `res://scripts/tools/generate_assets.gd` (Godot 
 - `water_ink.png` — Translucent watercolor turquoise fluid ripples for fluid tanks (Project Original, CC0 / MIT).
 - `mirror_glass.png` — Silver-cyan brushed optical mirror with diagonal specular streaks (Project Original, CC0 / MIT).
 - `laser_ruby.png` — Deep ruby crystal texture for optical laser emitters (Project Original, CC0 / MIT).
+- `pencil_yellow.png` — Warm yellow-ochre lacquered hexagonal pencil body with facet hatching and wood seam (Project Original, CC0 / MIT).
+- `wind_stream.png` — Translucent watercolor mint airflow ribbons for aerodynamic vents (Project Original, CC0 / MIT).
+- `chrono_brass.png` — Aged brass chronometer dial with 12/60 tick scale and warm patina (Project Original, CC0 / MIT).
 
 ## Materials & 3D Prefabs (`resources/materials/`, `scenes/prefabs/`)
-- All 15 `StandardMaterial3D` `.tres` materials and 19 composite 3D `.tscn` prefabs are built using native Godot 4.7.2 meshes (`BoxMesh`, `SphereMesh`, `CylinderMesh`, `TorusMesh`, `PrismMesh`) with procedural textures above (Project Original, CC0 / MIT).
+- All 18 `StandardMaterial3D` `.tres` materials and 21 composite 3D `.tscn` prefabs are built using native Godot 4.7.2 meshes (`BoxMesh`, `SphereMesh`, `CylinderMesh`, `TorusMesh`, `PrismMesh`) with procedural textures above (Project Original, CC0 / MIT).
