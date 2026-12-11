@@ -79,7 +79,11 @@ func _trace_beam() -> void:
 			if col_node.is_in_group("optic_mirror"):
 				var mirror: OpticMirrorScript = _resolve_optic_mirror(col_node)
 				if mirror != null:
-					var reflected: Vector2 = PhysicsLaws.compute_reflected_ray(dir_2d, mirror.get_mirror_normal_2d())
+					var mirror_normal: Vector2 = mirror.get_mirror_normal_2d()
+					# Only reflect when striking the front reflective face; wooden backing absorbs the beam.
+					if dir_2d.dot(mirror_normal) >= -0.001:
+						break
+					var reflected: Vector2 = PhysicsLaws.compute_reflected_ray(dir_2d, mirror_normal)
 					if reflected.length_squared() < 0.0001:
 						break
 					var hit_normal_3d: Vector3 = hit.get("normal", Vector3(-dir_2d.x, -dir_2d.y, 0.0))

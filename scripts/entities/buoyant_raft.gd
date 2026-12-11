@@ -25,7 +25,8 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	if absf(state.transform.origin.z) > 0.0001:
 		state.transform.origin.z = 0.0
 
-	var angle_z: float = wrapf(rotation.z, -PI, PI)
+	var current_rot_z: float = state.transform.basis.get_euler().z
+	var angle_z: float = wrapf(current_rot_z, -PI, PI)
 	var torque_z: float = -angle_z * tilt_stabilize_stiffness - state.angular_velocity.z * tilt_damping
 	state.apply_torque(Vector3(0.0, 0.0, torque_z))
 

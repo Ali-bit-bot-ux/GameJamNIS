@@ -128,4 +128,4 @@ func _play_gate_open_sfx() -> void:
 		return
 	var audio_mgr: Node = get_tree().root.get_node_or_null("AudioManager")
 	if audio_mgr != null and audio_mgr.has_method("play_sfx"):
-		audio_mgr.call("play_sfx", "gate_open")
+		audio_mgr.call("play_sfx", "checkpoint")

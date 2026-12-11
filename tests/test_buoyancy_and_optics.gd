@@ -314,6 +314,16 @@ func _test_laser_optics_and_photo_sensor_gate(tree: SceneTree) -> void:
 		if gate.has_method("is_gate_open"):
 			assert_true(bool(gate.call("is_gate_open")), "HeroBall (Layer 2) must NOT block the laser beam")
 
+	# 5. Laser striking the wooden backing (back face of OpticMirror) must stop and NOT reflect
+	mirror.rotation.z = PI
+	PhysicsLaws.mirror_angle = 32.5
+	await _step_physics(tree, 14)
+	if emitter.has_method("get_beam_points"):
+		var back_pts: PackedVector3Array = emitter.call("get_beam_points")
+		assert_eq(back_pts.size(), 2, "Laser striking wooden backing of OpticMirror must terminate without reflection")
+	if gate.has_method("is_gate_open"):
+		assert_false(bool(gate.call("is_gate_open")), "PhotoSensorGate must close when laser hits the back of OpticMirror")
+
 	await _cleanup_arena(tree, arena)
 
 
