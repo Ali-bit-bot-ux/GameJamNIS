@@ -1,0 +1,45 @@
+[gd_scene load_steps=7 format=3]
+
+[ext_resource type="Material" path="res://resources/materials/mat_domino_ivory.tres" id="1"]
+[ext_resource type="Material" path="res://resources/materials/mat_brass_hero.tres" id="2"]
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_domino"]
+size = Vector3(0.24, 1.8, 0.75)
+
+[sub_resource type="BoxMesh" id="BoxMesh_body"]
+size = Vector3(0.24, 1.72, 0.75)
+
+[sub_resource type="BoxMesh" id="BoxMesh_cap"]
+size = Vector3(0.21, 0.04, 0.71)
+
+[sub_resource type="BoxMesh" id="BoxMesh_divider"]
+size = Vector3(0.26, 0.05, 0.77)
+
+[node name="DominoTile" type="RigidBody3D"]
+collision_layer = 4
+collision_mask = 15
+mass = 1.2
+axis_lock_linear_z = true
+axis_lock_angular_x = true
+axis_lock_angular_y = true
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("BoxShape3D_domino")
+
+[node name="DominoBody" type="MeshInstance3D" parent="."]
+mesh = SubResource("BoxMesh_body")
+surface_material_override/0 = ExtResource("1")
+
+[node name="TopCap" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.88, 0)
+mesh = SubResource("BoxMesh_cap")
+surface_material_override/0 = ExtResource("1")
+
+[node name="BottomCap" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.88, 0)
+mesh = SubResource("BoxMesh_cap")
+surface_material_override/0 = ExtResource("1")
+
+[node name="DividerBand" type="MeshInstance3D" parent="."]
+mesh = SubResource("BoxMesh_divider")
+surface_material_override/0 = ExtResource("2")

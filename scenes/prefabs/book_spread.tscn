@@ -1,0 +1,234 @@
+[gd_scene load_steps=31 format=3]
+
+[ext_resource type="Material" path="res://resources/materials/mat_wood_desk.tres" id="1"]
+[ext_resource type="Material" path="res://resources/materials/mat_book_cover.tres" id="2"]
+[ext_resource type="Material" path="res://resources/materials/mat_paper_lined.tres" id="3"]
+[ext_resource type="Material" path="res://resources/materials/mat_paper_grid.tres" id="4"]
+[ext_resource type="Material" path="res://resources/materials/mat_flag_red.tres" id="5"]
+[ext_resource type="Material" path="res://resources/materials/mat_brass_hero.tres" id="6"]
+[ext_resource type="Material" path="res://resources/materials/mat_pencil_yellow.tres" id="7"]
+[ext_resource type="Material" path="res://resources/materials/mat_wood_ruler.tres" id="8"]
+[ext_resource type="Material" path="res://resources/materials/mat_steel_metal.tres" id="9"]
+[ext_resource type="Material" path="res://resources/materials/mat_eraser_rubber.tres" id="10"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_desk"]
+size = Vector3(48, 0.6, 18)
+
+[sub_resource type="BoxMesh" id="BoxMesh_cover"]
+size = Vector3(19.6, 0.18, 13)
+
+[sub_resource type="BoxMesh" id="BoxMesh_spine"]
+size = Vector3(1, 0.16, 13.1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_page_block"]
+size = Vector3(18.8, 0.34, 12.2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_backdrop"]
+size = Vector3(18.5, 14, 0.08)
+
+[sub_resource type="BoxMesh" id="BoxMesh_crease"]
+size = Vector3(0.24, 14.06, 0.1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ribbon"]
+size = Vector3(0.32, 15, 0.04)
+
+[sub_resource type="BoxMesh" id="BoxMesh_floor"]
+size = Vector3(38, 0.7, 2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_trim"]
+size = Vector3(38.06, 0.14, 2.06)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_floor"]
+size = Vector3(38, 0.7, 2)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_pencil_body"]
+top_radius = 0.17
+bottom_radius = 0.17
+height = 3.6
+radial_segments = 6
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_pencil_wood"]
+top_radius = 0.042
+bottom_radius = 0.168
+height = 0.56
+radial_segments = 16
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_pencil_tip"]
+top_radius = 0.004
+bottom_radius = 0.044
+height = 0.22
+radial_segments = 12
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_pencil_ferrule"]
+top_radius = 0.174
+bottom_radius = 0.174
+height = 0.34
+radial_segments = 16
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_pencil_eraser"]
+top_radius = 0.162
+bottom_radius = 0.162
+height = 0.32
+radial_segments = 16
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_compass_hinge"]
+top_radius = 0.18
+bottom_radius = 0.18
+height = 0.18
+radial_segments = 16
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_compass_handle"]
+top_radius = 0.06
+bottom_radius = 0.06
+height = 0.44
+radial_segments = 12
+
+[sub_resource type="BoxMesh" id="BoxMesh_compass_leg"]
+size = Vector3(0.12, 0.1, 2.5)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_compass_brace"]
+top_radius = 0.045
+bottom_radius = 0.045
+height = 1.05
+radial_segments = 12
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_compass_needle"]
+top_radius = 0.004
+bottom_radius = 0.042
+height = 0.6
+radial_segments = 10
+
+[node name="BookSpread" type="Node3D"]
+
+[node name="DeskSlab" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.68, -1.5)
+mesh = SubResource("BoxMesh_desk")
+surface_material_override/0 = ExtResource("1")
+
+[node name="LeftCover" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.2, -1.25, -1.5)
+mesh = SubResource("BoxMesh_cover")
+surface_material_override/0 = ExtResource("2")
+
+[node name="RightCover" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.2, -1.25, -1.5)
+mesh = SubResource("BoxMesh_cover")
+surface_material_override/0 = ExtResource("2")
+
+[node name="SpineStrip" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.29, -1.52)
+mesh = SubResource("BoxMesh_spine")
+surface_material_override/0 = ExtResource("2")
+
+[node name="LeftPageBlock" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.9, -0.95, -1.5)
+mesh = SubResource("BoxMesh_page_block")
+surface_material_override/0 = ExtResource("3")
+
+[node name="RightPageBlock" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.9, -0.95, -1.5)
+mesh = SubResource("BoxMesh_page_block")
+surface_material_override/0 = ExtResource("3")
+
+[node name="LeftPageBackdrop" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.35, 6.2, -1.24)
+mesh = SubResource("BoxMesh_backdrop")
+surface_material_override/0 = ExtResource("4")
+
+[node name="RightPageBackdrop" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.35, 6.2, -1.24)
+mesh = SubResource("BoxMesh_backdrop")
+surface_material_override/0 = ExtResource("4")
+
+[node name="PageGutterCrease" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 6.2, -1.19)
+mesh = SubResource("BoxMesh_crease")
+surface_material_override/0 = ExtResource("3")
+
+[node name="BookmarkRibbon" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.22, 5.5, -1.12)
+mesh = SubResource("BoxMesh_ribbon")
+surface_material_override/0 = ExtResource("5")
+
+[node name="MarginFloor" type="StaticBody3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.35, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="FloorMesh" type="MeshInstance3D" parent="MarginFloor"]
+mesh = SubResource("BoxMesh_floor")
+surface_material_override/0 = ExtResource("1")
+
+[node name="BrassTrim" type="MeshInstance3D" parent="MarginFloor"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.24, 0)
+mesh = SubResource("BoxMesh_trim")
+surface_material_override/0 = ExtResource("6")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="MarginFloor"]
+shape = SubResource("BoxShape3D_floor")
+
+[node name="DeskPencil" type="Node3D" parent="."]
+transform = Transform3D(0.990216, 0, -0.139543, 0, 1, 0, 0.139543, 0, 0.990216, -20.8, -1.21, -2.5)
+
+[node name="PencilBody" type="MeshInstance3D" parent="DeskPencil"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 0)
+mesh = SubResource("CylinderMesh_pencil_body")
+surface_material_override/0 = ExtResource("7")
+
+[node name="WoodCone" type="MeshInstance3D" parent="DeskPencil"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 2.08)
+mesh = SubResource("CylinderMesh_pencil_wood")
+surface_material_override/0 = ExtResource("8")
+
+[node name="GraphiteTip" type="MeshInstance3D" parent="DeskPencil"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, 2.47)
+mesh = SubResource("CylinderMesh_pencil_tip")
+surface_material_override/0 = ExtResource("9")
+
+[node name="BrassFerrule" type="MeshInstance3D" parent="DeskPencil"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, -1.97)
+mesh = SubResource("CylinderMesh_pencil_ferrule")
+surface_material_override/0 = ExtResource("6")
+
+[node name="PencilEraser" type="MeshInstance3D" parent="DeskPencil"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, -2.3)
+mesh = SubResource("CylinderMesh_pencil_eraser")
+surface_material_override/0 = ExtResource("10")
+
+[node name="DeskCompass" type="Node3D" parent="."]
+transform = Transform3D(0.980067, 0, 0.198669, 0, 1, 0, -0.198669, 0, 0.980067, 21.1, -1.24, -2.6)
+
+[node name="CompassHinge" type="MeshInstance3D" parent="DeskCompass"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -1.45)
+mesh = SubResource("CylinderMesh_compass_hinge")
+surface_material_override/0 = ExtResource("6")
+
+[node name="CompassHandle" type="MeshInstance3D" parent="DeskCompass"]
+transform = Transform3D(1, 0, 0, 0, 0, -1, 0, 1, 0, 0, 0, -1.76)
+mesh = SubResource("CylinderMesh_compass_handle")
+surface_material_override/0 = ExtResource("6")
+
+[node name="LeftLeg" type="MeshInstance3D" parent="DeskCompass"]
+transform = Transform3D(0.961055, 0, -0.276356, 0, 1, 0, 0.276356, 0, 0.961055, -0.42, 0, -0.22)
+mesh = SubResource("BoxMesh_compass_leg")
+surface_material_override/0 = ExtResource("6")
+
+[node name="RightLeg" type="MeshInstance3D" parent="DeskCompass"]
+transform = Transform3D(0.961055, 0, 0.276356, 0, 1, 0, -0.276356, 0, 0.961055, 0.42, 0, -0.22)
+mesh = SubResource("BoxMesh_compass_leg")
+surface_material_override/0 = ExtResource("6")
+
+[node name="CrossBrace" type="MeshInstance3D" parent="DeskCompass"]
+transform = Transform3D(0, -1, 0, 1, 0, 0, 0, 0, 1, 0, 0.06, -0.45)
+mesh = SubResource("CylinderMesh_compass_brace")
+surface_material_override/0 = ExtResource("9")
+
+[node name="LeftNeedle" type="MeshInstance3D" parent="DeskCompass"]
+transform = Transform3D(0.961055, -0.276356, 0, 0, 0, -1, 0.276356, 0.961055, 0, -0.8483, 0, 1.2696)
+mesh = SubResource("CylinderMesh_compass_needle")
+surface_material_override/0 = ExtResource("9")
+
+[node name="RightNeedle" type="MeshInstance3D" parent="DeskCompass"]
+transform = Transform3D(0.961055, 0.276356, 0, 0, 0, -1, -0.276356, 0.961055, 0, 0.8483, 0, 1.2696)
+mesh = SubResource("CylinderMesh_compass_needle")
+surface_material_override/0 = ExtResource("9")

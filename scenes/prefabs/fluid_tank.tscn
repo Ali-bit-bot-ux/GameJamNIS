@@ -1,0 +1,55 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Material" path="res://resources/materials/mat_water_ink.tres" id="1"]
+[ext_resource type="Material" path="res://resources/materials/mat_wood_desk.tres" id="2"]
+[ext_resource type="Material" path="res://resources/materials/mat_brass_hero.tres" id="3"]
+[ext_resource type="Script" path="res://scripts/entities/fluid_tank.gd" id="4"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_water"]
+size = Vector3(6, 4, 1.3)
+
+[sub_resource type="BoxMesh" id="BoxMesh_bottom_trim"]
+size = Vector3(6.12, 0.12, 1.38)
+
+[sub_resource type="BoxMesh" id="BoxMesh_post"]
+size = Vector3(0.12, 4.12, 0.16)
+
+[sub_resource type="BoxMesh" id="BoxMesh_back_rim"]
+size = Vector3(6.12, 0.12, 0.12)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_tank"]
+size = Vector3(6, 4, 1.4)
+
+[node name="FluidTank" type="Area3D"]
+collision_layer = 32
+collision_mask = 6
+script = ExtResource("4")
+
+[node name="WaterMesh" type="MeshInstance3D" parent="."]
+mesh = SubResource("BoxMesh_water")
+surface_material_override/0 = ExtResource("1")
+
+[node name="TankFrame" type="Node3D" parent="."]
+
+[node name="BottomTrim" type="MeshInstance3D" parent="TankFrame"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.06, 0)
+mesh = SubResource("BoxMesh_bottom_trim")
+surface_material_override/0 = ExtResource("2")
+
+[node name="LeftPost" type="MeshInstance3D" parent="TankFrame"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.06, 0, 0.68)
+mesh = SubResource("BoxMesh_post")
+surface_material_override/0 = ExtResource("3")
+
+[node name="RightPost" type="MeshInstance3D" parent="TankFrame"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.06, 0, 0.68)
+mesh = SubResource("BoxMesh_post")
+surface_material_override/0 = ExtResource("3")
+
+[node name="BackRim" type="MeshInstance3D" parent="TankFrame"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.04, -0.68)
+mesh = SubResource("BoxMesh_back_rim")
+surface_material_override/0 = ExtResource("3")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="."]
+shape = SubResource("BoxShape3D_tank")

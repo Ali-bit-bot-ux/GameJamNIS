@@ -1,0 +1,9 @@
+[gd_resource type="StandardMaterial3D" load_steps=2 format=3]
+
+[ext_resource type="Texture2D" path="res://assets/textures/brass_hero.png" id="1"]
+
+[resource]
+resource_name = "mat_brass_hero"
+albedo_texture = ExtResource("1")
+metallic = 0.860
+roughness = 0.260

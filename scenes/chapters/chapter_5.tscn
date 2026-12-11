@@ -1,0 +1,394 @@
+[gd_scene load_steps=32 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/chapter_controller.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/book_spread.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/hero_ball.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/laser_emitter.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/optic_mirror.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/photo_sensor_gate.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/destructible_block.tscn" id="7"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/magnet_coil.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/steel_ball.tscn" id="9"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/checkpoint_pin.tscn" id="10"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/goal_flag.tscn" id="11"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/hazard_strip.tscn" id="12"]
+[ext_resource type="Material" path="res://resources/materials/mat_wood_desk.tres" id="13"]
+[ext_resource type="Material" path="res://resources/materials/mat_brass_hero.tres" id="14"]
+[ext_resource type="Material" path="res://resources/materials/mat_wood_ruler.tres" id="15"]
+
+[sub_resource type="Environment" id="Environment_desk"]
+background_mode = 1
+background_color = Color(0.843137, 0.776471, 0.670588, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.909804, 0.862745, 0.784314, 1)
+ambient_light_energy = 0.42
+
+[sub_resource type="BoxMesh" id="BoxMesh_side_wall"]
+size = Vector3(0.6, 12, 2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_side_wall"]
+size = Vector3(0.6, 12, 2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_top_bar"]
+size = Vector3(35.76, 0.4, 1.94)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_top_bar"]
+size = Vector3(35.76, 0.4, 1.94)
+
+[sub_resource type="BoxMesh" id="BoxMesh_start_platform"]
+size = Vector3(2.4, 0.3, 1.56)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_start_platform"]
+size = Vector3(2.4, 0.3, 1.56)
+
+[sub_resource type="BoxMesh" id="BoxMesh_emitter_plinth1"]
+size = Vector3(1.2, 0.15, 1.1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_emitter_plinth1"]
+size = Vector3(1.2, 0.15, 1.1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_sensor_shelf1"]
+size = Vector3(1.8, 0.3, 1.56)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_sensor_shelf1"]
+size = Vector3(1.8, 0.3, 1.56)
+
+[sub_resource type="BoxMesh" id="BoxMesh_zone1_upper"]
+size = Vector3(0.65, 8.9, 1.56)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_zone1_upper"]
+size = Vector3(0.65, 8.9, 1.56)
+
+[sub_resource type="BoxMesh" id="BoxMesh_emitter_shelf2"]
+size = Vector3(1.3, 0.3, 1.56)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_emitter_shelf2"]
+size = Vector3(1.3, 0.3, 1.56)
+
+[sub_resource type="BoxMesh" id="BoxMesh_shutter_shelf2"]
+size = Vector3(1.8, 0.25, 1.56)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_shutter_shelf2"]
+size = Vector3(1.8, 0.25, 1.56)
+
+[sub_resource type="BoxMesh" id="BoxMesh_bracket_arm"]
+size = Vector3(1.64, 0.2, 1.24)
+
+[sub_resource type="BoxMesh" id="BoxMesh_bracket_plate"]
+size = Vector3(1.8, 0.9, 0.08)
+
+[sub_resource type="BoxMesh" id="BoxMesh_mirror_bracket2"]
+size = Vector3(1.1, 0.3, 1.56)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_mirror_bracket2"]
+size = Vector3(1.1, 0.3, 1.56)
+
+[sub_resource type="BoxMesh" id="BoxMesh_step2"]
+size = Vector3(1.1, 0.55, 1.48)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_step2"]
+size = Vector3(1.1, 0.55, 1.48)
+
+[sub_resource type="BoxMesh" id="BoxMesh_zone2_upper"]
+size = Vector3(0.65, 8.2, 1.56)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_zone2_upper"]
+size = Vector3(0.65, 8.2, 1.56)
+
+[sub_resource type="BoxMesh" id="BoxMesh_high_divider3"]
+size = Vector3(0.8, 5.4, 1.56)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_high_divider3"]
+size = Vector3(0.8, 5.4, 1.56)
+
+[sub_resource type="BoxMesh" id="BoxMesh_goal_deck3"]
+size = Vector3(5.4, 0.3, 1.56)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_goal_deck3"]
+size = Vector3(5.4, 0.3, 1.56)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_goal_plinth"]
+top_radius = 0.66
+bottom_radius = 0.74
+height = 0.12
+
+[node name="Chapter5" type="Node3D"]
+script = ExtResource("1")
+chapter_id = "chapter_5"
+chapter_title = "§5. Оптика и Зеркала"
+margin_notes = PackedStringArray("Угол падения равен углу отражения! Разбей блоки массой [4] m -> 9.0, затем поверни зеркало [7] θ -> +35° в фотодатчик.", "Магнитный затвор! Включи [5] B = +1.0 («Притяж») или -1.0 («Отталк»), чтобы убрать стальной шар с луча, и выставь [7] θ -> -35°!", "Финальный обрыв с красной чертой! Используй [1] g = -10.0 («Анти») для перелёта по потолку к флагу цели.")
+note_thresholds_x = PackedFloat32Array(-4.5, 6.6)
+star_time_3 = 36.0
+star_time_2 = 72.0
+
+[node name="DeskLamp" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.882948, -0.314138, 0.348886, 0, 0.743145, 0.669131, -0.469472, -0.590808, 0.656158, 6, 14, 10)
+light_color = Color(1, 0.956863, 0.87451, 1)
+light_energy = 0.82
+shadow_enabled = true
+shadow_bias = 0.03
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_desk")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 4.9, 18.6)
+current = true
+fov = 42.0
+
+[node name="BookSpread" parent="." instance=ExtResource("2")]
+
+[node name="BoundaryStoppers" type="Node3D" parent="."]
+
+[node name="LeftWall" type="StaticBody3D" parent="BoundaryStoppers"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18.2, 6.03, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="BoundaryStoppers/LeftWall"]
+mesh = SubResource("BoxMesh_side_wall")
+surface_material_override/0 = ExtResource("13")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BoundaryStoppers/LeftWall"]
+shape = SubResource("BoxShape3D_side_wall")
+
+[node name="RightWall" type="StaticBody3D" parent="BoundaryStoppers"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.2, 6.03, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="BoundaryStoppers/RightWall"]
+mesh = SubResource("BoxMesh_side_wall")
+surface_material_override/0 = ExtResource("13")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BoundaryStoppers/RightWall"]
+shape = SubResource("BoxShape3D_side_wall")
+
+[node name="TopMarginBar" type="StaticBody3D" parent="BoundaryStoppers"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.8, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="BoundaryStoppers/TopMarginBar"]
+mesh = SubResource("BoxMesh_top_bar")
+surface_material_override/0 = ExtResource("14")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BoundaryStoppers/TopMarginBar"]
+shape = SubResource("BoxShape3D_top_bar")
+
+[node name="Zone1" type="Node3D" parent="."]
+
+[node name="StartPlatform1" type="StaticBody3D" parent="Zone1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.7, 1.65, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Zone1/StartPlatform1"]
+mesh = SubResource("BoxMesh_start_platform")
+surface_material_override/0 = ExtResource("15")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Zone1/StartPlatform1"]
+shape = SubResource("BoxShape3D_start_platform")
+
+[node name="HeroBall" parent="Zone1" instance=ExtResource("3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.8, 2.3, 0)
+
+[node name="EmitterPlinth1" type="StaticBody3D" parent="Zone1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.8, 0.075, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Zone1/EmitterPlinth1"]
+mesh = SubResource("BoxMesh_emitter_plinth1")
+surface_material_override/0 = ExtResource("13")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Zone1/EmitterPlinth1"]
+shape = SubResource("BoxShape3D_emitter_plinth1")
+
+[node name="LaserEmitter1" parent="Zone1" instance=ExtResource("4")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.8, 0.15, 0)
+beam_direction = Vector2(1, 0)
+
+[node name="Block1_1" parent="Zone1" instance=ExtResource("7")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 0.5, 0)
+break_impulse_threshold = 34.0
+
+[node name="Block1_2" parent="Zone1" instance=ExtResource("7")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 1.51, 0)
+break_impulse_threshold = 34.0
+
+[node name="OpticMirror1" parent="Zone1" instance=ExtResource("5")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.5, 0.57, 0)
+base_angle_deg = -12.5
+
+[node name="SensorShelf1" type="StaticBody3D" parent="Zone1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.8, 2.85, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Zone1/SensorShelf1"]
+mesh = SubResource("BoxMesh_sensor_shelf1")
+surface_material_override/0 = ExtResource("13")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Zone1/SensorShelf1"]
+shape = SubResource("BoxShape3D_sensor_shelf1")
+
+[node name="PhotoSensorGate1" parent="Zone1" instance=ExtResource("6")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6, 3, 0)
+gate_offset = Vector3(1.1, -1.65, 0)
+gate_open_height = 2.8
+gate_size = Vector3(0.55, 2.7, 1.4)
+
+[node name="Zone1UpperWall" type="StaticBody3D" parent="Zone1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.9, 7.15, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Zone1/Zone1UpperWall"]
+mesh = SubResource("BoxMesh_zone1_upper")
+surface_material_override/0 = ExtResource("13")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Zone1/Zone1UpperWall"]
+shape = SubResource("BoxShape3D_zone1_upper")
+
+[node name="Zone2" type="Node3D" parent="."]
+
+[node name="CheckpointPin1" parent="Zone2" instance=ExtResource("10")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.9, 0, 0)
+
+[node name="EmitterShelf2" type="StaticBody3D" parent="Zone2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.8, 2.65, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Zone2/EmitterShelf2"]
+mesh = SubResource("BoxMesh_emitter_shelf2")
+surface_material_override/0 = ExtResource("15")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Zone2/EmitterShelf2"]
+shape = SubResource("BoxShape3D_emitter_shelf2")
+
+[node name="LaserEmitter2" parent="Zone2" instance=ExtResource("4")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.8, 2.8, 0)
+beam_direction = Vector2(1, 0)
+
+[node name="ShutterShelf2" type="StaticBody3D" parent="Zone2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 2.6, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Zone2/ShutterShelf2"]
+mesh = SubResource("BoxMesh_shutter_shelf2")
+surface_material_override/0 = ExtResource("13")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Zone2/ShutterShelf2"]
+shape = SubResource("BoxShape3D_shutter_shelf2")
+
+[node name="SteelBall1" parent="Zone2" instance=ExtResource("9")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, 3.105, 0)
+
+[node name="CoilBracket2" type="Node3D" parent="Zone2"]
+
+[node name="ShelfArm" type="MeshInstance3D" parent="Zone2/CoilBracket2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, 4.3, -0.58)
+mesh = SubResource("BoxMesh_bracket_arm")
+surface_material_override/0 = ExtResource("13")
+
+[node name="BackPlate" type="MeshInstance3D" parent="Zone2/CoilBracket2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, 4.3, -1.16)
+mesh = SubResource("BoxMesh_bracket_plate")
+surface_material_override/0 = ExtResource("14")
+
+[node name="MagnetCoil1" parent="Zone2" instance=ExtResource("8")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.55, 4.4, 0)
+coil_strength = 200.0
+effect_radius = 4.8
+
+[node name="MirrorBracket2" type="StaticBody3D" parent="Zone2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 3.94, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Zone2/MirrorBracket2"]
+mesh = SubResource("BoxMesh_mirror_bracket2")
+surface_material_override/0 = ExtResource("13")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Zone2/MirrorBracket2"]
+shape = SubResource("BoxShape3D_mirror_bracket2")
+
+[node name="OpticMirror2" parent="Zone2" instance=ExtResource("5")]
+transform = Transform3D(-1, 0, 0, 0, -1, 0, 0, 0, 1, 2.8, 3.22, 0)
+base_angle_deg = 12.5
+
+[node name="Step2" type="StaticBody3D" parent="Zone2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.55, 0.275, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Zone2/Step2"]
+mesh = SubResource("BoxMesh_step2")
+surface_material_override/0 = ExtResource("13")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Zone2/Step2"]
+shape = SubResource("BoxShape3D_step2")
+
+[node name="PhotoSensorGate2" parent="Zone2" instance=ExtResource("6")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.85, 0, 0)
+gate_offset = Vector3(1.4, 1.7, 0)
+gate_open_height = 3.6
+gate_size = Vector3(0.55, 3.4, 1.4)
+
+[node name="Zone2UpperWall" type="StaticBody3D" parent="Zone2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.25, 7.5, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Zone2/Zone2UpperWall"]
+mesh = SubResource("BoxMesh_zone2_upper")
+surface_material_override/0 = ExtResource("13")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Zone2/Zone2UpperWall"]
+shape = SubResource("BoxShape3D_zone2_upper")
+
+[node name="Zone3" type="Node3D" parent="."]
+
+[node name="CheckpointPin2" parent="Zone3" instance=ExtResource("10")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 7.3, 0, 0)
+
+[node name="HazardStrip1" parent="Zone3" instance=ExtResource("12")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.5, 0, 0)
+
+[node name="HazardStrip2" parent="Zone3" instance=ExtResource("12")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.4, 0, 0)
+
+[node name="HighDivider3" type="StaticBody3D" parent="Zone3"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.5, 2.7, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Zone3/HighDivider3"]
+mesh = SubResource("BoxMesh_high_divider3")
+surface_material_override/0 = ExtResource("13")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Zone3/HighDivider3"]
+shape = SubResource("BoxShape3D_high_divider3")
+
+[node name="GoalDeck3" type="StaticBody3D" parent="Zone3"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.2, 5.25, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Zone3/GoalDeck3"]
+mesh = SubResource("BoxMesh_goal_deck3")
+surface_material_override/0 = ExtResource("15")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Zone3/GoalDeck3"]
+shape = SubResource("BoxShape3D_goal_deck3")
+
+[node name="GoalPlinth" type="MeshInstance3D" parent="Zone3"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.8, 5.46, 0)
+mesh = SubResource("CylinderMesh_goal_plinth")
+surface_material_override/0 = ExtResource("13")
+
+[node name="GoalFlag" parent="Zone3" instance=ExtResource("11")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.8, 5.52, 0)
