@@ -79,3 +79,17 @@
   - Повторно прогнать все headless-тесты, пересобрать Web-версию и провести финальное независимое ревью (`independent-review`) по `git diff` и `SPEC.md`.
   - *Проверка:* все тесты зелёные, Web-сборка без консольных ошибок в Playwright, замечания ревью устранены, `PROGRESS.md` закрыт.
 
+### Этап 5 — Расширение глав IV–VI (Плавучесть, Оптика, Контрольная работа)
+- [ ] **Шаг 12 (`game-coder`):** TDD-расширение `PhysicsLaws`: добавление плотности жидкости `fluid_density` ($\rho \in [0.0, 4.0]$) и угла зеркал `mirror_angle` ($\theta \in [-60^\circ, +60^\circ]$), формулы Архимеда `compute_buoyancy_force`, отражения луча `compute_reflected_ray` и конфигураций `chapter_4`, `chapter_5`, `chapter_6`, `sandbox`.
+  - *Проверка:* расширенные юнит-тесты в `tests/test_physics_laws.gd`.
+- [ ] **Шаг 13 (`asset-modeler`):** Процедурные PBR-текстуры (`water_ink`, `mirror_glass`, `laser_ruby`) и 5 композитных 3D-префабов: `fluid_tank.tscn`, `buoyant_raft.tscn`, `laser_emitter.tscn`, `optic_mirror.tscn`, `photo_sensor_gate.tscn` + обновление `assets/MANIFEST.md` и `tests/test_assets_manifest.gd`.
+  - *Проверка:* валидация всех 15 материалов и 19 префабов без ошибок импорта.
+- [ ] **Шаг 14 (`game-coder`):** Контроллеры `FluidTank`, `BuoyantRaft`, `LaserEmitter`, `OpticMirror`, `PhotoSensorGate`, добавление `[6] Плотность (ρ)` и `[7] Зеркала (θ)` в `GameHUD` + вектор выталкивания `FA` в `ForceVectorOverlay`.
+  - *Проверка:* физические и оптические TDD-тесты в `tests/test_buoyancy_and_optics.gd`.
+- [ ] **Шаг 15 (`gamedesign-sound-integrator`):** Глава IV («§4. Плавучесть (Закон Архимеда)») и Глава V («§5. Оптика и Зеркала») с герметичными пазл-воротами и анти-чиз проверками в `tests/test_chapters.gd`.
+  - *Проверка:* прохождение всех тестов сцен и анти-чиз проверок для Глав IV и V.
+- [ ] **Шаг 16 (`gamedesign-sound-integrator` + `game-coder`):** Финальная Глава VI («§6. Контрольная работа» — все 7 законов), расширение «Черновика» до 7 формул и 11 объектов, обновление Оглавления `MainMenu` под 6 глав и `ResultsModal` переходов `chapter_4 -> chapter_5 -> chapter_6 -> sandbox`.
+  - *Проверка:* полное покрытие в `tests/test_chapters.gd`, `tests/test_sandbox.gd`, `tests/test_ui_and_save.gd`.
+- [ ] **Шаг 17 (`gamedesign-sound-integrator` + независимый ревьюер):** Пересборка Web (`build/web/index.html`), живая проверка Глав IV–VI и «Черновика» в Playwright MCP (`1280x720` + `844x390`, 0 консольных ошибок), независимое ревью и финальная полировка.
+  - *Проверка:* все тесты зелёные, скриншоты проверены, замечания ревью устранены.
+
