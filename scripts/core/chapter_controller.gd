@@ -10,8 +10,8 @@ signal out_of_bounds_notice()
 signal camera_shake_requested(intensity: float)
 
 const CAMERA_SMOOTH_SPEED: float = 6.5
-const CAMERA_MIN_Y: float = 3.4
-const CAMERA_MAX_Y: float = 9.5
+const CAMERA_MIN_Y: float = 4.8
+const CAMERA_MAX_Y: float = 6.2
 const SHAKE_DECAY_RATE: float = 2.2
 const SHAKE_MAX_OFFSET: float = 0.45
 const STRONG_IMPACT_THRESHOLD: float = 16.0
@@ -22,10 +22,10 @@ const STRONG_IMPACT_THRESHOLD: float = 16.0
 @export var note_thresholds_x: PackedFloat32Array = PackedFloat32Array()
 @export var star_time_3: float = 25.0
 @export var star_time_2: float = 55.0
-@export var camera_min_x: float = -11.5
-@export var camera_max_x: float = 11.5
-@export var camera_y_offset: float = 3.6
-@export var camera_z: float = 15.5
+@export var camera_min_x: float = -8.5
+@export var camera_max_x: float = 8.5
+@export var camera_y_offset: float = 1.6
+@export var camera_z: float = 18.6
 
 var _hero: HeroBall = null
 var _goal: GoalFlag = null
@@ -63,10 +63,16 @@ func _ready() -> void:
 	if not PhysicsLaws.laws_changed.is_connected(_on_laws_changed_audio):
 		PhysicsLaws.laws_changed.connect(_on_laws_changed_audio)
 
-	if _camera != null:
-		_camera_base_pos = _camera.global_position
 	if _hero != null:
 		_hero_start_pos = Vector3(_hero.global_position.x, _hero.global_position.y, 0.0)
+	if _camera != null:
+		if _hero != null:
+			var start_x: float = clampf(_hero.global_position.x, camera_min_x, camera_max_x)
+			var start_y: float = clampf(_hero.global_position.y + camera_y_offset, CAMERA_MIN_Y, CAMERA_MAX_Y)
+			_camera_base_pos = Vector3(start_x, start_y, camera_z)
+			_camera.global_position = _camera_base_pos
+		else:
+			_camera_base_pos = _camera.global_position
 
 	_update_margin_note(true)
 

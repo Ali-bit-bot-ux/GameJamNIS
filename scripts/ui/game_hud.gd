@@ -134,6 +134,7 @@ var _user_toggled_collapse: bool = false
 var _oob_timer: float = 0.0
 var _left_held: bool = false
 var _right_held: bool = false
+var _controls_hint: PanelContainer = null
 
 
 func _ready() -> void:
@@ -141,6 +142,7 @@ func _ready() -> void:
 	_apply_styles()
 	_build_law_rows()
 	_build_sandbox_buttons()
+	_build_controls_hint()
 	_wire_top_bar()
 	_wire_sandbox_bar()
 	_wire_touch_controls()
@@ -371,7 +373,15 @@ func update_responsive_layout(viewport_size: Vector2) -> void:
 			if _sandbox_bar != null and _sandbox_bar.visible:
 				bottom_reserve = absf(_sandbox_bar.offset_top) + 10.0
 			var max_card_h: float = maxf(160.0, height - top_offset - bottom_reserve)
-			_margin_card.offset_bottom = top_offset + max_card_h
+			var active_count: int = maxi(1, PhysicsLaws.active_laws.size())
+			var ideal_card_h: float = 54.0 + float(active_count) * 116.0
+			var card_h: float = minf(ideal_card_h, max_card_h)
+			_margin_card.offset_bottom = top_offset + card_h
+
+	if _controls_hint != null:
+		var touch_visible: bool = _touch_controls != null and _touch_controls.visible
+		var sandbox_visible: bool = _sandbox_bar != null and _sandbox_bar.visible
+		_controls_hint.visible = (not touch_visible) and (not sandbox_visible) and (not is_narrow)
 
 	if _note_banner != null:
 		var note_right: float = -276.0 if is_narrow else -356.0
@@ -579,6 +589,28 @@ func _refresh_visible_laws() -> void:
 		var row: Control = _law_rows.get(law_name, null) as Control
 		if row != null:
 			row.visible = PhysicsLaws.is_law_active(law_name)
+	update_responsive_layout(get_viewport_rect().size)
+
+
+func _build_controls_hint() -> void:
+	if _controls_hint != null:
+		return
+	var panel := PanelContainer.new()
+	panel.name = "ControlsHint"
+	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	panel.offset_left = 12.0
+	panel.offset_top = -44.0
+	panel.offset_right = 580.0
+	panel.offset_bottom = -10.0
+	TextbookTheme.style_panel(panel, false, 12, 5)
+	var lbl := Label.new()
+	lbl.text = "A/D — движение  |  Space — прыжок  |  1-5 — законы  |  F — норма  |  R — заново"
+	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	TextbookTheme.style_label(lbl, 12, TextbookTheme.COLOR_INK_MUTED)
+	panel.add_child(lbl)
+	add_child(panel)
+	_controls_hint = panel
 
 
 func _refresh_settings_buttons() -> void:
@@ -644,7 +676,7 @@ func _unbind_chapter_signals() -> void:
 
 
 func _is_point_over_blocking_ui(screen_pos: Vector2) -> bool:
-	var panels: Array[Control] = [_top_bar_panel, _margin_card, _note_banner, _sandbox_bar]
+	var panels: Array[Control] = [_top_bar_panel, _margin_card, _note_banner, _sandbox_bar, _controls_hint]
 	for panel: Control in panels:
 		if panel != null and panel.visible and panel.get_global_rect().has_point(screen_pos):
 			return true
