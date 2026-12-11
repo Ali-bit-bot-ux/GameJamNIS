@@ -760,8 +760,14 @@ func _test_main_game_manager_flow(tree: SceneTree) -> void:
 			PhysicsLaws.gravity = -10.0
 			await tree.process_frame
 			assert_eq(int(ch1_track.call("get_law_switches")), 1, "Changing gravity must increment get_law_switches() to 1")
+			# Rapid slider drags on the same single law inside 350ms must debounce to a single gesture
+			PhysicsLaws.gravity = -9.5
+			PhysicsLaws.gravity = -9.0
+			await tree.process_frame
+			assert_eq(int(ch1_track.call("get_law_switches")), 1, "Rapid slider drag steps on same law must remain 1 switch gesture")
+			ch1_track.call("_on_hazard_touched", Vector3.ZERO)
 			ch1_track.call("_on_hero_out_of_bounds", Vector3.ZERO)
-			assert_eq(int(ch1_track.call("get_hazard_deaths")), 1, "_on_hero_out_of_bounds must increment get_hazard_deaths()")
+			assert_eq(int(ch1_track.call("get_hazard_deaths")), 1, "Hazard touch + OOB must increment get_hazard_deaths() once (no double counting)")
 			assert_false(bool(ch1_track.call("is_flawless_run")), "is_flawless_run() must be false after out_of_bounds")
 			ch1_track.call("restart_chapter")
 			await tree.process_frame

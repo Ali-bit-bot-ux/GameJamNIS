@@ -184,6 +184,7 @@ func _test_chapter_1_scene_and_completion(tree: SceneTree) -> void:
 		hero.global_position = Vector3(-15.5, 1.2, 0.0)
 		await tree.physics_frame
 		await tree.process_frame
+		await tree.process_frame
 
 	# Check contextual margin notes update when hero crosses note_thresholds_x
 	var note_history: Array[String] = []
@@ -196,8 +197,10 @@ func _test_chapter_1_scene_and_completion(tree: SceneTree) -> void:
 		hero.global_position = Vector3(-1.5, 4.0, 0.0)
 		await tree.physics_frame
 		await tree.process_frame
+		await tree.process_frame
 		hero.global_position = Vector3(3.5, 1.5, 0.0)
 		await tree.physics_frame
+		await tree.process_frame
 		await tree.process_frame
 		assert_eq(note_history.size(), 2, "Moving across Zone 2 and Zone 3 thresholds must emit 2 margin_note_changed updates")
 		if note_history.size() == 2:
@@ -361,10 +364,12 @@ func _test_chapter_2_scene_and_mechanics(tree: SceneTree) -> void:
 		hero.global_position = Vector3(-3.0, 2.0, 0.0)
 		await tree.physics_frame
 		await tree.process_frame
+		await tree.process_frame
 		hero.linear_velocity = Vector3.ZERO
 		hero.angular_velocity = Vector3.ZERO
 		hero.global_position = Vector3(7.0, 2.2, 0.0)
 		await tree.physics_frame
+		await tree.process_frame
 		await tree.process_frame
 		assert_eq(note_history.size(), 2, "Chapter 2 must emit 2 margin_note_changed updates across Zone 2 and Zone 3")
 		if note_history.size() == 2:
@@ -568,6 +573,7 @@ func _test_chapter_3_scene_and_mechanics(tree: SceneTree) -> void:
 		hero.global_position = Vector3(-16.6, 2.0, 0.0)
 		await tree.physics_frame
 		await tree.process_frame
+		await tree.process_frame
 
 	var note_history: Array[String] = []
 	if chapter.has_signal("margin_note_changed"):
@@ -580,10 +586,12 @@ func _test_chapter_3_scene_and_mechanics(tree: SceneTree) -> void:
 		hero.global_position = Vector3(-1.0, 1.5, 0.0)
 		await tree.physics_frame
 		await tree.process_frame
+		await tree.process_frame
 		hero.linear_velocity = Vector3.ZERO
 		hero.angular_velocity = Vector3.ZERO
 		hero.global_position = Vector3(6.5, 1.5, 0.0)
 		await tree.physics_frame
+		await tree.process_frame
 		await tree.process_frame
 		assert_eq(note_history.size(), 2, "Chapter 3 must emit 2 margin_note_changed updates across Zone 2 and Zone 3")
 		if note_history.size() == 2:
@@ -782,6 +790,7 @@ func _test_chapter_4_scene_and_mechanics(tree: SceneTree) -> void:
 		hero.global_position = Vector3(-16.6, 2.0, 0.0)
 		await tree.physics_frame
 		await tree.process_frame
+		await tree.process_frame
 
 	var note_history: Array[String] = []
 	if chapter.has_signal("margin_note_changed"):
@@ -794,10 +803,12 @@ func _test_chapter_4_scene_and_mechanics(tree: SceneTree) -> void:
 		hero.global_position = Vector3(-5.0, 5.5, 0.0)
 		await tree.physics_frame
 		await tree.process_frame
+		await tree.process_frame
 		hero.linear_velocity = Vector3.ZERO
 		hero.angular_velocity = Vector3.ZERO
 		hero.global_position = Vector3(4.0, 5.5, 0.0)
 		await tree.physics_frame
+		await tree.process_frame
 		await tree.process_frame
 		assert_eq(note_history.size(), 2, "Chapter 4 must emit 2 margin_note_changed updates across Zone 2 and Zone 3")
 		if note_history.size() == 2:
@@ -1011,10 +1022,12 @@ func _test_chapter_5_scene_and_mechanics(tree: SceneTree) -> void:
 		hero.global_position = Vector3(-3.5, 0.6, 0.0)
 		await tree.physics_frame
 		await tree.process_frame
+		await tree.process_frame
 		hero.linear_velocity = Vector3.ZERO
 		hero.angular_velocity = Vector3.ZERO
 		hero.global_position = Vector3(7.5, 0.6, 0.0)
 		await tree.physics_frame
+		await tree.process_frame
 		await tree.process_frame
 		assert_eq(note_history.size(), 2, "Chapter 5 must emit 2 margin_note_changed updates across Zone 2 and Zone 3")
 		if note_history.size() == 2:
@@ -1325,6 +1338,7 @@ func _test_chapter_6_scene_and_mechanics(tree: SceneTree) -> void:
 		hero.global_position = Vector3(-16.8, 1.65, 0.0)
 		await tree.physics_frame
 		await tree.process_frame
+		await tree.process_frame
 
 	var note_history: Array[String] = []
 	if chapter.has_signal("margin_note_changed"):
@@ -1337,6 +1351,7 @@ func _test_chapter_6_scene_and_mechanics(tree: SceneTree) -> void:
 			hero.angular_velocity = Vector3.ZERO
 			hero.global_position = Vector3(test_x, 1.0, 0.0)
 			await tree.physics_frame
+			await tree.process_frame
 			await tree.process_frame
 		assert_eq(note_history.size(), 3, "Chapter 6 must emit 3 margin_note_changed updates across Chambers 2, 3, and 4")
 		if note_history.size() == 3:
@@ -1556,6 +1571,7 @@ func _test_chapter_7_scene_and_mechanics(tree: SceneTree) -> void:
 		hero.global_position = Vector3(-16.6, 1.65, 0.0)
 		await tree.physics_frame
 		await tree.process_frame
+		await tree.process_frame
 
 	var note_history: Array[String] = []
 	if chapter.has_signal("margin_note_changed"):
@@ -1568,10 +1584,12 @@ func _test_chapter_7_scene_and_mechanics(tree: SceneTree) -> void:
 		hero.global_position = Vector3(-2.0, 2.0, 0.0)
 		await tree.physics_frame
 		await tree.process_frame
+		await tree.process_frame
 		hero.linear_velocity = Vector3.ZERO
 		hero.angular_velocity = Vector3.ZERO
 		hero.global_position = Vector3(8.0, 6.0, 0.0)
 		await tree.physics_frame
+		await tree.process_frame
 		await tree.process_frame
 		assert_eq(note_history.size(), 2, "Chapter 7 must emit 2 margin_note_changed updates across Zone 2 and Zone 3")
 		if note_history.size() == 2:
@@ -1793,6 +1811,7 @@ func _test_chapter_8_scene_and_mechanics(tree: SceneTree) -> void:
 		hero.global_position = Vector3(-16.6, 0.45, 0.0)
 		await tree.physics_frame
 		await tree.process_frame
+		await tree.process_frame
 
 	var note_history: Array[String] = []
 	if chapter.has_signal("margin_note_changed"):
@@ -1805,10 +1824,12 @@ func _test_chapter_8_scene_and_mechanics(tree: SceneTree) -> void:
 		hero.global_position = Vector3(-3.0, 1.0, 0.0)
 		await tree.physics_frame
 		await tree.process_frame
+		await tree.process_frame
 		hero.linear_velocity = Vector3.ZERO
 		hero.angular_velocity = Vector3.ZERO
 		hero.global_position = Vector3(7.5, 1.0, 0.0)
 		await tree.physics_frame
+		await tree.process_frame
 		await tree.process_frame
 		assert_eq(note_history.size(), 2, "Chapter 8 must emit 2 margin_note_changed updates across Zone 2 and Zone 3")
 		if note_history.size() == 2:

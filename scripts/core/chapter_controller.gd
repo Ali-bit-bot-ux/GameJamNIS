@@ -46,6 +46,9 @@ var _vfx: VFXManager = null
 var _last_magnetic_field: float = 0.0
 var _law_switches_count: int = 0
 var _hazard_deaths_count: int = 0
+var _last_laws_snapshot: PackedFloat32Array = PackedFloat32Array()
+var _last_switched_law_idx: int = -1
+var _last_switch_ms: int = -1000
 
 
 func _ready() -> void:
@@ -54,6 +57,9 @@ func _ready() -> void:
 	PhysicsLaws.configure_for_chapter(chapter_id)
 	PhysicsLaws.apply_to_world(get_world_3d())
 	_last_magnetic_field = PhysicsLaws.magnetic_field
+	_last_laws_snapshot = _capture_laws_snapshot()
+	_last_switched_law_idx = -1
+	_last_switch_ms = -1000
 
 	_vfx = VFXManager.new()
 	_vfx.name = "VFXManager"
@@ -67,6 +73,9 @@ func _ready() -> void:
 
 	_law_switches_count = 0
 	_hazard_deaths_count = 0
+	_last_laws_snapshot = _capture_laws_snapshot()
+	_last_switched_law_idx = -1
+	_last_switch_ms = -1000
 
 	if _hero != null:
 		_hero_start_pos = Vector3(_hero.global_position.x, _hero.global_position.y, 0.0)
@@ -113,12 +122,18 @@ func restart_chapter() -> void:
 	PhysicsLaws.configure_for_chapter(chapter_id)
 	PhysicsLaws.apply_to_world(get_world_3d())
 	_last_magnetic_field = PhysicsLaws.magnetic_field
+	_last_laws_snapshot = _capture_laws_snapshot()
+	_last_switched_law_idx = -1
+	_last_switch_ms = -1000
 
 	_elapsed_time = 0.0
 	_completed = false
 	_trauma = 0.0
 	_law_switches_count = 0
 	_hazard_deaths_count = 0
+	_last_laws_snapshot = _capture_laws_snapshot()
+	_last_switched_law_idx = -1
+	_last_switch_ms = -1000
 	if _goal != null:
 		_goal.reached = false
 	for cp: CheckpointPin in _checkpoints:
@@ -385,15 +400,14 @@ func _on_checkpoint_reached(pos: Vector3) -> void:
 
 
 func _on_hazard_touched(pos: Vector3) -> void:
-	if not _completed:
-		_hazard_deaths_count += 1
+	# HazardStrip already emits hero.out_of_bounds_triggered; avoid double-counting deaths here.
 	if _vfx != null and is_instance_valid(_vfx):
 		_vfx.spawn_dust_puff(pos, 0.95)
 
 
 func _on_laws_changed_audio() -> void:
 	if not _completed and not _is_timer_paused():
-		_law_switches_count += 1
+		_record_law_switch_gesture()
 	var next_b: float = PhysicsLaws.magnetic_field
 	if absf(next_b - _last_magnetic_field) >= 0.04:
 		_last_magnetic_field = next_b
@@ -407,3 +421,48 @@ func _get_audio_manager() -> Node:
 	if not is_inside_tree() or get_tree() == null:
 		return null
 	return get_tree().root.get_node_or_null("AudioManager")
+
+
+func _capture_laws_snapshot() -> PackedFloat32Array:
+	return PackedFloat32Array([
+		PhysicsLaws.gravity,
+		PhysicsLaws.elasticity,
+		PhysicsLaws.friction,
+		PhysicsLaws.hero_mass,
+		PhysicsLaws.magnetic_field,
+		PhysicsLaws.fluid_density,
+		PhysicsLaws.mirror_angle,
+		PhysicsLaws.wind_power,
+		PhysicsLaws.time_scale,
+	])
+
+
+func _record_law_switch_gesture() -> void:
+	var current: PackedFloat32Array = _capture_laws_snapshot()
+	if _last_laws_snapshot.size() != current.size():
+		_last_laws_snapshot = current
+		_law_switches_count += 1
+		_last_switched_law_idx = -1
+		_last_switch_ms = Time.get_ticks_msec()
+		return
+
+	var changed_count: int = 0
+	var single_idx: int = -1
+	for i: int in range(current.size()):
+		if absf(current[i] - _last_laws_snapshot[i]) > 0.0001:
+			changed_count += 1
+			single_idx = i
+	_last_laws_snapshot = current
+
+	if changed_count == 0:
+		return
+
+	var now_ms: int = Time.get_ticks_msec()
+	# Debounce continuous slider drag updates on the same single law inside 350 ms.
+	if changed_count == 1 and single_idx == _last_switched_law_idx and (now_ms - _last_switch_ms) < 350:
+		_last_switch_ms = now_ms
+		return
+
+	_law_switches_count += 1
+	_last_switched_law_idx = single_idx if changed_count == 1 else -1
+	_last_switch_ms = now_ms

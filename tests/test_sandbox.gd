@@ -343,8 +343,11 @@ func _test_sandbox_mode(tree: SceneTree) -> void:
 		}
 		var spawn_container: Node3D = sandbox.get_node_or_null("SpawnContainer") as Node3D
 		for pid: String in ["laser_range", "archimedes_sub", "chain_reaction"]:
+			PhysicsLaws.gravity = -12.0
 			var loaded_count: int = int(sandbox.call("load_preset", pid))
 			await tree.process_frame
+			if pid == "laser_range":
+				assert_approx(PhysicsLaws.gravity, PhysicsLaws.DEFAULT_GRAVITY, 0.01, "load_preset('laser_range') must reset leftover laws to defaults")
 			assert_gt(float(loaded_count), 0.0, "load_preset('%s') must spawn > 0 objects" % pid)
 			assert_eq(int(sandbox.call("get_spawned_count")), loaded_count, "get_spawned_count() must match load_preset('%s') return value" % pid)
 
