@@ -61,15 +61,21 @@ func _test_chapter_1_scene_and_completion(tree: SceneTree) -> void:
 		"pendulums": 0,
 		"catapults": 0,
 		"checkpoints": 0,
+		"hazards": 0,
 	}
 	var meshes: Array[MeshInstance3D] = []
-	_inspect_subtree(chapter, counts, meshes)
+	var friction_surfaces: Array[FrictionSurface] = []
+	var destructibles: Array[DestructibleBlock] = []
+	var invalid_transforms: Array[String] = []
+	_inspect_subtree(chapter, counts, meshes, friction_surfaces, destructibles, invalid_transforms)
 
 	assert_true(int(counts["erasers"]) >= 2, "Chapter 1 must have >= 2 BouncyEraser nodes (got %d)" % int(counts["erasers"]))
 	assert_true(int(counts["dominoes"]) >= 5, "Chapter 1 must have >= 5 DominoTile nodes (got %d)" % int(counts["dominoes"]))
 	assert_true(int(counts["pendulums"]) >= 1, "Chapter 1 must have >= 1 PendulumProp nodes (got %d)" % int(counts["pendulums"]))
 	assert_true(int(counts["catapults"]) >= 1, "Chapter 1 must have >= 1 RulerCatapult nodes (got %d)" % int(counts["catapults"]))
 	assert_true(int(counts["checkpoints"]) >= 2, "Chapter 1 must have >= 2 CheckpointPin nodes (got %d)" % int(counts["checkpoints"]))
+	assert_true(int(counts["hazards"]) >= 2, "Chapter 1 must have >= 2 HazardStrip nodes (got %d)" % int(counts["hazards"]))
+	assert_eq(invalid_transforms.size(), 0, "Chapter 1 must have zero NaN/non-finite transforms: %s" % str(invalid_transforms))
 
 	# Strict rule: every MeshInstance3D must have a textured material (albedo_texture != null)
 	assert_gt(float(meshes.size()), 0.0, "Chapter 1 must contain MeshInstance3D nodes")
@@ -122,6 +128,50 @@ func _test_chapter_1_scene_and_completion(tree: SceneTree) -> void:
 		assert_true(is_finite(hero.global_position.x) and is_finite(hero.global_position.y) and is_finite(hero.global_position.z), "HeroBall position must remain finite after 30 frames")
 		assert_gt(hero.global_position.y, hero.out_of_bounds_y, "HeroBall must not fall out of bounds after 30 frames")
 	assert_eq(int(oob_count["n"]), 0, "HeroBall must not trigger out_of_bounds_notice on initial settle")
+
+	# Anti-cheese: BouncyEraser1 at default e=0.35 must stay below MidShelf (< 3.45m), while e=0.90 must launch > 3.7m
+	var eraser1: BouncyEraser = chapter.get_node_or_null("Zone1/BouncyEraser1") as BouncyEraser
+	assert_not_null(eraser1, "Chapter 1 must contain Zone1/BouncyEraser1")
+	if hero != null and eraser1 != null:
+		var bounce_state: Dictionary = {"count": 0}
+		eraser1.bounced.connect(func(_strength: float, _pos: Vector3) -> void:
+			bounce_state["count"] = int(bounce_state["count"]) + 1
+		)
+
+		PhysicsLaws.elasticity = 0.35
+		hero.linear_velocity = Vector3.ZERO
+		hero.angular_velocity = Vector3.ZERO
+		hero.global_position = eraser1.global_position + Vector3(0.0, 1.8, 0.0)
+		hero.sleeping = false
+		var max_y_default: float = -100.0
+		for _i: int in range(60):
+			await tree.physics_frame
+			if int(bounce_state["count"]) > 0:
+				max_y_default = maxf(max_y_default, hero.global_position.y)
+		assert_true(int(bounce_state["count"]) >= 1, "HeroBall dropped onto BouncyEraser1 at e=0.35 must bounce")
+		assert_lt(max_y_default, 3.45, "At default e=0.35, BouncyEraser1 bounce apex (%.2fm) must stay < 3.45m (below MidShelf 3.65m)" % max_y_default)
+
+		# Wait out cooldown, then drop with e=0.90
+		bounce_state["count"] = 0
+		PhysicsLaws.elasticity = 0.90
+		hero.linear_velocity = Vector3.ZERO
+		hero.angular_velocity = Vector3.ZERO
+		hero.global_position = eraser1.global_position + Vector3(0.0, 2.2, 0.0)
+		hero.sleeping = false
+		var max_y_high: float = -100.0
+		for _i: int in range(80):
+			await tree.physics_frame
+			if int(bounce_state["count"]) > 0:
+				max_y_high = maxf(max_y_high, hero.global_position.y)
+		assert_true(int(bounce_state["count"]) >= 1, "HeroBall dropped onto BouncyEraser1 at e=0.90 must bounce")
+		assert_gt(max_y_high, 3.7, "At e=0.90, BouncyEraser1 bounce apex (%.2fm) must exceed 3.7m to reach MidShelf" % max_y_high)
+
+		PhysicsLaws.elasticity = PhysicsLaws.DEFAULT_ELASTICITY
+		hero.linear_velocity = Vector3.ZERO
+		hero.angular_velocity = Vector3.ZERO
+		hero.global_position = Vector3(-15.5, 1.2, 0.0)
+		await tree.physics_frame
+		await tree.process_frame
 
 	# Check contextual margin notes update when hero crosses note_thresholds_x
 	var note_history: Array[String] = []
@@ -220,19 +270,24 @@ func _test_chapter_2_scene_and_mechanics(tree: SceneTree) -> void:
 		"pendulums": 0,
 		"catapults": 0,
 		"checkpoints": 0,
+		"hazards": 0,
 		"friction_surfaces": 0,
 		"destructibles": 0,
+		"pressure_gates": 0,
 	}
 	var meshes: Array[MeshInstance3D] = []
 	var friction_surfaces: Array[FrictionSurface] = []
 	var destructibles: Array[DestructibleBlock] = []
 	var invalid_transforms: Array[String] = []
-	_inspect_subtree(chapter, counts, meshes, friction_surfaces, destructibles, invalid_transforms)
+	var pressure_gates: Array[PressureGate] = []
+	_inspect_subtree(chapter, counts, meshes, friction_surfaces, destructibles, invalid_transforms, pressure_gates)
 
 	assert_true(friction_surfaces.size() >= 2, "Chapter 2 must have >= 2 FrictionSurface nodes (got %d)" % friction_surfaces.size())
 	assert_true(destructibles.size() >= 6, "Chapter 2 must have >= 6 DestructibleBlock nodes (got %d)" % destructibles.size())
 	assert_true(int(counts["catapults"]) >= 1, "Chapter 2 must have >= 1 RulerCatapult nodes (got %d)" % int(counts["catapults"]))
 	assert_true(int(counts["checkpoints"]) >= 1, "Chapter 2 must have >= 1 CheckpointPin nodes (got %d)" % int(counts["checkpoints"]))
+	assert_true(pressure_gates.size() >= 1, "Chapter 2 must have >= 1 PressureGate nodes (got %d)" % pressure_gates.size())
+	assert_true(int(counts["hazards"]) >= 1, "Chapter 2 must have >= 1 HazardStrip nodes (got %d)" % int(counts["hazards"]))
 	assert_eq(invalid_transforms.size(), 0, "Chapter 2 must have zero NaN/non-finite transforms: %s" % str(invalid_transforms))
 
 	assert_gt(float(meshes.size()), 0.0, "Chapter 2 must contain MeshInstance3D nodes")
@@ -303,12 +358,47 @@ func _test_chapter_2_scene_and_mechanics(tree: SceneTree) -> void:
 		if note_history.size() == 2:
 			assert_true(note_history[0] != note_history[1], "Chapter 2 margin notes in Zone 2 and Zone 3 must differ")
 
-	# Test real destruction in Chapter 2 against the first DestructibleBlock wall
+	# Anti-cheese: PressureGate must stay closed at m=2.0 and open when hero_mass rises to 8.0
+	if hero != null and pressure_gates.size() > 0:
+		var gate: PressureGate = pressure_gates[0]
+		gate.reset_gate()
+		PhysicsLaws.hero_mass = 2.0
+		hero.linear_velocity = Vector3.ZERO
+		hero.angular_velocity = Vector3.ZERO
+		hero.global_position = gate.global_position + Vector3(0.0, 0.65, 0.0)
+		hero.sleeping = false
+		for _i: int in range(15):
+			await tree.physics_frame
+		assert_false(gate.is_gate_open(), "PressureGate must stay closed when HeroBall stands on plate at m=2.0")
+
+		PhysicsLaws.hero_mass = 8.0
+		hero.sleeping = false
+		for _i: int in range(15):
+			await tree.physics_frame
+		assert_true(gate.is_gate_open(), "PressureGate must open when HeroBall mass is increased to m=8.0")
+		gate.reset_gate()
+		PhysicsLaws.hero_mass = PhysicsLaws.DEFAULT_HERO_MASS
+
+	# Test anti-cheese and real destruction in Chapter 2 against the first DestructibleBlock wall
 	var shattered_count: Dictionary = {"n": 0}
 	for block: DestructibleBlock in destructibles:
 		block.shattered.connect(func(_pos: Vector3, _imp: float) -> void:
 			shattered_count["n"] = int(shattered_count["n"]) + 1
 		)
+
+	if hero != null:
+		PhysicsLaws.hero_mass = 2.0
+		PhysicsLaws.friction = 0.05
+		hero.linear_velocity = Vector3(6.2, 0.0, 0.0)
+		hero.angular_velocity = Vector3.ZERO
+		hero.global_position = Vector3(-4.2, 0.52, 0.0)
+		hero.previous_linear_velocity = Vector3(6.2, 0.0, 0.0)
+		hero.sleeping = false
+
+		for _i: int in range(30):
+			await tree.physics_frame
+
+	assert_eq(int(shattered_count["n"]), 0, "Default m=2.0 HeroBall rolling at v=6.2 must NOT shatter Chapter 2 wall (threshold=42.0)")
 
 	if hero != null:
 		PhysicsLaws.hero_mass = 8.0
@@ -396,6 +486,7 @@ func _test_chapter_3_scene_and_mechanics(tree: SceneTree) -> void:
 		"pendulums": 0,
 		"catapults": 0,
 		"checkpoints": 0,
+		"hazards": 0,
 		"friction_surfaces": 0,
 		"destructibles": 0,
 		"magnets": 0,
@@ -411,8 +502,14 @@ func _test_chapter_3_scene_and_mechanics(tree: SceneTree) -> void:
 	assert_true(int(counts["magnets"]) >= 3, "Chapter 3 must have >= 3 MagnetCoil nodes (got %d)" % int(counts["magnets"]))
 	assert_true(int(counts["metal_beams"]) >= 2, "Chapter 3 must have >= 2 MetalBeam nodes (got %d)" % int(counts["metal_beams"]))
 	assert_true(int(counts["steel_balls"]) >= 2, "Chapter 3 must have >= 2 SteelBall nodes (got %d)" % int(counts["steel_balls"]))
-	assert_true(destructibles.size() >= 4, "Chapter 3 must have >= 4 DestructibleBlock nodes (got %d)" % destructibles.size())
+	assert_true(destructibles.size() >= 6, "Chapter 3 must have >= 6 DestructibleBlock nodes (got %d)" % destructibles.size())
+	var high_threshold_blocks: int = 0
+	for block: DestructibleBlock in destructibles:
+		if block.break_impulse_threshold >= 34.0:
+			high_threshold_blocks += 1
+	assert_true(high_threshold_blocks >= 6, "Chapter 3 must have >= 6 DestructibleBlock nodes with break_impulse_threshold >= 34.0 (got %d)" % high_threshold_blocks)
 	assert_true(int(counts["checkpoints"]) >= 2, "Chapter 3 must have >= 2 CheckpointPin nodes (got %d)" % int(counts["checkpoints"]))
+	assert_true(int(counts["hazards"]) >= 2, "Chapter 3 must have >= 2 HazardStrip nodes (got %d)" % int(counts["hazards"]))
 	assert_eq(invalid_transforms.size(), 0, "Chapter 3 must have zero NaN/non-finite transforms: %s" % str(invalid_transforms))
 
 	assert_gt(float(meshes.size()), 0.0, "Chapter 3 must contain MeshInstance3D nodes")
@@ -513,7 +610,8 @@ func _inspect_subtree(
 	meshes: Array[MeshInstance3D],
 	friction_surfaces: Array[FrictionSurface] = [],
 	destructibles: Array[DestructibleBlock] = [],
-	invalid_transforms: Array[String] = []
+	invalid_transforms: Array[String] = [],
+	pressure_gates: Array[PressureGate] = []
 ) -> void:
 	if node is Node3D:
 		var t: Transform3D = (node as Node3D).transform
@@ -525,6 +623,11 @@ func _inspect_subtree(
 		counts["pendulums"] = int(counts["pendulums"]) + 1
 	if node is CheckpointPin:
 		counts["checkpoints"] = int(counts["checkpoints"]) + 1
+	if node is HazardStrip:
+		counts["hazards"] = int(counts.get("hazards", 0)) + 1
+	if node is PressureGate:
+		counts["pressure_gates"] = int(counts.get("pressure_gates", 0)) + 1
+		pressure_gates.append(node as PressureGate)
 	if node is FrictionSurface:
 		counts["friction_surfaces"] = int(counts.get("friction_surfaces", 0)) + 1
 		friction_surfaces.append(node as FrictionSurface)
@@ -545,7 +648,7 @@ func _inspect_subtree(
 		meshes.append(node as MeshInstance3D)
 
 	for child: Node in node.get_children():
-		_inspect_subtree(child, counts, meshes, friction_surfaces, destructibles, invalid_transforms)
+		_inspect_subtree(child, counts, meshes, friction_surfaces, destructibles, invalid_transforms, pressure_gates)
 
 
 func _get_effective_material(mesh_node: MeshInstance3D) -> Material:
