@@ -71,10 +71,10 @@ color = Color(0.788, 0.251, 0.22, 1)
 layout_mode = 2
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 10
-columns = 2
+columns = 3
 
 [node name="CardChapter1" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
-custom_minimum_size = Vector2(310, 98)
+custom_minimum_size = Vector2(296, 94)
 layout_mode = 2
 size_flags_horizontal = 3
 
@@ -117,7 +117,7 @@ layout_mode = 2
 text = "Открыть"
 
 [node name="CardChapter2" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
-custom_minimum_size = Vector2(310, 98)
+custom_minimum_size = Vector2(296, 94)
 layout_mode = 2
 size_flags_horizontal = 3
 
@@ -160,7 +160,7 @@ layout_mode = 2
 text = "Открыть"
 
 [node name="CardChapter3" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
-custom_minimum_size = Vector2(310, 98)
+custom_minimum_size = Vector2(296, 94)
 layout_mode = 2
 size_flags_horizontal = 3
 
@@ -203,7 +203,7 @@ layout_mode = 2
 text = "Открыть"
 
 [node name="CardChapter4" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
-custom_minimum_size = Vector2(310, 98)
+custom_minimum_size = Vector2(296, 94)
 layout_mode = 2
 size_flags_horizontal = 3
 
@@ -246,7 +246,7 @@ layout_mode = 2
 text = "Открыть"
 
 [node name="CardChapter5" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
-custom_minimum_size = Vector2(310, 98)
+custom_minimum_size = Vector2(296, 94)
 layout_mode = 2
 size_flags_horizontal = 3
 
@@ -289,7 +289,7 @@ layout_mode = 2
 text = "Открыть"
 
 [node name="CardChapter6" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
-custom_minimum_size = Vector2(310, 98)
+custom_minimum_size = Vector2(296, 94)
 layout_mode = 2
 size_flags_horizontal = 3
 
@@ -331,8 +331,94 @@ text = "Открыть параграф"
 layout_mode = 2
 text = "Открыть"
 
+[node name="CardChapter7" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
+custom_minimum_size = Vector2(296, 94)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CardVBox" type="VBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter7"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TopRow" type="HBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter7/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter7/CardVBox/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "§7. Аэродинамика и Потоки"
+autowrap_mode = 2
+
+[node name="StampLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter7/CardVBox/TopRow"]
+visible = false
+layout_mode = 2
+text = "РЕШЕНО!"
+
+[node name="DescLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter7/CardVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+text = "Законы: W, m, g"
+autowrap_mode = 2
+
+[node name="BottomRow" type="HBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter7/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StatusLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter7/CardVBox/BottomRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Открыть параграф"
+
+[node name="OpenButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter7/CardVBox/BottomRow"]
+layout_mode = 2
+text = "Открыть"
+
+[node name="CardChapter8" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
+custom_minimum_size = Vector2(296, 94)
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="CardVBox" type="VBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter8"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="TopRow" type="HBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter8/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter8/CardVBox/TopRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "§8. Масштаб времени"
+autowrap_mode = 2
+
+[node name="StampLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter8/CardVBox/TopRow"]
+visible = false
+layout_mode = 2
+text = "РЕШЕНО!"
+
+[node name="DescLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter8/CardVBox"]
+layout_mode = 2
+size_flags_vertical = 3
+text = "Законы: dt, g, e, m"
+autowrap_mode = 2
+
+[node name="BottomRow" type="HBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter8/CardVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="StatusLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter8/CardVBox/BottomRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Открыть параграф"
+
+[node name="OpenButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardChapter8/CardVBox/BottomRow"]
+layout_mode = 2
+text = "Открыть"
+
 [node name="CardSandbox" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
-custom_minimum_size = Vector2(310, 98)
+custom_minimum_size = Vector2(296, 94)
 layout_mode = 2
 size_flags_horizontal = 3
 
@@ -358,7 +444,7 @@ text = "РЕШЕНО!"
 [node name="DescLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardSandbox/CardVBox"]
 layout_mode = 2
 size_flags_vertical = 3
-text = "Все 7 формул открыты  |  11 объектов для опытов"
+text = "Все 9 формул открыты  |  13 объектов и стенды"
 autowrap_mode = 2
 
 [node name="BottomRow" type="HBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid/CardSandbox/CardVBox"]
@@ -384,6 +470,10 @@ alignment = 1
 layout_mode = 2
 text = "Звук: Вкл"
 
+[node name="MusicButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/SettingsRow"]
+layout_mode = 2
+text = "Музыка: Вкл"
+
 [node name="VectorsButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/SettingsRow"]
 layout_mode = 2
 text = "Векторы сил: Вкл"
@@ -391,3 +481,73 @@ text = "Векторы сил: Вкл"
 [node name="TouchModeButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/SettingsRow"]
 layout_mode = 2
 text = "Тач-кнопки: Авто"
+
+[node name="JournalButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/SettingsRow"]
+layout_mode = 2
+text = "Дневник"
+
+[node name="JournalOverlay" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="JournalDim" type="ColorRect" parent="JournalOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.12, 0.09, 0.07, 0.6)
+
+[node name="JournalCenter" type="CenterContainer" parent="JournalOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="JournalPanel" type="PanelContainer" parent="JournalOverlay/JournalCenter"]
+custom_minimum_size = Vector2(680, 320)
+layout_mode = 2
+
+[node name="JournalVBox" type="VBoxContainer" parent="JournalOverlay/JournalCenter/JournalPanel"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="JournalHeaderRow" type="HBoxContainer" parent="JournalOverlay/JournalCenter/JournalPanel/JournalVBox"]
+layout_mode = 2
+
+[node name="JournalTitleLabel" type="Label" parent="JournalOverlay/JournalCenter/JournalPanel/JournalVBox/JournalHeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Дневник оценок"
+
+[node name="JournalCloseButton" type="Button" parent="JournalOverlay/JournalCenter/JournalPanel/JournalVBox/JournalHeaderRow"]
+layout_mode = 2
+text = "Закрыть"
+
+[node name="JournalSummaryLabel" type="Label" parent="JournalOverlay/JournalCenter/JournalPanel/JournalVBox"]
+layout_mode = 2
+text = "Пройдено: 0/8  |  Средняя оценка: —"
+autowrap_mode = 2
+
+[node name="JournalRule" type="ColorRect" parent="JournalOverlay/JournalCenter/JournalPanel/JournalVBox"]
+custom_minimum_size = Vector2(0, 2)
+layout_mode = 2
+color = Color(0.788, 0.251, 0.22, 1)
+
+[node name="JournalScroll" type="ScrollContainer" parent="JournalOverlay/JournalCenter/JournalPanel/JournalVBox"]
+custom_minimum_size = Vector2(0, 210)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="JournalRows" type="VBoxContainer" parent="JournalOverlay/JournalCenter/JournalPanel/JournalVBox/JournalScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6

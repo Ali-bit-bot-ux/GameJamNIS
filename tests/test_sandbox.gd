@@ -2,6 +2,7 @@ extends TestCase
 
 const SANDBOX_SCENE_PATH: String = "res://scenes/chapters/sandbox.tscn"
 const SANDBOX_CONTROLLER_PATH: String = "res://scripts/core/sandbox_controller.gd"
+const TEST_BLUEPRINT_PATH: String = "user://test_blueprint.json"
 
 
 func run_tests(tree: SceneTree) -> void:
@@ -90,7 +91,7 @@ func _test_sandbox_mode(tree: SceneTree) -> void:
 		"Every MeshInstance3D in sandbox.tscn must have albedo_texture != null; untextured: %s" % str(untextured)
 	)
 
-	# 3. Catalog IDs and labels (11 prefabs)
+	# 3. Catalog IDs and labels (13 prefabs)
 	var expected_catalog: Array[String] = [
 		"steel_ball",
 		"destructible_block",
@@ -103,19 +104,23 @@ func _test_sandbox_mode(tree: SceneTree) -> void:
 		"buoyant_raft",
 		"laser_emitter",
 		"optic_mirror",
+		"thermal_vent",
+		"timed_gate",
 	]
 	assert_true(sandbox.has_method("get_catalog_ids"), "SandboxController must define get_catalog_ids()")
 	var raw_ids: PackedStringArray = sandbox.call("get_catalog_ids") if sandbox.has_method("get_catalog_ids") else PackedStringArray()
 	var actual_ids: Array[String] = []
 	for item_id: String in raw_ids:
 		actual_ids.append(item_id)
-	assert_eq(actual_ids, expected_catalog, "get_catalog_ids() must return all 11 catalog IDs")
+	assert_eq(actual_ids, expected_catalog, "get_catalog_ids() must return all 13 catalog IDs")
 
 	var expected_new_labels: Dictionary = {
 		"fluid_tank": "Резервуар воды",
 		"buoyant_raft": "Плот",
 		"laser_emitter": "Лазер",
 		"optic_mirror": "Зеркало",
+		"thermal_vent": "Поток воздуха",
+		"timed_gate": "Хроно-шлюз",
 	}
 	for item_id: String in expected_catalog:
 		var label: String = str(sandbox.call("get_catalog_label", item_id)) if sandbox.has_method("get_catalog_label") else ""
@@ -136,7 +141,7 @@ func _test_sandbox_mode(tree: SceneTree) -> void:
 	if selected_events.size() == 1:
 		assert_eq(selected_events[0], "magnet_coil", "selected_item_changed must carry 'magnet_coil'")
 
-	# 5. spawn_at_world_pos for all 11 items + XY clamping + Z=0 + object_spawned signal
+	# 5. spawn_at_world_pos for all 13 items + XY clamping + Z=0 + object_spawned signal + metadata
 	var spawned_events: Array[Dictionary] = []
 	if sandbox.has_signal("object_spawned"):
 		sandbox.connect("object_spawned", func(node: Node3D, total_count: int) -> void:
@@ -155,6 +160,8 @@ func _test_sandbox_mode(tree: SceneTree) -> void:
 		Vector3(-10.0, 4.5, -2.4),   # buoyant_raft
 		Vector3(11.0, 2.2, 0.9),     # laser_emitter
 		Vector3(14.0, 2.2, -1.8),    # optic_mirror
+		Vector3(-6.0, 3.0, 1.4),     # thermal_vent
+		Vector3(6.5, 0.5, -0.9),     # timed_gate
 	]
 
 	for i: int in range(expected_catalog.size()):
@@ -163,6 +170,7 @@ func _test_sandbox_mode(tree: SceneTree) -> void:
 		var spawned: Node3D = sandbox.call("spawn_at_world_pos", target_pos, item_id) as Node3D if sandbox.has_method("spawn_at_world_pos") else null
 		assert_not_null(spawned, "spawn_at_world_pos must spawn '%s'" % item_id)
 		if spawned != null:
+			assert_eq(str(spawned.get_meta("sandbox_item_id", "")), item_id, "Spawned '%s' must carry sandbox_item_id meta" % item_id)
 			assert_lt(absf(spawned.global_position.z), 0.01, "Spawned '%s' must stay on XY plane (z ~= 0)" % item_id)
 			assert_true(
 				spawned.global_position.x >= -16.5 - 0.001 and spawned.global_position.x <= 16.5 + 0.001,
@@ -183,9 +191,9 @@ func _test_sandbox_mode(tree: SceneTree) -> void:
 		assert_eq(count_now, i + 1, "get_spawned_count() must increment to %d" % (i + 1))
 
 	await tree.physics_frame
-	assert_eq(spawned_events.size(), 11, "Spawning 11 items must emit object_spawned 11 times")
-	if spawned_events.size() == 11:
-		assert_eq(int(spawned_events[10]["count"]), 11, "Last object_spawned total_count must be 11")
+	assert_eq(spawned_events.size(), 13, "Spawning 13 items must emit object_spawned 13 times")
+	if spawned_events.size() == 13:
+		assert_eq(int(spawned_events[12]["count"]), 13, "Last object_spawned total_count must be 13")
 
 	# Verify screen_to_play_plane returns valid z == 0 world point
 	if sandbox.has_method("screen_to_play_plane"):
@@ -316,6 +324,104 @@ func _test_sandbox_mode(tree: SceneTree) -> void:
 		assert_approx(hero.global_position.x, start_pos.x, 0.02, "clear_sheet() must reset HeroBall X to hero_start_pos")
 		assert_approx(hero.global_position.y, start_pos.y, 0.02, "clear_sheet() must reset HeroBall Y to hero_start_pos")
 		assert_approx(hero.linear_velocity.length(), 0.0, 0.05, "clear_sheet() must zero HeroBall velocity")
+
+	# 9. Presets (3 physical stands: laser_range, archimedes_sub, chain_reaction)
+	assert_true(sandbox.has_method("get_preset_ids"), "SandboxController must define get_preset_ids()")
+	assert_true(sandbox.has_method("load_preset"), "SandboxController must define load_preset()")
+	if sandbox.has_method("get_preset_ids") and sandbox.has_method("load_preset"):
+		var preset_ids: PackedStringArray = sandbox.call("get_preset_ids")
+		assert_eq(
+			Array(preset_ids),
+			["laser_range", "archimedes_sub", "chain_reaction"],
+			"get_preset_ids() must return ['laser_range', 'archimedes_sub', 'chain_reaction']"
+		)
+
+		var expected_preset_items: Dictionary = {
+			"laser_range": ["laser_emitter", "optic_mirror", "destructible_block"],
+			"archimedes_sub": ["fluid_tank", "buoyant_raft", "steel_ball"],
+			"chain_reaction": ["ruler_catapult", "pendulum", "bouncy_eraser", "domino_tile", "magnet_coil"],
+		}
+		var spawn_container: Node3D = sandbox.get_node_or_null("SpawnContainer") as Node3D
+		for pid: String in ["laser_range", "archimedes_sub", "chain_reaction"]:
+			var loaded_count: int = int(sandbox.call("load_preset", pid))
+			await tree.process_frame
+			assert_gt(float(loaded_count), 0.0, "load_preset('%s') must spawn > 0 objects" % pid)
+			assert_eq(int(sandbox.call("get_spawned_count")), loaded_count, "get_spawned_count() must match load_preset('%s') return value" % pid)
+
+			var found_ids: Array[String] = []
+			if spawn_container != null:
+				for child: Node in spawn_container.get_children():
+					if child is Node3D and not child.is_queued_for_deletion():
+						var n3d := child as Node3D
+						assert_lt(absf(n3d.global_position.z), 0.01, "Preset '%s' child '%s' must stay on XY plane (z ~= 0)" % [pid, child.name])
+						assert_true(
+							n3d.global_position.x >= -16.5 - 0.001 and n3d.global_position.x <= 16.5 + 0.001,
+							"Preset '%s' child X must be within [-16.5, 16.5]" % pid
+						)
+						assert_true(
+							n3d.global_position.y >= 0.5 - 0.001 and n3d.global_position.y <= 10.5 + 0.001,
+							"Preset '%s' child Y must be within [0.5, 10.5]" % pid
+						)
+						var meta_id: String = str(n3d.get_meta("sandbox_item_id", ""))
+						if not meta_id.is_empty() and not found_ids.has(meta_id):
+							found_ids.append(meta_id)
+			for req_id: String in expected_preset_items[pid]:
+				assert_true(found_ids.has(req_id), "Preset '%s' must spawn '%s'" % [pid, req_id])
+
+		var invalid_count: int = int(sandbox.call("load_preset", "nonexistent_preset"))
+		assert_eq(invalid_count, 0, "load_preset() with unknown id must return 0")
+
+	# 10. Blueprint save & load on temporary user://test_blueprint.json
+	assert_true(sandbox.has_method("save_blueprint"), "SandboxController must define save_blueprint()")
+	assert_true(sandbox.has_method("load_blueprint"), "SandboxController must define load_blueprint()")
+	if sandbox.has_method("save_blueprint") and sandbox.has_method("load_blueprint"):
+		if FileAccess.file_exists(TEST_BLUEPRINT_PATH):
+			DirAccess.remove_absolute(TEST_BLUEPRINT_PATH)
+		sandbox.call("clear_sheet")
+		await tree.process_frame
+
+		PhysicsLaws.gravity = -6.0
+		PhysicsLaws.wind_power = 14.0
+		PhysicsLaws.time_scale = 0.5
+		sandbox.call("spawn_at_world_pos", Vector3(-3.0, 2.5, 0.0), "thermal_vent")
+		sandbox.call("spawn_at_world_pos", Vector3(4.5, 1.0, 0.0), "timed_gate")
+		sandbox.call("spawn_at_world_pos", Vector3(7.5, 3.0, 0.0), "steel_ball")
+		await tree.process_frame
+
+		var saved_bp: bool = bool(sandbox.call("save_blueprint", TEST_BLUEPRINT_PATH))
+		assert_true(saved_bp, "save_blueprint() must return true")
+		assert_true(FileAccess.file_exists(TEST_BLUEPRINT_PATH), "Blueprint JSON file must exist on disk after save_blueprint()")
+
+		sandbox.call("clear_sheet")
+		PhysicsLaws.reset_to_defaults()
+		await tree.process_frame
+		assert_eq(int(sandbox.call("get_spawned_count")), 0, "clear_sheet() must empty spawned count before load_blueprint()")
+
+		var restored_count: int = int(sandbox.call("load_blueprint", TEST_BLUEPRINT_PATH))
+		await tree.process_frame
+		assert_eq(restored_count, 3, "load_blueprint() must restore all 3 saved objects")
+		assert_eq(int(sandbox.call("get_spawned_count")), 3, "get_spawned_count() must equal 3 after load_blueprint()")
+		assert_approx(PhysicsLaws.gravity, -6.0, 0.05, "load_blueprint() must restore gravity == -6.0")
+		assert_approx(PhysicsLaws.wind_power, 14.0, 0.05, "load_blueprint() must restore wind_power == 14.0")
+		assert_approx(PhysicsLaws.time_scale, 0.5, 0.02, "load_blueprint() must restore time_scale == 0.5")
+
+		var bp_container: Node3D = sandbox.get_node_or_null("SpawnContainer") as Node3D
+		if bp_container != null:
+			var bp_items: Dictionary = {}
+			for child: Node in bp_container.get_children():
+				if child is Node3D and not child.is_queued_for_deletion():
+					var mid: String = str(child.get_meta("sandbox_item_id", ""))
+					bp_items[mid] = (child as Node3D).global_position
+			assert_true(bp_items.has("thermal_vent"), "Loaded blueprint must include thermal_vent")
+			assert_true(bp_items.has("timed_gate"), "Loaded blueprint must include timed_gate")
+			assert_true(bp_items.has("steel_ball"), "Loaded blueprint must include steel_ball")
+			if bp_items.has("thermal_vent"):
+				assert_approx((bp_items["thermal_vent"] as Vector3).x, -3.0, 0.02, "Restored thermal_vent X must match")
+			if bp_items.has("timed_gate"):
+				assert_approx((bp_items["timed_gate"] as Vector3).x, 4.5, 0.02, "Restored timed_gate X must match")
+
+		if FileAccess.file_exists(TEST_BLUEPRINT_PATH):
+			DirAccess.remove_absolute(TEST_BLUEPRINT_PATH)
 
 	# Cleanup cleanly
 	DestructibleBlock.clear_all_debris()

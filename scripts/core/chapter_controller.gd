@@ -44,6 +44,8 @@ var _trauma: float = 0.0
 var _hero_start_pos: Vector3 = Vector3.ZERO
 var _vfx: VFXManager = null
 var _last_magnetic_field: float = 0.0
+var _law_switches_count: int = 0
+var _hazard_deaths_count: int = 0
 
 
 func _ready() -> void:
@@ -62,6 +64,9 @@ func _ready() -> void:
 
 	if not PhysicsLaws.laws_changed.is_connected(_on_laws_changed_audio):
 		PhysicsLaws.laws_changed.connect(_on_laws_changed_audio)
+
+	_law_switches_count = 0
+	_hazard_deaths_count = 0
 
 	if _hero != null:
 		_hero_start_pos = Vector3(_hero.global_position.x, _hero.global_position.y, 0.0)
@@ -107,10 +112,13 @@ func restart_chapter() -> void:
 	PhysicsLaws.reset_to_defaults()
 	PhysicsLaws.configure_for_chapter(chapter_id)
 	PhysicsLaws.apply_to_world(get_world_3d())
+	_last_magnetic_field = PhysicsLaws.magnetic_field
 
 	_elapsed_time = 0.0
 	_completed = false
 	_trauma = 0.0
+	_law_switches_count = 0
+	_hazard_deaths_count = 0
 	if _goal != null:
 		_goal.reached = false
 	for cp: CheckpointPin in _checkpoints:
@@ -186,6 +194,21 @@ func add_camera_shake(amount: float) -> void:
 ## Returns true once the chapter GoalFlag has been reached.
 func is_completed() -> bool:
 	return _completed
+
+
+## Returns the number of active physics law changes during the current attempt.
+func get_law_switches() -> int:
+	return _law_switches_count
+
+
+## Returns the number of hazard/out-of-bounds resets during the current attempt.
+func get_hazard_deaths() -> int:
+	return _hazard_deaths_count
+
+
+## Returns true when the current attempt has zero hazard/out-of-bounds resets.
+func is_flawless_run() -> bool:
+	return _hazard_deaths_count == 0
 
 
 ## Virtual hook allowing subclasses (e.g. sandbox) to pause the chapter timer.
@@ -317,6 +340,8 @@ func _on_block_shattered(pos: Vector3, impulse: float) -> void:
 
 
 func _on_hero_out_of_bounds(_pos: Vector3) -> void:
+	if not _completed:
+		_hazard_deaths_count += 1
 	var audio_mgr: Node = _get_audio_manager()
 	if audio_mgr != null and audio_mgr.has_method("play_sfx"):
 		audio_mgr.call("play_sfx", "out_of_bounds")
@@ -360,11 +385,15 @@ func _on_checkpoint_reached(pos: Vector3) -> void:
 
 
 func _on_hazard_touched(pos: Vector3) -> void:
+	if not _completed:
+		_hazard_deaths_count += 1
 	if _vfx != null and is_instance_valid(_vfx):
 		_vfx.spawn_dust_puff(pos, 0.95)
 
 
 func _on_laws_changed_audio() -> void:
+	if not _completed and not _is_timer_paused():
+		_law_switches_count += 1
 	var next_b: float = PhysicsLaws.magnetic_field
 	if absf(next_b - _last_magnetic_field) >= 0.04:
 		_last_magnetic_field = next_b

@@ -140,6 +140,8 @@ const SANDBOX_LABELS: Dictionary = {
 	"buoyant_raft": "Плот",
 	"laser_emitter": "Лазер",
 	"optic_mirror": "Зеркало",
+	"thermal_vent": "Поток",
+	"timed_gate": "Шлюз",
 }
 
 @onready var _top_bar_panel: PanelContainer = $TopBarPanel
@@ -168,6 +170,9 @@ const SANDBOX_LABELS: Dictionary = {
 @onready var _sandbox_items_row: HFlowContainer = $SandboxBar/SandboxFlow
 @onready var _pause_btn: Button = $SandboxBar/SandboxFlow/PauseButton
 @onready var _clear_btn: Button = $SandboxBar/SandboxFlow/ClearButton
+@onready var _preset_btn: Button = get_node_or_null("SandboxBar/SandboxFlow/PresetButton") as Button
+@onready var _save_bp_btn: Button = get_node_or_null("SandboxBar/SandboxFlow/SaveBlueprintButton") as Button
+@onready var _load_bp_btn: Button = get_node_or_null("SandboxBar/SandboxFlow/LoadBlueprintButton") as Button
 @onready var _counter_label: Label = $SandboxBar/SandboxFlow/CounterLabel
 
 @onready var _touch_controls: Control = $TouchControls
@@ -191,6 +196,7 @@ var _oob_timer: float = 0.0
 var _left_held: bool = false
 var _right_held: bool = false
 var _controls_hint: PanelContainer = null
+var _preset_cycle_idx: int = 0
 
 
 func _ready() -> void:
@@ -514,9 +520,12 @@ func _apply_styles() -> void:
 	if _sandbox_bar != null:
 		TextbookTheme.style_panel(_sandbox_bar, false, 10, 8)
 	if _pause_btn != null:
-		TextbookTheme.style_button(_pause_btn, 13, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 10, 5)
+		TextbookTheme.style_button(_pause_btn, 13, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 9, 4)
 	if _clear_btn != null:
-		TextbookTheme.style_paper_button(_clear_btn, 13, 10, 5)
+		TextbookTheme.style_paper_button(_clear_btn, 13, 9, 4)
+	for sbtn: Button in [_preset_btn, _save_bp_btn, _load_bp_btn]:
+		if sbtn != null:
+			TextbookTheme.style_paper_button(sbtn, 12, 8, 4)
 	if _counter_label != null:
 		TextbookTheme.style_label(_counter_label, 14, TextbookTheme.COLOR_INK_TEXT)
 
@@ -605,7 +614,7 @@ func _build_sandbox_buttons() -> void:
 		var btn: Button = existing if existing != null else Button.new()
 		btn.name = btn_name
 		btn.text = str(SANDBOX_LABELS.get(item_id, item_id))
-		TextbookTheme.style_paper_button(btn, 13, 9, 5)
+		TextbookTheme.style_paper_button(btn, 12, 8, 4)
 		if not btn.pressed.is_connected(_on_catalog_btn_pressed):
 			btn.pressed.connect(_on_catalog_btn_pressed.bind(item_id))
 		if existing == null:
@@ -635,6 +644,12 @@ func _wire_sandbox_bar() -> void:
 		_pause_btn.pressed.connect(_on_pause_pressed)
 	if _clear_btn != null and not _clear_btn.pressed.is_connected(_on_clear_pressed):
 		_clear_btn.pressed.connect(_on_clear_pressed)
+	if _preset_btn != null and not _preset_btn.pressed.is_connected(_on_sandbox_preset_pressed):
+		_preset_btn.pressed.connect(_on_sandbox_preset_pressed)
+	if _save_bp_btn != null and not _save_bp_btn.pressed.is_connected(_on_save_blueprint_pressed):
+		_save_bp_btn.pressed.connect(_on_save_blueprint_pressed)
+	if _load_bp_btn != null and not _load_bp_btn.pressed.is_connected(_on_load_blueprint_pressed):
+		_load_bp_btn.pressed.connect(_on_load_blueprint_pressed)
 
 
 func _wire_touch_controls() -> void:
@@ -688,7 +703,7 @@ func _compute_sandbox_bar_height(panel_width: float) -> float:
 		return 84.0
 	var h_sep: float = float(_sandbox_items_row.get_theme_constant("h_separation"))
 	var v_sep: float = float(_sandbox_items_row.get_theme_constant("v_separation"))
-	var inner_w: float = maxf(200.0, panel_width - 20.0)
+	var inner_w: float = maxf(200.0, panel_width - 24.0)
 	var row_w: float = 0.0
 	var row_h: float = 0.0
 	var total_h: float = 0.0
@@ -710,7 +725,7 @@ func _compute_sandbox_bar_height(panel_width: float) -> float:
 	total_h += row_h
 
 	var flow_min_y: float = _sandbox_items_row.get_combined_minimum_size().y
-	return maxf(54.0, maxf(total_h, flow_min_y) + 20.0)
+	return maxf(54.0, maxf(total_h, flow_min_y) + 22.0)
 
 
 func _build_controls_hint() -> void:
@@ -764,9 +779,9 @@ func _highlight_selected_catalog(selected_id: String) -> void:
 		if btn == null:
 			continue
 		if item_id == selected_id:
-			TextbookTheme.style_button(btn, 13, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 9, 5)
+			TextbookTheme.style_button(btn, 12, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 8, 4)
 		else:
-			TextbookTheme.style_paper_button(btn, 13, 9, 5)
+			TextbookTheme.style_paper_button(btn, 12, 8, 4)
 
 
 func _update_margin_note_text(note_text: String) -> void:
@@ -873,6 +888,32 @@ func _on_clear_pressed() -> void:
 	_play_ui_click()
 	if _sandbox != null and is_instance_valid(_sandbox):
 		_sandbox.clear_sheet()
+
+
+func _on_sandbox_preset_pressed() -> void:
+	_play_ui_click()
+	if _sandbox == null or not is_instance_valid(_sandbox):
+		return
+	var presets: PackedStringArray = _sandbox.get_preset_ids()
+	if presets.is_empty():
+		return
+	var preset_id: String = presets[_preset_cycle_idx % presets.size()]
+	_preset_cycle_idx = (_preset_cycle_idx + 1) % presets.size()
+	_sandbox.load_preset(preset_id)
+	_refresh_sandbox_state()
+
+
+func _on_save_blueprint_pressed() -> void:
+	_play_ui_click()
+	if _sandbox != null and is_instance_valid(_sandbox):
+		_sandbox.save_blueprint()
+
+
+func _on_load_blueprint_pressed() -> void:
+	_play_ui_click()
+	if _sandbox != null and is_instance_valid(_sandbox):
+		_sandbox.load_blueprint()
+		_refresh_sandbox_state()
 
 
 func _on_menu_pressed() -> void:

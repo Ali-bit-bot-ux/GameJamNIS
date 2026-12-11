@@ -23,8 +23,26 @@ func _ready() -> void:
 	load_from_disk()
 
 
-## Records a chapter completion result, preserving best (lowest) time and highest star count.
-func record_chapter_result(chapter_id: String, elapsed_time: float, stars: int) -> void:
+## Computes a school grade string ("5+", "5", "4", "3") from star count and flawless status.
+static func compute_grade(stars: int, flawless: bool) -> String:
+	if stars >= 3 and flawless:
+		return "5+"
+	if stars >= 3:
+		return "5"
+	if stars == 2:
+		return "4"
+	return "3"
+
+
+## Records a chapter completion result, preserving best (lowest) time, highest star count,
+## flawless status, minimal law switches, and computed school grade.
+func record_chapter_result(
+	chapter_id: String,
+	elapsed_time: float,
+	stars: int,
+	law_switches: int = -1,
+	flawless: bool = false
+) -> void:
 	if chapter_id.is_empty():
 		return
 
@@ -36,17 +54,27 @@ func record_chapter_result(chapter_id: String, elapsed_time: float, stars: int) 
 	var was_completed: bool = bool(existing.get("completed", false))
 	var prev_best: float = float(existing.get("best_time", 0.0))
 	var prev_stars: int = int(existing.get("stars", 0))
+	var prev_flawless: bool = bool(existing.get("flawless", false))
+	var prev_switches: int = int(existing.get("best_switches", -1))
 
 	var best_time: float = safe_time
 	if was_completed and prev_best > 0.0:
 		best_time = minf(prev_best, safe_time)
 
 	var best_stars: int = maxi(prev_stars, safe_stars)
+	var best_flawless: bool = prev_flawless or flawless
+	var best_switches: int = prev_switches
+	if law_switches >= 0:
+		best_switches = law_switches if prev_switches < 0 else mini(prev_switches, law_switches)
+	var grade: String = compute_grade(best_stars, best_flawless)
 
 	chapters[chapter_id] = {
 		"completed": true,
 		"best_time": best_time,
 		"stars": best_stars,
+		"grade": grade,
+		"flawless": best_flawless,
+		"best_switches": best_switches,
 	}
 	save_to_disk()
 
@@ -56,15 +84,76 @@ func get_chapter_progress(chapter_id: String) -> Dictionary:
 	var chapters: Dictionary = _ensure_chapters_dict()
 	if chapters.has(chapter_id) and chapters[chapter_id] is Dictionary:
 		var entry: Dictionary = chapters[chapter_id] as Dictionary
+		var completed: bool = bool(entry.get("completed", false))
+		var stars: int = int(entry.get("stars", 0))
+		var flawless: bool = bool(entry.get("flawless", false))
+		var grade: String = str(entry.get("grade", ""))
+		if completed and grade.is_empty():
+			grade = compute_grade(stars, flawless)
 		return {
-			"completed": bool(entry.get("completed", false)),
+			"completed": completed,
 			"best_time": float(entry.get("best_time", 0.0)),
-			"stars": int(entry.get("stars", 0)),
+			"stars": stars,
+			"grade": grade,
+			"flawless": flawless,
+			"best_switches": int(entry.get("best_switches", -1)),
 		}
 	return {
 		"completed": false,
 		"best_time": 0.0,
 		"stars": 0,
+		"grade": "",
+		"flawless": false,
+		"best_switches": -1,
+	}
+
+
+## Aggregates progress across the supplied chapter IDs for the "Дневник оценок" screen.
+func get_journal_summary(chapter_ids: Array) -> Dictionary:
+	var entries: Array[Dictionary] = []
+	var completed_count: int = 0
+	var total_stars: int = 0
+	var flawless_count: int = 0
+	var grade_sum: float = 0.0
+
+	for raw_cid: Variant in chapter_ids:
+		var cid: String = str(raw_cid)
+		var prog: Dictionary = get_chapter_progress(cid)
+		var completed: bool = bool(prog.get("completed", false))
+		var stars: int = int(prog.get("stars", 0))
+		var flawless: bool = bool(prog.get("flawless", false))
+		var grade: String = str(prog.get("grade", ""))
+		if completed:
+			completed_count += 1
+			total_stars += stars
+			if flawless:
+				flawless_count += 1
+			if grade == "5+" or grade == "5":
+				grade_sum += 5.0
+			elif grade == "4":
+				grade_sum += 4.0
+			else:
+				grade_sum += 3.0
+		entries.append({
+			"chapter_id": cid,
+			"completed": completed,
+			"best_time": float(prog.get("best_time", 0.0)),
+			"stars": stars,
+			"grade": grade,
+			"flawless": flawless,
+			"best_switches": int(prog.get("best_switches", -1)),
+		})
+
+	var total_count: int = chapter_ids.size()
+	var average_grade: float = (grade_sum / float(completed_count)) if completed_count > 0 else 0.0
+	return {
+		"completed_count": completed_count,
+		"total_count": total_count,
+		"total_stars": total_stars,
+		"max_stars": total_count * 3,
+		"flawless_count": flawless_count,
+		"average_grade": average_grade,
+		"entries": entries,
 	}
 
 
@@ -138,10 +227,22 @@ func load_from_disk() -> bool:
 			var val: Variant = raw_chapters[cid]
 			if val is Dictionary:
 				var entry: Dictionary = val as Dictionary
+				var completed: bool = bool(entry.get("completed", false))
+				var stars: int = clampi(int(entry.get("stars", 0)), 0, 3)
+				var flawless: bool = bool(entry.get("flawless", false))
+				var grade: String = str(entry.get("grade", ""))
+				if completed and grade.is_empty():
+					grade = compute_grade(stars, flawless)
+				var best_switches: int = int(entry.get("best_switches", -1))
+				if best_switches < -1:
+					best_switches = -1
 				target_chapters[key_str] = {
-					"completed": bool(entry.get("completed", false)),
+					"completed": completed,
 					"best_time": maxf(0.0, float(entry.get("best_time", 0.0))),
-					"stars": clampi(int(entry.get("stars", 0)), 0, 3),
+					"stars": stars,
+					"grade": grade,
+					"flawless": flawless,
+					"best_switches": best_switches,
 				}
 
 	if parsed_dict.has("settings") and parsed_dict["settings"] is Dictionary:
@@ -151,12 +252,20 @@ func load_from_disk() -> bool:
 			target_settings[str(skey)] = raw_settings[skey]
 
 	_data = next_data
+	_emit_all_settings()
 	return true
 
 
 ## Clears all in-memory chapter progress and restores default settings.
 func reset_progress() -> void:
 	_data = _create_empty_data()
+	_emit_all_settings()
+
+
+func _emit_all_settings() -> void:
+	var settings: Dictionary = _ensure_settings_dict()
+	for skey: Variant in settings.keys():
+		settings_changed.emit(str(skey), settings[skey])
 
 
 static func _create_empty_data() -> Dictionary:

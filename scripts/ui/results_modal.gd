@@ -13,12 +13,16 @@ signal menu_requested()
 @onready var _stars_label: Label = $CenterContainer/ExamCard/VBox/StarsLabel
 @onready var _time_label: Label = $CenterContainer/ExamCard/VBox/TimeLabel
 @onready var _best_label: Label = $CenterContainer/ExamCard/VBox/BestTimeLabel
+@onready var _grade_label: Label = get_node_or_null("CenterContainer/ExamCard/VBox/GradeLabel") as Label
+@onready var _switches_label: Label = get_node_or_null("CenterContainer/ExamCard/VBox/SwitchesLabel") as Label
+@onready var _flawless_label: Label = get_node_or_null("CenterContainer/ExamCard/VBox/FlawlessLabel") as Label
 @onready var _next_btn: Button = $CenterContainer/ExamCard/VBox/ButtonsRow/NextButton
 @onready var _replay_btn: Button = $CenterContainer/ExamCard/VBox/ButtonsRow/ReplayButton
 @onready var _menu_btn: Button = $CenterContainer/ExamCard/VBox/ButtonsRow/MenuButton
 
 
 func _ready() -> void:
+	_ensure_metric_labels()
 	_apply_styles()
 	if _next_btn != null and not _next_btn.pressed.is_connected(_on_next_pressed):
 		_next_btn.pressed.connect(_on_next_pressed)
@@ -28,14 +32,17 @@ func _ready() -> void:
 		_menu_btn.pressed.connect(_on_menu_pressed)
 
 
-## Displays the results modal populated with completion metrics and next-chapter availability.
+## Displays the results modal populated with completion metrics, grade, and next-chapter availability.
 func show_results(
 	chapter_id: String,
 	chapter_title: String,
 	elapsed_time: float,
 	stars: int,
-	best_time: float
+	best_time: float,
+	law_switches: int = -1,
+	flawless: bool = false
 ) -> void:
+	_ensure_metric_labels()
 	if _title_label != null:
 		_title_label.text = chapter_title if not chapter_title.is_empty() else chapter_id
 	if _stars_label != null:
@@ -46,8 +53,22 @@ func show_results(
 		var resolved_best: float = best_time if best_time > 0.0 else elapsed_time
 		_best_label.text = "Лучшее время: %s" % TextbookTheme.format_time_short(resolved_best)
 
+	var grade: String = SaveManagerScript.compute_grade(stars, flawless)
+	if _grade_label != null:
+		_grade_label.text = "Оценка: %s" % grade
+		_grade_label.visible = true
+	if _switches_label != null:
+		if law_switches >= 0:
+			_switches_label.text = "Переключений законов: %d" % law_switches
+			_switches_label.visible = true
+		else:
+			_switches_label.visible = false
+	if _flawless_label != null:
+		_flawless_label.text = "БЕЗ ОШИБОК!"
+		_flawless_label.visible = flawless
+
 	if _next_btn != null:
-		if chapter_id == "chapter_6":
+		if chapter_id == "chapter_8":
 			_next_btn.text = "В «Черновик»"
 			_next_btn.visible = true
 		elif chapter_id == "sandbox":
@@ -80,6 +101,12 @@ func _apply_styles() -> void:
 		TextbookTheme.style_label(_time_label, 16, TextbookTheme.COLOR_INK_TEXT)
 	if _best_label != null:
 		TextbookTheme.style_label(_best_label, 14, TextbookTheme.COLOR_INK_MUTED)
+	if _grade_label != null:
+		TextbookTheme.style_label(_grade_label, 18, TextbookTheme.COLOR_RED_RULE)
+	if _switches_label != null:
+		TextbookTheme.style_label(_switches_label, 14, TextbookTheme.COLOR_INK_MUTED)
+	if _flawless_label != null:
+		TextbookTheme.style_label(_flawless_label, 15, Color("256b38"))
 
 	if _next_btn != null:
 		TextbookTheme.style_button(_next_btn, 15, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 14, 8)
@@ -102,6 +129,36 @@ func _on_replay_pressed() -> void:
 func _on_menu_pressed() -> void:
 	_play_ui_click()
 	menu_requested.emit()
+
+
+func _ensure_metric_labels() -> void:
+	var vbox: VBoxContainer = get_node_or_null("CenterContainer/ExamCard/VBox") as VBoxContainer
+	if vbox == null:
+		return
+	var buttons_row: Node = vbox.get_node_or_null("ButtonsRow")
+	if _grade_label == null:
+		_grade_label = Label.new()
+		_grade_label.name = "GradeLabel"
+		_grade_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		vbox.add_child(_grade_label)
+		if buttons_row != null:
+			vbox.move_child(_grade_label, buttons_row.get_index())
+	if _switches_label == null:
+		_switches_label = Label.new()
+		_switches_label.name = "SwitchesLabel"
+		_switches_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_switches_label.visible = false
+		vbox.add_child(_switches_label)
+		if buttons_row != null:
+			vbox.move_child(_switches_label, buttons_row.get_index())
+	if _flawless_label == null:
+		_flawless_label = Label.new()
+		_flawless_label.name = "FlawlessLabel"
+		_flawless_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_flawless_label.visible = false
+		vbox.add_child(_flawless_label)
+		if buttons_row != null:
+			vbox.move_child(_flawless_label, buttons_row.get_index())
 
 
 func _play_ui_click() -> void:

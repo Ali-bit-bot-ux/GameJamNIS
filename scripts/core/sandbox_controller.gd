@@ -14,6 +14,7 @@ const MIN_SPAWN_X: float = -16.5
 const MAX_SPAWN_X: float = 16.5
 const MIN_SPAWN_Y: float = 0.5
 const MAX_SPAWN_Y: float = 10.5
+const DEFAULT_BLUEPRINT_PATH: String = "user://sandbox_blueprint.json"
 
 const CATALOG_ORDER: Array[String] = [
 	"steel_ball",
@@ -27,6 +28,8 @@ const CATALOG_ORDER: Array[String] = [
 	"buoyant_raft",
 	"laser_emitter",
 	"optic_mirror",
+	"thermal_vent",
+	"timed_gate",
 ]
 
 const SPAWN_CATALOG: Dictionary = {
@@ -74,7 +77,78 @@ const SPAWN_CATALOG: Dictionary = {
 		"name": "Зеркало",
 		"scene": "res://scenes/prefabs/optic_mirror.tscn",
 	},
+	"thermal_vent": {
+		"name": "Поток воздуха",
+		"scene": "res://scenes/prefabs/thermal_vent.tscn",
+	},
+	"timed_gate": {
+		"name": "Хроно-шлюз",
+		"scene": "res://scenes/prefabs/timed_gate.tscn",
+	},
 }
+
+const PRESET_ORDER: Array[String] = [
+	"laser_range",
+	"archimedes_sub",
+	"chain_reaction",
+]
+
+const PRESET_DEFS: Dictionary = {
+	"laser_range": {
+		"name": "Лазерный тир",
+		"laws": {"mirror_angle": 35.0},
+		"items": [
+			{"id": "laser_emitter", "pos": Vector3(-4.0, 0.5, 0.0)},
+			{"id": "steel_ball", "pos": Vector3(-1.5, 0.9, 0.0)},
+			{"id": "destructible_block", "pos": Vector3(1.0, 0.5, 0.0)},
+			{"id": "destructible_block", "pos": Vector3(1.0, 1.5, 0.0)},
+			{"id": "optic_mirror", "pos": Vector3(5.5, 0.92, 0.0)},
+			{"id": "optic_mirror", "pos": Vector3(5.5, 5.2, 0.0)},
+			{"id": "destructible_block", "pos": Vector3(10.0, 0.5, 0.0)},
+			{"id": "destructible_block", "pos": Vector3(10.0, 1.5, 0.0)},
+			{"id": "destructible_block", "pos": Vector3(11.2, 0.5, 0.0)},
+		],
+	},
+	"archimedes_sub": {
+		"name": "Батискаф Архимеда",
+		"laws": {"fluid_density": 2.4},
+		"items": [
+			{"id": "fluid_tank", "pos": Vector3(1.0, 2.5, 0.0)},
+			{"id": "buoyant_raft", "pos": Vector3(1.0, 3.6, 0.0)},
+			{"id": "steel_ball", "pos": Vector3(0.5, 4.5, 0.0)},
+			{"id": "fluid_tank", "pos": Vector3(8.0, 2.5, 0.0)},
+			{"id": "buoyant_raft", "pos": Vector3(8.0, 3.6, 0.0)},
+			{"id": "steel_ball", "pos": Vector3(7.5, 4.5, 0.0)},
+			{"id": "steel_ball", "pos": Vector3(8.5, 4.5, 0.0)},
+		],
+	},
+	"chain_reaction": {
+		"name": "Цепная реакция",
+		"laws": {"magnetic_field": 1.0},
+		"items": [
+			{"id": "ruler_catapult", "pos": Vector3(-4.5, 0.5, 0.0)},
+			{"id": "pendulum", "pos": Vector3(0.5, 6.2, 0.0)},
+			{"id": "bouncy_eraser", "pos": Vector3(3.5, 0.5, 0.0)},
+			{"id": "domino_tile", "pos": Vector3(6.2, 0.9, 0.0)},
+			{"id": "domino_tile", "pos": Vector3(7.3, 0.9, 0.0)},
+			{"id": "domino_tile", "pos": Vector3(8.4, 0.9, 0.0)},
+			{"id": "steel_ball", "pos": Vector3(10.0, 1.2, 0.0)},
+			{"id": "magnet_coil", "pos": Vector3(11.8, 0.5, 0.0)},
+		],
+	},
+}
+
+const BLUEPRINT_LAW_KEYS: Array[String] = [
+	"gravity",
+	"elasticity",
+	"friction",
+	"hero_mass",
+	"magnetic_field",
+	"fluid_density",
+	"mirror_angle",
+	"wind_power",
+	"time_scale",
+]
 
 @export var hero_start_pos: Vector3 = Vector3(-10.0, 1.4, 0.0)
 
@@ -151,6 +225,7 @@ func spawn_at_world_pos(world_pos: Vector3, item_id: String = "") -> Node3D:
 
 	container.add_child(instance)
 	instance.global_position = clamped_pos
+	instance.set_meta("sandbox_item_id", resolved_id)
 
 	wire_dynamic_entity(instance)
 
@@ -246,6 +321,110 @@ func clear_sheet() -> void:
 func get_spawned_count() -> int:
 	_prune_spawned_objects()
 	return _spawned_objects.size()
+
+
+## Returns the ordered preset stand IDs available in the sandbox.
+func get_preset_ids() -> PackedStringArray:
+	return PackedStringArray(PRESET_ORDER)
+
+
+## Clears the sheet and builds one of the 3 curated physics experiment stands.
+func load_preset(preset_id: String) -> int:
+	if not PRESET_DEFS.has(preset_id):
+		return 0
+	clear_sheet()
+	var preset: Dictionary = PRESET_DEFS[preset_id] as Dictionary
+	var law_overrides: Dictionary = preset.get("laws", {}) as Dictionary
+	for law_key: Variant in law_overrides.keys():
+		var key_str: String = str(law_key)
+		if BLUEPRINT_LAW_KEYS.has(key_str):
+			PhysicsLaws.set(key_str, float(law_overrides[law_key]))
+
+	var count: int = 0
+	var items: Array = preset.get("items", []) as Array
+	for item_var: Variant in items:
+		if item_var is Dictionary:
+			var item_dict: Dictionary = item_var as Dictionary
+			var item_id: String = str(item_dict.get("id", ""))
+			var pos: Vector3 = item_dict.get("pos", Vector3.ZERO)
+			var spawned: Node3D = spawn_at_world_pos(pos, item_id)
+			if spawned != null:
+				count += 1
+	return count
+
+
+## Saves all spawned sandbox objects and current physics laws as JSON to path.
+func save_blueprint(path: String = DEFAULT_BLUEPRINT_PATH) -> bool:
+	if path.is_empty():
+		return false
+	_prune_spawned_objects()
+	var objects: Array[Dictionary] = []
+	for node: Node3D in _spawned_objects:
+		if not is_instance_valid(node) or node.is_queued_for_deletion():
+			continue
+		var item_id: String = str(node.get_meta("sandbox_item_id", ""))
+		if item_id.is_empty() or not SPAWN_CATALOG.has(item_id):
+			continue
+		objects.append({
+			"id": item_id,
+			"x": node.global_position.x,
+			"y": node.global_position.y,
+		})
+
+	var laws: Dictionary = {}
+	for law_key: String in BLUEPRINT_LAW_KEYS:
+		laws[law_key] = float(PhysicsLaws.get(law_key))
+
+	var payload: Dictionary = {
+		"objects": objects,
+		"laws": laws,
+	}
+	var file: FileAccess = FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return false
+	file.store_string(JSON.stringify(payload, "\t"))
+	file.close()
+	return true
+
+
+## Clears the sheet and restores a previously saved sandbox blueprint from path.
+func load_blueprint(path: String = DEFAULT_BLUEPRINT_PATH) -> int:
+	if path.is_empty() or not FileAccess.file_exists(path):
+		return 0
+	var file: FileAccess = FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		return 0
+	var raw_text: String = file.get_as_text()
+	file.close()
+	if raw_text.is_empty():
+		return 0
+
+	var parsed: Variant = JSON.parse_string(raw_text)
+	if not (parsed is Dictionary):
+		return 0
+
+	var payload: Dictionary = parsed as Dictionary
+	clear_sheet()
+
+	if payload.has("laws") and payload["laws"] is Dictionary:
+		var laws: Dictionary = payload["laws"] as Dictionary
+		for law_key: String in BLUEPRINT_LAW_KEYS:
+			if laws.has(law_key):
+				PhysicsLaws.set(law_key, float(laws[law_key]))
+
+	var count: int = 0
+	if payload.has("objects") and payload["objects"] is Array:
+		var objects: Array = payload["objects"] as Array
+		for entry_var: Variant in objects:
+			if entry_var is Dictionary:
+				var entry: Dictionary = entry_var as Dictionary
+				var item_id: String = str(entry.get("id", ""))
+				var px: float = float(entry.get("x", 0.0))
+				var py: float = float(entry.get("y", 2.0))
+				var spawned: Node3D = spawn_at_world_pos(Vector3(px, py, 0.0), item_id)
+				if spawned != null:
+					count += 1
+	return count
 
 
 ## Resets sandbox state cleanly when restarted in-place.

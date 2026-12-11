@@ -158,6 +158,18 @@ text = "Пауза"
 layout_mode = 2
 text = "Очистить"
 
+[node name="PresetButton" type="Button" parent="SandboxBar/SandboxFlow"]
+layout_mode = 2
+text = "Стенд"
+
+[node name="SaveBlueprintButton" type="Button" parent="SandboxBar/SandboxFlow"]
+layout_mode = 2
+text = "Сохр."
+
+[node name="LoadBlueprintButton" type="Button" parent="SandboxBar/SandboxFlow"]
+layout_mode = 2
+text = "Загр."
+
 [node name="CounterLabel" type="Label" parent="SandboxBar/SandboxFlow"]
 layout_mode = 2
 text = "0 / 60"

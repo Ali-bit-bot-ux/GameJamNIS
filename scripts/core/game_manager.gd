@@ -11,6 +11,8 @@ const CHAPTER_SCENES: Dictionary = {
 	"chapter_4": "res://scenes/chapters/chapter_4.tscn",
 	"chapter_5": "res://scenes/chapters/chapter_5.tscn",
 	"chapter_6": "res://scenes/chapters/chapter_6.tscn",
+	"chapter_7": "res://scenes/chapters/chapter_7.tscn",
+	"chapter_8": "res://scenes/chapters/chapter_8.tscn",
 	"sandbox": "res://scenes/chapters/sandbox.tscn",
 }
 
@@ -20,7 +22,9 @@ const NEXT_CHAPTER_MAP: Dictionary = {
 	"chapter_3": "chapter_4",
 	"chapter_4": "chapter_5",
 	"chapter_5": "chapter_6",
-	"chapter_6": "sandbox",
+	"chapter_6": "chapter_7",
+	"chapter_7": "chapter_8",
+	"chapter_8": "sandbox",
 }
 
 const PAGE_TURN_DURATION: float = 0.26
@@ -245,10 +249,18 @@ func _toggle_vectors_global() -> void:
 
 
 func _on_chapter_completed(chapter_id: String, elapsed_time: float, stars: int) -> void:
+	var switches: int = -1
+	var flawless: bool = false
+	if _current_chapter != null and is_instance_valid(_current_chapter):
+		if _current_chapter.has_method("get_law_switches"):
+			switches = int(_current_chapter.call("get_law_switches"))
+		if _current_chapter.has_method("is_flawless_run"):
+			flawless = bool(_current_chapter.call("is_flawless_run"))
+
 	var save_mgr: Node = _get_save_manager()
 	var best_time: float = elapsed_time
 	if save_mgr != null and save_mgr.has_method("record_chapter_result"):
-		save_mgr.call("record_chapter_result", chapter_id, elapsed_time, stars)
+		save_mgr.call("record_chapter_result", chapter_id, elapsed_time, stars, switches, flawless)
 		var prog: Dictionary = save_mgr.call("get_chapter_progress", chapter_id)
 		best_time = float(prog.get("best_time", elapsed_time))
 
@@ -257,7 +269,7 @@ func _on_chapter_completed(chapter_id: String, elapsed_time: float, stars: int) 
 		title = _current_chapter.chapter_title
 
 	if _results_modal != null:
-		_results_modal.show_results(chapter_id, title, elapsed_time, stars, best_time)
+		_results_modal.show_results(chapter_id, title, elapsed_time, stars, best_time, switches, flawless)
 
 
 func _on_results_next_requested() -> void:
