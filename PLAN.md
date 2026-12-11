@@ -80,7 +80,7 @@
   - *Проверка:* все тесты зелёные, Web-сборка без консольных ошибок в Playwright, замечания ревью устранены, `PROGRESS.md` закрыт.
 
 ### Этап 5 — Расширение глав IV–VI (Плавучесть, Оптика, Контрольная работа)
-- [ ] **Шаг 12 (`game-coder`):** TDD-расширение `PhysicsLaws`: добавление плотности жидкости `fluid_density` ($\rho \in [0.0, 4.0]$) и угла зеркал `mirror_angle` ($\theta \in [-60^\circ, +60^\circ]$), формулы Архимеда `compute_buoyancy_force`, отражения луча `compute_reflected_ray` и конфигураций `chapter_4`, `chapter_5`, `chapter_6`, `sandbox`.
+- [x] **Шаг 12 (`game-coder`):** TDD-расширение `PhysicsLaws`: добавление плотности жидкости `fluid_density` ($\rho \in [0.0, 4.0]$) и угла зеркал `mirror_angle` ($\theta \in [-60^\circ, +60^\circ]$), формулы Архимеда `compute_buoyancy_force`, отражения луча `compute_reflected_ray` и конфигураций `chapter_4`, `chapter_5`, `chapter_6`, `sandbox`.
   - *Проверка:* расширенные юнит-тесты в `tests/test_physics_laws.gd`.
 - [ ] **Шаг 13 (`asset-modeler`):** Процедурные PBR-текстуры (`water_ink`, `mirror_glass`, `laser_ruby`) и 5 композитных 3D-префабов: `fluid_tank.tscn`, `buoyant_raft.tscn`, `laser_emitter.tscn`, `optic_mirror.tscn`, `photo_sensor_gate.tscn` + обновление `assets/MANIFEST.md` и `tests/test_assets_manifest.gd`.
   - *Проверка:* валидация всех 15 материалов и 19 префабов без ошибок импорта.

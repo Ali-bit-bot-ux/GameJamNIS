@@ -9,8 +9,10 @@ signal active_laws_changed(active: PackedStringArray)
 
 const MAX_LINEAR_SPEED: float = 32.0
 const MAX_MAGNETIC_FORCE: float = 120.0
+const MAX_BUOYANCY_FORCE: float = 250.0
 const MAGNETIC_EPSILON: float = 0.01
 const DISTANCE_EPSILON: float = 0.001
+const REFLECT_DIR_EPSILON: float = 0.0001
 const MAGNETIC_SOFTENING: float = 0.6
 const CHANGE_EPSILON: float = 0.00001
 
@@ -19,6 +21,8 @@ const DEFAULT_ELASTICITY: float = 0.35
 const DEFAULT_FRICTION: float = 0.55
 const DEFAULT_HERO_MASS: float = 2.0
 const DEFAULT_MAGNETIC_FIELD: float = 0.0
+const DEFAULT_FLUID_DENSITY: float = 1.0
+const DEFAULT_MIRROR_ANGLE: float = 0.0
 
 const MIN_GRAVITY: float = -15.0
 const MAX_GRAVITY: float = 25.0
@@ -30,12 +34,19 @@ const MIN_HERO_MASS: float = 0.5
 const MAX_HERO_MASS: float = 10.0
 const MIN_MAGNETIC_FIELD: float = -1.0
 const MAX_MAGNETIC_FIELD: float = 1.0
+const MIN_FLUID_DENSITY: float = 0.0
+const MAX_FLUID_DENSITY: float = 4.0
+const MIN_MIRROR_ANGLE: float = -60.0
+const MAX_MIRROR_ANGLE: float = 60.0
 
 const CHAPTER_LAWS: Dictionary = {
 	"chapter_1": ["gravity", "elasticity"],
 	"chapter_2": ["friction", "hero_mass"],
 	"chapter_3": ["magnetic_field", "gravity", "friction", "hero_mass"],
-	"sandbox": ["gravity", "elasticity", "friction", "hero_mass", "magnetic_field"],
+	"chapter_4": ["fluid_density", "hero_mass", "gravity"],
+	"chapter_5": ["mirror_angle", "hero_mass", "magnetic_field", "gravity"],
+	"chapter_6": ["gravity", "elasticity", "friction", "hero_mass", "magnetic_field", "fluid_density", "mirror_angle"],
+	"sandbox": ["gravity", "elasticity", "friction", "hero_mass", "magnetic_field", "fluid_density", "mirror_angle"],
 }
 
 var _suppress_signal: bool = false
@@ -80,32 +91,52 @@ var magnetic_field: float = DEFAULT_MAGNETIC_FIELD:
 			if not _suppress_signal:
 				laws_changed.emit()
 
+var fluid_density: float = DEFAULT_FLUID_DENSITY:
+	set(value):
+		var clamped: float = _clamp_finite(value, MIN_FLUID_DENSITY, MAX_FLUID_DENSITY, fluid_density)
+		if absf(clamped - fluid_density) > CHANGE_EPSILON:
+			fluid_density = clamped
+			if not _suppress_signal:
+				laws_changed.emit()
+
+var mirror_angle: float = DEFAULT_MIRROR_ANGLE:
+	set(value):
+		var clamped: float = _clamp_finite(value, MIN_MIRROR_ANGLE, MAX_MIRROR_ANGLE, mirror_angle)
+		if absf(clamped - mirror_angle) > CHANGE_EPSILON:
+			mirror_angle = clamped
+			if not _suppress_signal:
+				laws_changed.emit()
+
 var active_laws: PackedStringArray = PackedStringArray([
 	"gravity",
 	"elasticity",
 	"friction",
 	"hero_mass",
 	"magnetic_field",
+	"fluid_density",
+	"mirror_angle",
 ])
 
 
 ## Clamps all law parameters to their valid physical ranges.
 func clamp_laws() -> void:
-	var changed: bool = _has_any_difference(
-		_clamp_finite(gravity, MIN_GRAVITY, MAX_GRAVITY, DEFAULT_GRAVITY),
-		_clamp_finite(elasticity, MIN_ELASTICITY, MAX_ELASTICITY, DEFAULT_ELASTICITY),
-		_clamp_finite(friction, MIN_FRICTION, MAX_FRICTION, DEFAULT_FRICTION),
-		_clamp_finite(hero_mass, MIN_HERO_MASS, MAX_HERO_MASS, DEFAULT_HERO_MASS),
-		_clamp_finite(magnetic_field, MIN_MAGNETIC_FIELD, MAX_MAGNETIC_FIELD, DEFAULT_MAGNETIC_FIELD)
-	)
-	if not changed:
+	var target_g: float = _clamp_finite(gravity, MIN_GRAVITY, MAX_GRAVITY, DEFAULT_GRAVITY)
+	var target_e: float = _clamp_finite(elasticity, MIN_ELASTICITY, MAX_ELASTICITY, DEFAULT_ELASTICITY)
+	var target_mu: float = _clamp_finite(friction, MIN_FRICTION, MAX_FRICTION, DEFAULT_FRICTION)
+	var target_m: float = _clamp_finite(hero_mass, MIN_HERO_MASS, MAX_HERO_MASS, DEFAULT_HERO_MASS)
+	var target_b: float = _clamp_finite(magnetic_field, MIN_MAGNETIC_FIELD, MAX_MAGNETIC_FIELD, DEFAULT_MAGNETIC_FIELD)
+	var target_rho: float = _clamp_finite(fluid_density, MIN_FLUID_DENSITY, MAX_FLUID_DENSITY, DEFAULT_FLUID_DENSITY)
+	var target_theta: float = _clamp_finite(mirror_angle, MIN_MIRROR_ANGLE, MAX_MIRROR_ANGLE, DEFAULT_MIRROR_ANGLE)
+	if not _has_any_difference(target_g, target_e, target_mu, target_m, target_b, target_rho, target_theta):
 		return
 	_suppress_signal = true
-	gravity = gravity
-	elasticity = elasticity
-	friction = friction
-	hero_mass = hero_mass
-	magnetic_field = magnetic_field
+	gravity = target_g
+	elasticity = target_e
+	friction = target_mu
+	hero_mass = target_m
+	magnetic_field = target_b
+	fluid_density = target_rho
+	mirror_angle = target_theta
 	_suppress_signal = false
 	laws_changed.emit()
 
@@ -117,7 +148,9 @@ func reset_to_defaults() -> void:
 		DEFAULT_ELASTICITY,
 		DEFAULT_FRICTION,
 		DEFAULT_HERO_MASS,
-		DEFAULT_MAGNETIC_FIELD
+		DEFAULT_MAGNETIC_FIELD,
+		DEFAULT_FLUID_DENSITY,
+		DEFAULT_MIRROR_ANGLE
 	):
 		return
 	_suppress_signal = true
@@ -126,6 +159,8 @@ func reset_to_defaults() -> void:
 	friction = DEFAULT_FRICTION
 	hero_mass = DEFAULT_HERO_MASS
 	magnetic_field = DEFAULT_MAGNETIC_FIELD
+	fluid_density = DEFAULT_FLUID_DENSITY
+	mirror_angle = DEFAULT_MIRROR_ANGLE
 	_suppress_signal = false
 	laws_changed.emit()
 
@@ -184,6 +219,35 @@ func compute_magnetic_force(
 	var clamped_magnitude: float = minf(MAX_MAGNETIC_FORCE, raw_magnitude)
 	var force_xy: Vector2 = dir_to_coil * (interaction_sign * clamped_magnitude)
 	return Vector3(force_xy.x, force_xy.y, 0.0)
+
+
+## Computes 2.5D Archimedes buoyancy force F_A = (0, clamp(rho * g * V * f, -250, 250), 0).
+func compute_buoyancy_force(volume: float, submerged_fraction: float = 1.0) -> Vector3:
+	if not is_finite(volume) or not is_finite(submerged_fraction) or volume <= 0.0:
+		return Vector3.ZERO
+	var safe_fraction: float = clampf(submerged_fraction, 0.0, 1.0)
+	var force_y: float = clampf(
+		fluid_density * gravity * volume * safe_fraction,
+		-MAX_BUOYANCY_FORCE,
+		MAX_BUOYANCY_FORCE
+	)
+	return Vector3(0.0, force_y, 0.0)
+
+
+## Computes normalized 2D ray reflection d - 2 * dot(d, n) * n, zero-safe for degenerate/non-finite inputs.
+func compute_reflected_ray(incoming_dir: Vector2, normal: Vector2) -> Vector2:
+	if not incoming_dir.is_finite() or not normal.is_finite():
+		return Vector2.ZERO
+	var in_len: float = incoming_dir.length()
+	var n_len: float = normal.length()
+	if in_len < REFLECT_DIR_EPSILON or n_len < REFLECT_DIR_EPSILON:
+		return Vector2.ZERO
+	var d: Vector2 = incoming_dir / in_len
+	var n: Vector2 = normal / n_len
+	var reflected: Vector2 = d - 2.0 * d.dot(n) * n
+	if not reflected.is_finite() or reflected.length() < REFLECT_DIR_EPSILON:
+		return Vector2.ZERO
+	return reflected.normalized()
 
 
 ## Constrains linear velocity to the XY plane and clamps speed to MAX_LINEAR_SPEED.
@@ -247,6 +311,21 @@ func get_formula_readout(
 				"value_text": "%+.2f" % magnetic_field,
 				"unit": "Тл",
 			}
+		"fluid_density":
+			var fa: float = fluid_density * gravity * 1.0
+			return {
+				"symbol": "ρ",
+				"formula": "F_A = ρ · g · V = %.2f · %.1f · 1.0 = %.1f Н" % [fluid_density, gravity, fa],
+				"value_text": "%.2f" % fluid_density,
+				"unit": "т/м³",
+			}
+		"mirror_angle":
+			return {
+				"symbol": "θ",
+				"formula": "α = β, поворот зеркал θ = %+.1f°" % mirror_angle,
+				"value_text": "%+.1f" % mirror_angle,
+				"unit": "°",
+			}
 		_:
 			return {
 				"symbol": "",
@@ -287,7 +366,9 @@ func _has_any_difference(
 	target_elasticity: float,
 	target_friction: float,
 	target_mass: float,
-	target_magnetic: float
+	target_magnetic: float,
+	target_fluid_density: float,
+	target_mirror_angle: float
 ) -> bool:
 	return (
 		absf(gravity - target_gravity) > CHANGE_EPSILON
@@ -295,4 +376,6 @@ func _has_any_difference(
 		or absf(friction - target_friction) > CHANGE_EPSILON
 		or absf(hero_mass - target_mass) > CHANGE_EPSILON
 		or absf(magnetic_field - target_magnetic) > CHANGE_EPSILON
+		or absf(fluid_density - target_fluid_density) > CHANGE_EPSILON
+		or absf(mirror_angle - target_mirror_angle) > CHANGE_EPSILON
 	)

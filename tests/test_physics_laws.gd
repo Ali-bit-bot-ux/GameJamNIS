@@ -30,6 +30,8 @@ func run_tests(tree: SceneTree) -> void:
 	_test_compute_gravity_force(laws)
 	_test_compute_impact_impulse(laws)
 	_test_compute_magnetic_force(laws)
+	_test_compute_buoyancy_force(laws)
+	_test_compute_reflected_ray(laws)
 	_test_clamp_linear_velocity(laws)
 	_test_get_formula_readout(laws)
 	_test_apply_to_world_safe(laws, tree)
@@ -45,7 +47,16 @@ func _test_defaults_and_constants(laws: Object) -> void:
 	assert_approx(float(laws.get("friction")), 0.55, 0.0001, "Default friction should be 0.55")
 	assert_approx(float(laws.get("hero_mass")), 2.0, 0.0001, "Default hero_mass should be 2.0")
 	assert_approx(float(laws.get("magnetic_field")), 0.0, 0.0001, "Default magnetic_field should be 0.0")
+	assert_approx(float(laws.get("fluid_density")), 1.0, 0.0001, "Default fluid_density should be 1.0")
+	assert_approx(float(laws.get("mirror_angle")), 0.0, 0.0001, "Default mirror_angle should be 0.0")
 	assert_approx(float(laws.get("MAX_LINEAR_SPEED")), 32.0, 0.0001, "MAX_LINEAR_SPEED constant should be 32.0")
+	assert_approx(float(laws.get("MIN_FLUID_DENSITY")), 0.0, 0.0001, "MIN_FLUID_DENSITY should be 0.0")
+	assert_approx(float(laws.get("MAX_FLUID_DENSITY")), 4.0, 0.0001, "MAX_FLUID_DENSITY should be 4.0")
+	assert_approx(float(laws.get("DEFAULT_FLUID_DENSITY")), 1.0, 0.0001, "DEFAULT_FLUID_DENSITY should be 1.0")
+	assert_approx(float(laws.get("MAX_BUOYANCY_FORCE")), 250.0, 0.0001, "MAX_BUOYANCY_FORCE should be 250.0")
+	assert_approx(float(laws.get("MIN_MIRROR_ANGLE")), -60.0, 0.0001, "MIN_MIRROR_ANGLE should be -60.0")
+	assert_approx(float(laws.get("MAX_MIRROR_ANGLE")), 60.0, 0.0001, "MAX_MIRROR_ANGLE should be 60.0")
+	assert_approx(float(laws.get("DEFAULT_MIRROR_ANGLE")), 0.0, 0.0001, "DEFAULT_MIRROR_ANGLE should be 0.0")
 
 
 func _test_clamping_bounds(laws: Object) -> void:
@@ -74,6 +85,30 @@ func _test_clamping_bounds(laws: Object) -> void:
 	laws.set("magnetic_field", 5.0)
 	assert_approx(float(laws.get("magnetic_field")), 1.0, 0.0001, "magnetic_field should clamp to max 1.0")
 
+	laws.set("fluid_density", -2.0)
+	assert_approx(float(laws.get("fluid_density")), 0.0, 0.0001, "fluid_density should clamp to min 0.0")
+	laws.set("fluid_density", 12.0)
+	assert_approx(float(laws.get("fluid_density")), 4.0, 0.0001, "fluid_density should clamp to max 4.0")
+	laws.set("fluid_density", 2.25)
+	laws.set("fluid_density", NAN)
+	assert_approx(float(laws.get("fluid_density")), 2.25, 0.0001, "fluid_density NAN must fall back cleanly")
+	laws.set("fluid_density", INF)
+	assert_approx(float(laws.get("fluid_density")), 2.25, 0.0001, "fluid_density INF must fall back cleanly")
+	laws.set("fluid_density", -INF)
+	assert_approx(float(laws.get("fluid_density")), 2.25, 0.0001, "fluid_density -INF must fall back cleanly")
+
+	laws.set("mirror_angle", -120.0)
+	assert_approx(float(laws.get("mirror_angle")), -60.0, 0.0001, "mirror_angle should clamp to min -60.0")
+	laws.set("mirror_angle", 120.0)
+	assert_approx(float(laws.get("mirror_angle")), 60.0, 0.0001, "mirror_angle should clamp to max 60.0")
+	laws.set("mirror_angle", 18.5)
+	laws.set("mirror_angle", NAN)
+	assert_approx(float(laws.get("mirror_angle")), 18.5, 0.0001, "mirror_angle NAN must fall back cleanly")
+	laws.set("mirror_angle", INF)
+	assert_approx(float(laws.get("mirror_angle")), 18.5, 0.0001, "mirror_angle INF must fall back cleanly")
+	laws.set("mirror_angle", -INF)
+	assert_approx(float(laws.get("mirror_angle")), 18.5, 0.0001, "mirror_angle -INF must fall back cleanly")
+
 	laws.call("reset_to_defaults")
 
 
@@ -92,6 +127,8 @@ func _test_laws_changed_signal_and_reset(laws: Object) -> void:
 	laws.set("friction", 0.55)
 	laws.set("hero_mass", 2.0)
 	laws.set("magnetic_field", 0.0)
+	laws.set("fluid_density", 1.0)
+	laws.set("mirror_angle", 0.0)
 	assert_eq(int(emit_counter["count"]), 0, "Setting identical values must not emit laws_changed")
 
 	# Resetting when already at defaults should NOT emit
@@ -117,6 +154,8 @@ func _test_laws_changed_signal_and_reset(laws: Object) -> void:
 	laws.set("friction", 0.1)
 	laws.set("hero_mass", 8.0)
 	laws.set("magnetic_field", -0.75)
+	laws.set("fluid_density", 3.2)
+	laws.set("mirror_angle", -45.0)
 	var before_reset_count: int = int(emit_counter["count"])
 	laws.call("reset_to_defaults")
 	assert_eq(int(emit_counter["count"]), before_reset_count + 1, "reset_to_defaults should emit once when values differed")
@@ -125,6 +164,22 @@ func _test_laws_changed_signal_and_reset(laws: Object) -> void:
 	assert_approx(float(laws.get("friction")), 0.55, 0.0001, "reset_to_defaults restores friction")
 	assert_approx(float(laws.get("hero_mass")), 2.0, 0.0001, "reset_to_defaults restores hero_mass")
 	assert_approx(float(laws.get("magnetic_field")), 0.0, 0.0001, "reset_to_defaults restores magnetic_field")
+	assert_approx(float(laws.get("fluid_density")), 1.0, 0.0001, "reset_to_defaults restores fluid_density")
+	assert_approx(float(laws.get("mirror_angle")), 0.0, 0.0001, "reset_to_defaults restores mirror_angle")
+
+	# Resetting when only fluid_density differs must still emit and restore
+	laws.set("fluid_density", 2.8)
+	var only_rho_before: int = int(emit_counter["count"])
+	laws.call("reset_to_defaults")
+	assert_eq(int(emit_counter["count"]), only_rho_before + 1, "reset_to_defaults emits when only fluid_density differs")
+	assert_approx(float(laws.get("fluid_density")), 1.0, 0.0001, "fluid_density restored to 1.0")
+
+	# Resetting when only mirror_angle differs must still emit and restore
+	laws.set("mirror_angle", 30.0)
+	var only_theta_before: int = int(emit_counter["count"])
+	laws.call("reset_to_defaults")
+	assert_eq(int(emit_counter["count"]), only_theta_before + 1, "reset_to_defaults emits when only mirror_angle differs")
+	assert_approx(float(laws.get("mirror_angle")), 0.0, 0.0001, "mirror_angle restored to 0.0")
 
 	laws.disconnect("laws_changed", on_changed)
 
@@ -143,8 +198,30 @@ func _test_configure_for_chapter(laws: Object) -> void:
 	var ch3: PackedStringArray = laws.call("configure_for_chapter", "chapter_3")
 	assert_eq(ch3, PackedStringArray(["magnetic_field", "gravity", "friction", "hero_mass"]), "chapter_3 active_laws mismatch")
 
+	var ch4: PackedStringArray = laws.call("configure_for_chapter", "chapter_4")
+	assert_eq(ch4, PackedStringArray(["fluid_density", "hero_mass", "gravity"]), "chapter_4 active_laws mismatch")
+	assert_true(bool(laws.call("is_law_active", "fluid_density")), "fluid_density should be active in chapter_4")
+	assert_false(bool(laws.call("is_law_active", "mirror_angle")), "mirror_angle should not be active in chapter_4")
+
+	var ch5: PackedStringArray = laws.call("configure_for_chapter", "chapter_5")
+	assert_eq(ch5, PackedStringArray(["mirror_angle", "hero_mass", "magnetic_field", "gravity"]), "chapter_5 active_laws mismatch")
+	assert_true(bool(laws.call("is_law_active", "mirror_angle")), "mirror_angle should be active in chapter_5")
+	assert_false(bool(laws.call("is_law_active", "fluid_density")), "fluid_density should not be active in chapter_5")
+
+	var expected_all_seven: PackedStringArray = PackedStringArray([
+		"gravity",
+		"elasticity",
+		"friction",
+		"hero_mass",
+		"magnetic_field",
+		"fluid_density",
+		"mirror_angle",
+	])
+	var ch6: PackedStringArray = laws.call("configure_for_chapter", "chapter_6")
+	assert_eq(ch6, expected_all_seven, "chapter_6 active_laws mismatch")
+
 	var sb: PackedStringArray = laws.call("configure_for_chapter", "sandbox")
-	assert_eq(sb, PackedStringArray(["gravity", "elasticity", "friction", "hero_mass", "magnetic_field"]), "sandbox active_laws mismatch")
+	assert_eq(sb, expected_all_seven, "sandbox active_laws mismatch")
 
 
 func _test_compute_gravity_force(laws: Object) -> void:
@@ -228,6 +305,78 @@ func _test_compute_magnetic_force(laws: Object) -> void:
 	laws.call("reset_to_defaults")
 
 
+func _test_compute_buoyancy_force(laws: Object) -> void:
+	laws.set("fluid_density", 2.0)
+	laws.set("gravity", 10.0)
+
+	var fb_full: Vector3 = laws.call("compute_buoyancy_force", 1.5, 1.0)
+	assert_approx(fb_full.x, 0.0, 0.0001, "Buoyancy X must be 0.0")
+	assert_approx(fb_full.y, 30.0, 0.001, "Buoyancy Y must be rho*g*V = 2*10*1.5 = 30.0")
+	assert_approx(fb_full.z, 0.0, 0.0001, "Buoyancy Z must be 0.0")
+	assert_gt(fb_full.y, 0.0, "Positive gravity and fluid_density must push upward (+Y)")
+
+	var fb_half: Vector3 = laws.call("compute_buoyancy_force", 1.5, 0.5)
+	assert_approx(fb_half.y, 15.0, 0.001, "Half submerged should yield half buoyancy force")
+
+	var fb_clamped_frac_hi: Vector3 = laws.call("compute_buoyancy_force", 1.5, 3.0)
+	assert_approx(fb_clamped_frac_hi.y, 30.0, 0.001, "submerged_fraction > 1.0 must clamp to 1.0")
+
+	var fb_clamped_frac_lo: Vector3 = laws.call("compute_buoyancy_force", 1.5, -0.5)
+	assert_approx(fb_clamped_frac_lo.length(), 0.0, 0.0001, "submerged_fraction < 0.0 must clamp to 0.0")
+
+	# Anti-gravity inversion: g < 0 flips buoyancy downward
+	laws.set("gravity", -10.0)
+	var fb_inverted: Vector3 = laws.call("compute_buoyancy_force", 1.5, 1.0)
+	assert_lt(fb_inverted.y, 0.0, "Negative gravity (g < 0) must flip buoyancy downward (-Y)")
+	assert_approx(fb_inverted.y, -30.0, 0.001, "Inverted buoyancy must equal -30.0")
+
+	# Clamped to [-250.0, 250.0]
+	laws.set("fluid_density", 4.0)
+	laws.set("gravity", 25.0)
+	var fb_max: Vector3 = laws.call("compute_buoyancy_force", 10.0, 1.0)
+	assert_approx(fb_max.y, 250.0, 0.001, "Buoyancy must clamp to +250.0")
+
+	laws.set("gravity", -15.0)
+	var fb_min: Vector3 = laws.call("compute_buoyancy_force", 10.0, 1.0)
+	assert_approx(fb_min.y, -250.0, 0.001, "Inverted buoyancy must clamp to -250.0")
+
+	# Invalid / zero volume and non-finite guards
+	assert_eq(laws.call("compute_buoyancy_force", 0.0, 1.0), Vector3.ZERO, "Zero volume returns Vector3.ZERO")
+	assert_eq(laws.call("compute_buoyancy_force", -2.0, 1.0), Vector3.ZERO, "Negative volume returns Vector3.ZERO")
+	assert_eq(laws.call("compute_buoyancy_force", NAN, 1.0), Vector3.ZERO, "NAN volume returns Vector3.ZERO")
+	assert_eq(laws.call("compute_buoyancy_force", INF, 1.0), Vector3.ZERO, "INF volume returns Vector3.ZERO")
+	assert_eq(laws.call("compute_buoyancy_force", 1.0, NAN), Vector3.ZERO, "NAN submerged_fraction returns Vector3.ZERO")
+	assert_eq(laws.call("compute_buoyancy_force", 1.0, INF), Vector3.ZERO, "INF submerged_fraction returns Vector3.ZERO")
+
+	laws.call("reset_to_defaults")
+
+
+func _test_compute_reflected_ray(laws: Object) -> void:
+	# Exact 45-degree mirror reflection: (1, 0) off (-1/sqrt(2), 1/sqrt(2)) -> (0, 1)
+	var inv_sqrt2: float = 1.0 / sqrt(2.0)
+	var r1: Vector2 = laws.call("compute_reflected_ray", Vector2(1.0, 0.0), Vector2(-inv_sqrt2, inv_sqrt2))
+	assert_approx(r1.x, 0.0, 0.0001, "Reflected X of (1,0) off (-1/sqrt2, 1/sqrt2) must be 0.0")
+	assert_approx(r1.y, 1.0, 0.0001, "Reflected Y of (1,0) off (-1/sqrt2, 1/sqrt2) must be 1.0")
+	assert_approx(r1.length(), 1.0, 0.0001, "Reflected ray must be unit length")
+
+	# Head-on reflection: (1, 0) off (-1, 0) -> (-1, 0)
+	var r2: Vector2 = laws.call("compute_reflected_ray", Vector2(1.0, 0.0), Vector2(-1.0, 0.0))
+	assert_approx(r2.x, -1.0, 0.0001, "Head-on reflection X must be -1.0")
+	assert_approx(r2.y, 0.0, 0.0001, "Head-on reflection Y must be 0.0")
+
+	# Non-unit inputs normalize properly
+	var r3: Vector2 = laws.call("compute_reflected_ray", Vector2(5.0, 0.0), Vector2(-3.0, 3.0))
+	assert_approx(r3.x, 0.0, 0.0001, "Unnormalized inputs must still reflect to (0, 1) X")
+	assert_approx(r3.y, 1.0, 0.0001, "Unnormalized inputs must still reflect to (0, 1) Y")
+
+	# Zero-safe and non-finite guards
+	assert_eq(laws.call("compute_reflected_ray", Vector2.ZERO, Vector2(0.0, 1.0)), Vector2.ZERO, "Zero incoming returns Vector2.ZERO")
+	assert_eq(laws.call("compute_reflected_ray", Vector2(1.0, 0.0), Vector2.ZERO), Vector2.ZERO, "Zero normal returns Vector2.ZERO")
+	assert_eq(laws.call("compute_reflected_ray", Vector2(0.00001, 0.0), Vector2(0.0, 1.0)), Vector2.ZERO, "Tiny incoming returns Vector2.ZERO")
+	assert_eq(laws.call("compute_reflected_ray", Vector2(INF, 0.0), Vector2(0.0, 1.0)), Vector2.ZERO, "INF incoming returns Vector2.ZERO")
+	assert_eq(laws.call("compute_reflected_ray", Vector2(1.0, 0.0), Vector2(NAN, 1.0)), Vector2.ZERO, "NAN normal returns Vector2.ZERO")
+
+
 func _test_clamp_linear_velocity(laws: Object) -> void:
 	var v_small: Vector3 = laws.call("clamp_linear_velocity", Vector3(3.0, -4.0, 9.5))
 	assert_approx(v_small.x, 3.0, 0.0001, "Small XY velocity X preserved")
@@ -247,7 +396,16 @@ func _test_clamp_linear_velocity(laws: Object) -> void:
 
 func _test_get_formula_readout(laws: Object) -> void:
 	laws.call("reset_to_defaults")
-	var law_names: Array[String] = ["gravity", "elasticity", "friction", "hero_mass", "magnetic_field"]
+	var law_names: Array[String] = [
+		"gravity",
+		"elasticity",
+		"friction",
+		"hero_mass",
+		"magnetic_field",
+		"fluid_density",
+		"mirror_angle",
+	]
+	var forbidden_glyphs: Array[String] = ["→", "←", "↑", "▾", "∝", "★", "☆"]
 	for law_name: String in law_names:
 		var readout: Dictionary = laws.call("get_formula_readout", law_name, 4.0, 19.6)
 		assert_true(readout.has("symbol"), "%s readout missing symbol" % law_name)
@@ -257,6 +415,12 @@ func _test_get_formula_readout(laws: Object) -> void:
 		assert_false(str(readout["symbol"]).is_empty(), "%s symbol should not be empty" % law_name)
 		assert_false(str(readout["formula"]).is_empty(), "%s formula should not be empty" % law_name)
 		assert_false(str(readout["value_text"]).is_empty(), "%s value_text should not be empty" % law_name)
+		if law_name == "fluid_density" or law_name == "mirror_angle":
+			assert_false(str(readout["unit"]).is_empty(), "%s unit should not be empty" % law_name)
+		for field: String in ["symbol", "formula", "value_text", "unit"]:
+			var txt: String = str(readout[field])
+			for bad: String in forbidden_glyphs:
+				assert_false(txt.contains(bad), "%s.%s must not contain tofu glyph '%s'" % [law_name, field, bad])
 
 	# Live numeric update check
 	laws.set("gravity", -10.0)
@@ -264,6 +428,17 @@ func _test_get_formula_readout(laws: Object) -> void:
 	var updated_g: Dictionary = laws.call("get_formula_readout", "gravity", 4.0, 19.6)
 	assert_true(str(updated_g["value_text"]).contains("-10.0"), "Updated gravity value_text should reflect -10.0")
 	assert_true(str(updated_g["formula"]).contains("-50.0"), "Updated gravity formula should reflect m*g = -50.0")
+
+	laws.set("fluid_density", 2.5)
+	laws.set("gravity", 10.0)
+	var updated_rho: Dictionary = laws.call("get_formula_readout", "fluid_density", 4.0, 19.6)
+	assert_true(str(updated_rho["value_text"]).contains("2.50"), "Updated fluid_density value_text should reflect 2.50")
+	assert_true(str(updated_rho["formula"]).contains("25.0"), "Updated fluid_density formula should reflect rho*g*1 = 25.0")
+
+	laws.set("mirror_angle", -35.5)
+	var updated_theta: Dictionary = laws.call("get_formula_readout", "mirror_angle", 4.0, 19.6)
+	assert_true(str(updated_theta["value_text"]).contains("-35.5"), "Updated mirror_angle value_text should reflect -35.5")
+	assert_true(str(updated_theta["formula"]).contains("-35.5"), "Updated mirror_angle formula should reflect -35.5")
 
 	var unknown_readout: Dictionary = laws.call("get_formula_readout", "unknown_law", 4.0, 19.6)
 	assert_eq(str(unknown_readout.get("symbol", "")), "", "Unknown law readout returns empty symbol")
