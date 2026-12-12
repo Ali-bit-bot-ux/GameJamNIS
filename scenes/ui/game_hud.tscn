@@ -144,6 +144,45 @@ layout_mode = 2
 text = "Выход за поля! Возврат к закладке..."
 horizontal_alignment = 1
 
+[node name="RedPenToast" type="PanelContainer" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 12.0
+offset_top = -106.0
+offset_right = 460.0
+offset_bottom = -54.0
+grow_vertical = 0
+mouse_filter = 2
+
+[node name="RedPenLabel" type="Label" parent="RedPenToast"]
+layout_mode = 2
+mouse_filter = 2
+text = "[!] Красной ручкой"
+autowrap_mode = 2
+
+[node name="AchievementToast" type="PanelContainer" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -220.0
+offset_top = 172.0
+offset_right = 220.0
+offset_bottom = 220.0
+grow_horizontal = 2
+mouse_filter = 2
+
+[node name="AchievementLabel" type="Label" parent="AchievementToast"]
+layout_mode = 2
+mouse_filter = 2
+text = "Печать получена"
+horizontal_alignment = 1
+autowrap_mode = 2
+
 [node name="SandboxBar" type="PanelContainer" parent="."]
 visible = false
 layout_mode = 1

@@ -60,6 +60,7 @@ const CHAPTER_LAWS: Dictionary = {
 	"chapter_9": ["gravity", "hero_mass", "friction", "magnetic_field"],
 	"chapter_10": ["gravity", "mirror_angle", "hero_mass"],
 	"chapter_11": ["gravity", "hero_mass", "elasticity"],
+	"daily_challenge": ["gravity", "elasticity", "friction", "hero_mass", "wind_power"],
 	"sandbox": ["gravity", "elasticity", "friction", "hero_mass", "magnetic_field", "fluid_density", "mirror_angle", "wind_power", "time_scale"],
 }
 

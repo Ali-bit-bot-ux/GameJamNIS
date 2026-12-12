@@ -1,10 +1,58 @@
 class_name SaveManagerScript
 extends Node
 
-## Persistent JSON storage for chapter completion records, best times, stars, and user settings.
+## Persistent JSON storage for chapter completion records, best times, stars,
+## achievements, time-trial leaderboards, daily challenges, and user settings.
 ## In Web builds, Godot maps user:// automatically to IndexedDB/localStorage.
 
 signal settings_changed(key: String, value: Variant)
+signal achievement_unlocked(achievement_id: String)
+
+const ACHIEVEMENT_ORDER: Array[String] = [
+	"first_step",
+	"gravity_tamer",
+	"brick_breaker",
+	"magician",
+	"buoyancy_master",
+	"optic_surgeon",
+	"wind_rider",
+	"exam_ace",
+	"formula_hacker",
+	"origami_master",
+	"ghost_duo",
+	"gold_speedrunner",
+	"honors_student",
+	"professor_margins",
+]
+
+const MAIN_CHAPTER_IDS: Array[String] = [
+	"chapter_0",
+	"chapter_1",
+	"chapter_2",
+	"chapter_3",
+	"chapter_4",
+	"chapter_5",
+	"chapter_6",
+	"chapter_7",
+	"chapter_8",
+	"chapter_9",
+	"chapter_10",
+	"chapter_11",
+]
+
+const STORY_CHAPTER_ACHIEVEMENTS: Dictionary = {
+	"chapter_1": "gravity_tamer",
+	"chapter_2": "brick_breaker",
+	"chapter_3": "magician",
+	"chapter_4": "buoyancy_master",
+	"chapter_5": "optic_surgeon",
+	"chapter_6": "wind_rider",
+	"chapter_7": "wind_rider",
+	"chapter_8": "exam_ace",
+	"chapter_9": "formula_hacker",
+	"chapter_10": "origami_master",
+	"chapter_11": "ghost_duo",
+}
 
 const DEFAULT_SETTINGS: Dictionary = {
 	"muted": false,
@@ -39,14 +87,27 @@ static func compute_grade(stars: int, flawless: bool) -> String:
 	return "3"
 
 
-## Records a chapter completion result, preserving best (lowest) time, highest star count,
-## flawless status, minimal law switches, and computed school grade.
+## Computes a Time Trial rank ("gold", "silver", "bronze", or "") from elapsed_time and par_time.
+static func compute_time_rank(elapsed_time: float, par_time: float) -> String:
+	if not is_finite(elapsed_time) or not is_finite(par_time) or par_time <= 0.0:
+		return ""
+	var safe_time: float = maxf(0.0, elapsed_time)
+	if safe_time <= par_time * 0.72:
+		return "gold"
+	if safe_time <= par_time:
+		return "silver"
+	return "bronze"
+
+
+## Records a chapter completion result, preserving best (lowest) time, top-3 times,
+## best time rank, highest star count, flawless status, minimal law switches, and achievements.
 func record_chapter_result(
 	chapter_id: String,
 	elapsed_time: float,
 	stars: int,
 	law_switches: int = -1,
-	flawless: bool = false
+	flawless: bool = false,
+	par_time: float = 0.0
 ) -> void:
 	if chapter_id.is_empty():
 		return
@@ -61,6 +122,8 @@ func record_chapter_result(
 	var prev_stars: int = int(existing.get("stars", 0))
 	var prev_flawless: bool = bool(existing.get("flawless", false))
 	var prev_switches: int = int(existing.get("best_switches", -1))
+	var prev_top_times: Array = existing.get("best_times", []) as Array
+	var prev_rank: String = str(existing.get("best_time_rank", ""))
 
 	var best_time: float = safe_time
 	if was_completed and prev_best > 0.0:
@@ -73,6 +136,10 @@ func record_chapter_result(
 		best_switches = law_switches if prev_switches < 0 else mini(prev_switches, law_switches)
 	var grade: String = compute_grade(best_stars, best_flawless)
 
+	var next_top_times: Array[float] = _merge_top_times(prev_top_times, safe_time)
+	var run_rank: String = compute_time_rank(safe_time, par_time)
+	var best_rank: String = _pick_better_rank(prev_rank, run_rank)
+
 	chapters[chapter_id] = {
 		"completed": true,
 		"best_time": best_time,
@@ -80,8 +147,181 @@ func record_chapter_result(
 		"grade": grade,
 		"flawless": best_flawless,
 		"best_switches": best_switches,
+		"best_times": next_top_times,
+		"best_time_rank": best_rank,
 	}
+
+	var newly_unlocked: Array[String] = []
+	if _unlock_achievement_internal("first_step"):
+		newly_unlocked.append("first_step")
+
+	var story_ach: String = str(STORY_CHAPTER_ACHIEVEMENTS.get(chapter_id, ""))
+	if not story_ach.is_empty() and _unlock_achievement_internal(story_ach):
+		newly_unlocked.append(story_ach)
+
+	if run_rank == "gold" or best_rank == "gold":
+		if _unlock_achievement_internal("gold_speedrunner"):
+			newly_unlocked.append("gold_speedrunner")
+
+	var main_completed_count: int = 0
+	var honors_count: int = 0
+	for cid: String in MAIN_CHAPTER_IDS:
+		var prog: Dictionary = chapters.get(cid, {}) as Dictionary
+		if bool(prog.get("completed", false)):
+			main_completed_count += 1
+			if int(prog.get("stars", 0)) >= 3 and bool(prog.get("flawless", false)):
+				honors_count += 1
+	if honors_count >= 3 and _unlock_achievement_internal("honors_student"):
+		newly_unlocked.append("honors_student")
+	if main_completed_count >= MAIN_CHAPTER_IDS.size() and _unlock_achievement_internal("professor_margins"):
+		newly_unlocked.append("professor_margins")
+
 	save_to_disk()
+	for ach_id: String in newly_unlocked:
+		achievement_unlocked.emit(ach_id)
+
+
+## Updates Time Trial top-3 times and best rank for chapter_id and unlocks gold_speedrunner on gold.
+func record_time_trial(chapter_id: String, elapsed_time: float, par_time: float) -> String:
+	if chapter_id.is_empty() or not is_finite(elapsed_time):
+		return ""
+	var safe_time: float = maxf(0.0, elapsed_time)
+	var rank: String = compute_time_rank(safe_time, par_time)
+
+	var chapters: Dictionary = _ensure_chapters_dict()
+	var existing: Dictionary = chapters.get(chapter_id, {}) as Dictionary
+	var prev_top: Array = existing.get("best_times", []) as Array
+	var prev_rank: String = str(existing.get("best_time_rank", ""))
+
+	existing["best_times"] = _merge_top_times(prev_top, safe_time)
+	existing["best_time_rank"] = _pick_better_rank(prev_rank, rank)
+	chapters[chapter_id] = existing
+
+	var unlocked_gold: bool = false
+	if rank == "gold":
+		unlocked_gold = _unlock_achievement_internal("gold_speedrunner")
+
+	save_to_disk()
+	if unlocked_gold:
+		achievement_unlocked.emit("gold_speedrunner")
+	return rank
+
+
+## Returns Time Trial leaderboard {"top_times": Array[float], "best_rank": String} for chapter_id.
+func get_time_trial_leaderboard(chapter_id: String) -> Dictionary:
+	var chapters: Dictionary = _ensure_chapters_dict()
+	var entry: Dictionary = chapters.get(chapter_id, {}) as Dictionary
+	var raw_top: Array = entry.get("best_times", []) as Array
+	var clean_top: Array[float] = _normalize_top_times(raw_top)
+	var best_rank: String = _normalize_rank(str(entry.get("best_time_rank", "")))
+	return {
+		"top_times": clean_top,
+		"best_rank": best_rank,
+	}
+
+
+## Unlocks an achievement stamp if valid and not yet unlocked; persists and emits achievement_unlocked.
+func unlock_achievement(ach_id: String) -> bool:
+	if not _unlock_achievement_internal(ach_id):
+		return false
+	save_to_disk()
+	achievement_unlocked.emit(ach_id)
+	return true
+
+
+## Returns true if the given achievement ID is currently unlocked.
+func is_achievement_unlocked(ach_id: String) -> bool:
+	var achievements: Dictionary = _ensure_achievements_dict()
+	var entry: Variant = achievements.get(ach_id, null)
+	if entry is Dictionary:
+		return bool((entry as Dictionary).get("unlocked", false))
+	if entry is bool:
+		return bool(entry)
+	return false
+
+
+## Returns an ordered Array[String] of all unlocked achievement IDs.
+func get_unlocked_achievements() -> Array[String]:
+	var out: Array[String] = []
+	for ach_id: String in ACHIEVEMENT_ORDER:
+		if is_achievement_unlocked(ach_id):
+			out.append(ach_id)
+	return out
+
+
+## Returns all 14 achievements with localized title/desc keys and unlock status.
+func get_achievements_summary() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for ach_id: String in ACHIEVEMENT_ORDER:
+		out.append({
+			"id": ach_id,
+			"unlocked": is_achievement_unlocked(ach_id),
+			"title_key": "ach.%s.title" % ach_id,
+			"desc_key": "ach.%s.desc" % ach_id,
+		})
+	return out
+
+
+## Records completion of a Daily Challenge date ("YYYY-MM-DD"), keeping fastest time and best rank.
+func record_daily_result(date_str: String, elapsed_time: float, rank: String) -> void:
+	var clean_date: String = date_str.strip_edges()
+	if clean_date.is_empty():
+		return
+	var safe_time: float = maxf(0.0, elapsed_time) if is_finite(elapsed_time) else 0.0
+	var clean_rank: String = _normalize_rank(rank)
+
+	var daily: Dictionary = _ensure_daily_dict()
+	var records: Dictionary = daily.get("records", {}) as Dictionary
+	var prev: Dictionary = records.get(clean_date, {}) as Dictionary
+	var prev_time: float = float(prev.get("best_time", 0.0))
+	var prev_rank: String = str(prev.get("best_rank", ""))
+
+	var next_time: float = safe_time if prev_time <= 0.0 else minf(prev_time, safe_time)
+	var next_rank: String = _pick_better_rank(prev_rank, clean_rank)
+
+	records[clean_date] = {
+		"best_time": next_time,
+		"best_rank": next_rank,
+	}
+	daily["records"] = records
+
+	var unlocked_gold: bool = false
+	if clean_rank == "gold":
+		unlocked_gold = _unlock_achievement_internal("gold_speedrunner")
+
+	save_to_disk()
+	if unlocked_gold:
+		achievement_unlocked.emit("gold_speedrunner")
+
+
+## Returns Daily Challenge summary {"completed_dates", "today_completed", "best_today_time", "streak"}.
+func get_daily_summary(reference_date: String = "") -> Dictionary:
+	var daily: Dictionary = _ensure_daily_dict()
+	var records: Dictionary = daily.get("records", {}) as Dictionary
+
+	var completed_dates: Array[String] = []
+	for key: Variant in records.keys():
+		var dstr: String = str(key)
+		if not dstr.is_empty():
+			completed_dates.append(dstr)
+	completed_dates.sort()
+
+	var today_str: String = reference_date.strip_edges()
+	if today_str.is_empty():
+		today_str = Time.get_date_string_from_system()
+
+	var today_completed: bool = records.has(today_str)
+	var best_today_time: float = 0.0
+	if today_completed and records[today_str] is Dictionary:
+		best_today_time = float((records[today_str] as Dictionary).get("best_time", 0.0))
+
+	var streak: int = _compute_daily_streak(records, today_str)
+	return {
+		"completed_dates": completed_dates,
+		"today_completed": today_completed,
+		"best_today_time": best_today_time,
+		"streak": streak,
+	}
 
 
 ## Returns a copy of stored progress for the given chapter_id.
@@ -102,6 +342,8 @@ func get_chapter_progress(chapter_id: String) -> Dictionary:
 			"grade": grade,
 			"flawless": flawless,
 			"best_switches": int(entry.get("best_switches", -1)),
+			"best_times": _normalize_top_times(entry.get("best_times", []) as Array),
+			"best_time_rank": _normalize_rank(str(entry.get("best_time_rank", ""))),
 		}
 	return {
 		"completed": false,
@@ -110,6 +352,8 @@ func get_chapter_progress(chapter_id: String) -> Dictionary:
 		"grade": "",
 		"flawless": false,
 		"best_switches": -1,
+		"best_times": [] as Array[float],
+		"best_time_rank": "",
 	}
 
 
@@ -147,6 +391,8 @@ func get_journal_summary(chapter_ids: Array) -> Dictionary:
 			"grade": grade,
 			"flawless": flawless,
 			"best_switches": int(prog.get("best_switches", -1)),
+			"best_times": prog.get("best_times", [] as Array[float]),
+			"best_time_rank": str(prog.get("best_time_rank", "")),
 		})
 
 	var total_count: int = chapter_ids.size()
@@ -241,6 +487,7 @@ func load_from_disk() -> bool:
 				var best_switches: int = int(entry.get("best_switches", -1))
 				if best_switches < -1:
 					best_switches = -1
+				var raw_top: Array = entry.get("best_times", []) as Array if entry.get("best_times", []) is Array else []
 				target_chapters[key_str] = {
 					"completed": completed,
 					"best_time": maxf(0.0, float(entry.get("best_time", 0.0))),
@@ -248,7 +495,46 @@ func load_from_disk() -> bool:
 					"grade": grade,
 					"flawless": flawless,
 					"best_switches": best_switches,
+					"best_times": _normalize_top_times(raw_top),
+					"best_time_rank": _normalize_rank(str(entry.get("best_time_rank", ""))),
 				}
+
+	if parsed_dict.has("achievements") and parsed_dict["achievements"] is Dictionary:
+		var raw_ach: Dictionary = parsed_dict["achievements"] as Dictionary
+		var target_ach: Dictionary = next_data["achievements"] as Dictionary
+		for akey: Variant in raw_ach.keys():
+			var ach_id: String = str(akey)
+			if not ACHIEVEMENT_ORDER.has(ach_id):
+				continue
+			var aval: Variant = raw_ach[akey]
+			if aval is Dictionary:
+				var adict: Dictionary = aval as Dictionary
+				if bool(adict.get("unlocked", false)):
+					target_ach[ach_id] = {
+						"unlocked": true,
+						"unlocked_at": float(adict.get("unlocked_at", 0.0)),
+					}
+			elif aval is bool and bool(aval):
+				target_ach[ach_id] = {
+					"unlocked": true,
+					"unlocked_at": 0.0,
+				}
+
+	if parsed_dict.has("daily") and parsed_dict["daily"] is Dictionary:
+		var raw_daily: Dictionary = parsed_dict["daily"] as Dictionary
+		var target_daily: Dictionary = next_data["daily"] as Dictionary
+		var raw_records: Variant = raw_daily.get("records", {})
+		if raw_records is Dictionary:
+			var target_records: Dictionary = target_daily["records"] as Dictionary
+			for dkey: Variant in (raw_records as Dictionary).keys():
+				var dstr: String = str(dkey).strip_edges()
+				var dval: Variant = (raw_records as Dictionary)[dkey]
+				if not dstr.is_empty() and dval is Dictionary:
+					var ddict: Dictionary = dval as Dictionary
+					target_records[dstr] = {
+						"best_time": maxf(0.0, float(ddict.get("best_time", 0.0))),
+						"best_rank": _normalize_rank(str(ddict.get("best_rank", ""))),
+					}
 
 	if parsed_dict.has("settings") and parsed_dict["settings"] is Dictionary:
 		var raw_settings: Dictionary = parsed_dict["settings"] as Dictionary
@@ -267,16 +553,27 @@ func reset_progress() -> void:
 	_emit_all_settings()
 
 
-## Clears all chapter progress (and achievements/top_times/daily if present) while preserving settings, then saves to disk.
+## Clears all chapter progress, achievements, top times, and daily records while preserving settings, then saves to disk.
 func reset_all_progress() -> void:
 	_data["chapters"] = {}
-	if _data.has("achievements"):
-		_data["achievements"] = {}
+	_data["achievements"] = {}
 	if _data.has("top_times"):
 		_data["top_times"] = {}
-	if _data.has("daily"):
-		_data["daily"] = {}
+	_data["daily"] = {"records": {}}
 	save_to_disk()
+
+
+func _unlock_achievement_internal(ach_id: String) -> bool:
+	if not ACHIEVEMENT_ORDER.has(ach_id):
+		return false
+	if is_achievement_unlocked(ach_id):
+		return false
+	var achievements: Dictionary = _ensure_achievements_dict()
+	achievements[ach_id] = {
+		"unlocked": true,
+		"unlocked_at": Time.get_unix_time_from_system(),
+	}
+	return true
 
 
 func _emit_all_settings() -> void:
@@ -288,6 +585,8 @@ func _emit_all_settings() -> void:
 static func _create_empty_data() -> Dictionary:
 	return {
 		"chapters": {},
+		"achievements": {},
+		"daily": {"records": {}},
 		"settings": DEFAULT_SETTINGS.duplicate(true),
 	}
 
@@ -298,7 +597,115 @@ func _ensure_chapters_dict() -> Dictionary:
 	return _data["chapters"] as Dictionary
 
 
+func _ensure_achievements_dict() -> Dictionary:
+	if not _data.has("achievements") or not (_data["achievements"] is Dictionary):
+		_data["achievements"] = {}
+	return _data["achievements"] as Dictionary
+
+
+func _ensure_daily_dict() -> Dictionary:
+	if not _data.has("daily") or not (_data["daily"] is Dictionary):
+		_data["daily"] = {"records": {}}
+	var daily: Dictionary = _data["daily"] as Dictionary
+	if not daily.has("records") or not (daily["records"] is Dictionary):
+		daily["records"] = {}
+	return daily
+
+
 func _ensure_settings_dict() -> Dictionary:
 	if not _data.has("settings") or not (_data["settings"] is Dictionary):
 		_data["settings"] = DEFAULT_SETTINGS.duplicate(true)
 	return _data["settings"] as Dictionary
+
+
+static func _rank_priority(rank: String) -> int:
+	match rank:
+		"gold":
+			return 3
+		"silver":
+			return 2
+		"bronze":
+			return 1
+		_:
+			return 0
+
+
+static func _normalize_rank(rank: String) -> String:
+	var lowered: String = rank.strip_edges().to_lower()
+	if lowered == "gold" or lowered == "silver" or lowered == "bronze":
+		return lowered
+	return ""
+
+
+static func _pick_better_rank(prev_rank: String, next_rank: String) -> String:
+	var clean_prev: String = _normalize_rank(prev_rank)
+	var clean_next: String = _normalize_rank(next_rank)
+	return clean_next if _rank_priority(clean_next) > _rank_priority(clean_prev) else clean_prev
+
+
+static func _normalize_top_times(raw_times: Array) -> Array[float]:
+	var clean: Array[float] = []
+	for item: Variant in raw_times:
+		var t: float = float(item)
+		if is_finite(t) and t >= 0.0:
+			clean.append(t)
+	clean.sort()
+	if clean.size() > 3:
+		clean.resize(3)
+	return clean
+
+
+static func _merge_top_times(prev_times: Array, new_time: float) -> Array[float]:
+	var merged: Array = prev_times.duplicate()
+	if is_finite(new_time) and new_time >= 0.0:
+		merged.append(new_time)
+	return _normalize_top_times(merged)
+
+
+static func _compute_daily_streak(records: Dictionary, today_str: String) -> int:
+	if records.is_empty():
+		return 0
+	var today_days: int = _date_str_to_days(today_str)
+	if today_days < 0:
+		return 0
+	var start_days: int = today_days if records.has(today_str) else (today_days - 1)
+	var streak: int = 0
+	var cursor: int = start_days
+	while true:
+		var dstr: String = _days_to_date_str(cursor)
+		if not records.has(dstr):
+			break
+		streak += 1
+		cursor -= 1
+	return streak
+
+
+static func _date_str_to_days(date_str: String) -> int:
+	var parts: PackedStringArray = date_str.strip_edges().split("-")
+	if parts.size() != 3:
+		return -1
+	var y: int = int(parts[0])
+	var m: int = int(parts[1])
+	var d: int = int(parts[2])
+	if y < 1970 or m < 1 or m > 12 or d < 1 or d > 31:
+		return -1
+	var adj_y: int = y - (1 if m <= 2 else 0)
+	var era: int = int(floorf(float(adj_y) / 400.0))
+	var yoe: int = adj_y - era * 400
+	var doy: int = int((153 * (m + (9 if m <= 2 else -3)) + 2) / 5) + d - 1
+	var doe: int = yoe * 365 + int(yoe / 4) - int(yoe / 100) + doy
+	return era * 146097 + doe - 719468
+
+
+static func _days_to_date_str(days_since_epoch: int) -> String:
+	var z: int = days_since_epoch + 719468
+	var era: int = int(floorf(float(z) / 146097.0))
+	var doe: int = z - era * 146097
+	var yoe: int = int((doe - int(doe / 1460) + int(doe / 36524) - int(doe / 146096)) / 365)
+	var y: int = yoe + era * 400
+	var doy: int = doe - (365 * yoe + int(yoe / 4) - int(yoe / 100))
+	var mp: int = int((5 * doy + 2) / 153)
+	var d: int = doy - int((153 * mp + 2) / 5) + 1
+	var m: int = mp + (3 if mp < 10 else -9)
+	y += (1 if m <= 2 else 0)
+	return "%04d-%02d-%02d" % [y, m, d]

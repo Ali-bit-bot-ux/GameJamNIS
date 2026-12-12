@@ -85,11 +85,14 @@ const JOURNAL_CHAPTER_IDS: Array[String] = [
 @onready var _journal_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/SettingsRow/JournalButton") as Button
 @onready var _settings_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/SettingsRow/SettingsButton") as Button
 @onready var _prologue_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/PrologueRow/PrologueButton") as Button
+@onready var _daily_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/PrologueRow/DailyChallengeButton") as Button
 
 @onready var _journal_overlay: Control = get_node_or_null("JournalOverlay") as Control
 @onready var _journal_panel: PanelContainer = get_node_or_null("JournalOverlay/JournalCenter/JournalPanel") as PanelContainer
 @onready var _journal_title_label: Label = get_node_or_null("JournalOverlay/JournalCenter/JournalPanel/JournalVBox/JournalHeaderRow/JournalTitleLabel") as Label
 @onready var _journal_close_btn: Button = get_node_or_null("JournalOverlay/JournalCenter/JournalPanel/JournalVBox/JournalHeaderRow/JournalCloseButton") as Button
+@onready var _tab_grades_btn: Button = get_node_or_null("JournalOverlay/JournalCenter/JournalPanel/JournalVBox/JournalTabsRow/TabGradesButton") as Button
+@onready var _tab_achievements_btn: Button = get_node_or_null("JournalOverlay/JournalCenter/JournalPanel/JournalVBox/JournalTabsRow/TabAchievementsButton") as Button
 @onready var _journal_summary_label: Label = get_node_or_null("JournalOverlay/JournalCenter/JournalPanel/JournalVBox/JournalSummaryLabel") as Label
 @onready var _journal_rule: ColorRect = get_node_or_null("JournalOverlay/JournalCenter/JournalPanel/JournalVBox/JournalRule") as ColorRect
 @onready var _journal_rows: VBoxContainer = get_node_or_null("JournalOverlay/JournalCenter/JournalPanel/JournalVBox/JournalScroll/JournalRows") as VBoxContainer
@@ -114,6 +117,7 @@ const JOURNAL_CHAPTER_IDS: Array[String] = [
 
 var _card_refs: Dictionary = {}
 var _syncing_settings_ui: bool = false
+var _journal_tab: String = "grades"
 
 
 func _ready() -> void:
@@ -158,9 +162,21 @@ func get_card_ids() -> PackedStringArray:
 
 ## Opens the "Дневник оценок" overlay populated from SaveManager.
 func open_journal() -> void:
+	_journal_tab = "grades"
 	_refresh_journal()
 	if _journal_overlay != null:
 		_journal_overlay.visible = true
+
+
+## Switches the active Journal tab ("grades" or "achievements") and refreshes contents.
+func set_journal_tab(tab_name: String) -> void:
+	_journal_tab = "achievements" if tab_name == "achievements" else "grades"
+	_refresh_journal()
+
+
+## Returns the currently active Journal tab ("grades" or "achievements").
+func get_journal_tab() -> String:
+	return _journal_tab
 
 
 ## Closes the "Дневник оценок" overlay.
@@ -284,6 +300,7 @@ func refresh_from_save() -> void:
 	if save_mgr != null and save_mgr.has_method("is_chapter_completed"):
 		prologue_done = bool(save_mgr.call("is_chapter_completed", "chapter_0"))
 	_refresh_prologue_button(prologue_done)
+	_refresh_daily_button(save_mgr)
 
 	var muted: bool = false
 	var music_enabled: bool = true
@@ -479,6 +496,12 @@ func _wire_cards() -> void:
 func _wire_settings() -> void:
 	if _prologue_btn != null and not _prologue_btn.pressed.is_connected(_on_prologue_pressed):
 		_prologue_btn.pressed.connect(_on_prologue_pressed)
+	if _daily_btn != null and not _daily_btn.pressed.is_connected(_on_daily_challenge_pressed):
+		_daily_btn.pressed.connect(_on_daily_challenge_pressed)
+	if _tab_grades_btn != null and not _tab_grades_btn.pressed.is_connected(_on_tab_grades_pressed):
+		_tab_grades_btn.pressed.connect(_on_tab_grades_pressed)
+	if _tab_achievements_btn != null and not _tab_achievements_btn.pressed.is_connected(_on_tab_achievements_pressed):
+		_tab_achievements_btn.pressed.connect(_on_tab_achievements_pressed)
 	if _mute_btn != null and not _mute_btn.pressed.is_connected(_on_mute_pressed):
 		_mute_btn.pressed.connect(_on_mute_pressed)
 	if _music_btn != null and not _music_btn.pressed.is_connected(_on_music_pressed):
@@ -560,6 +583,32 @@ func _on_journal_close_pressed() -> void:
 
 func _refresh_journal() -> void:
 	var save_mgr: Node = _get_save_manager()
+	var unlocked_count: int = 0
+	var total_ach: int = SaveManagerScript.ACHIEVEMENT_ORDER.size()
+	var ach_summary: Array = []
+	if save_mgr != null and save_mgr.has_method("get_achievements_summary"):
+		ach_summary = save_mgr.call("get_achievements_summary") as Array
+		for a_item: Variant in ach_summary:
+			if a_item is Dictionary and bool((a_item as Dictionary).get("unlocked", false)):
+				unlocked_count += 1
+
+	if _tab_grades_btn != null:
+		_tab_grades_btn.text = _tr("journal.tab_grades", "Оценки")
+		if _journal_tab == "grades":
+			TextbookTheme.style_button(_tab_grades_btn, 13, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 12, 5)
+		else:
+			TextbookTheme.style_paper_button(_tab_grades_btn, 13, 12, 5)
+	if _tab_achievements_btn != null:
+		_tab_achievements_btn.text = _tr("journal.tab_achievements", "Достижения (%d/14)") % unlocked_count
+		if _journal_tab == "achievements":
+			TextbookTheme.style_button(_tab_achievements_btn, 13, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 12, 5)
+		else:
+			TextbookTheme.style_paper_button(_tab_achievements_btn, 13, 12, 5)
+
+	if _journal_tab == "achievements":
+		_refresh_journal_achievements(ach_summary, unlocked_count, total_ach)
+		return
+
 	var summary: Dictionary = {
 		"completed_count": 0,
 		"total_count": JOURNAL_CHAPTER_IDS.size(),
@@ -649,6 +698,64 @@ func _refresh_journal() -> void:
 		_journal_rows.add_child(row)
 
 
+func _refresh_journal_achievements(ach_summary: Array, unlocked_count: int, total_ach: int) -> void:
+	if _journal_summary_label != null:
+		_journal_summary_label.text = _tr("journal.unlocked_ratio", "Открыто печатей: %d / %d") % [unlocked_count, total_ach]
+
+	if _journal_rows == null:
+		return
+
+	for child: Node in _journal_rows.get_children():
+		child.queue_free()
+
+	for item_var: Variant in ach_summary:
+		if not (item_var is Dictionary):
+			continue
+		var item: Dictionary = item_var as Dictionary
+		var unlocked: bool = bool(item.get("unlocked", false))
+		var title_key: String = str(item.get("title_key", ""))
+		var desc_key: String = str(item.get("desc_key", ""))
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+
+		var badge_lbl := Label.new()
+		badge_lbl.custom_minimum_size.x = 100.0
+		badge_lbl.text = _tr("journal.ach_unlocked", "ПОЛУЧЕНО") if unlocked else _tr("journal.ach_locked", "Закрыто")
+		if unlocked:
+			badge_lbl.add_theme_stylebox_override("normal", TextbookTheme.make_stamp_style())
+			TextbookTheme.style_label(badge_lbl, 11, TextbookTheme.COLOR_RED_RULE)
+		else:
+			TextbookTheme.style_label(badge_lbl, 12, TextbookTheme.COLOR_INK_MUTED)
+		row.add_child(badge_lbl)
+
+		var title_lbl := Label.new()
+		title_lbl.custom_minimum_size.x = 175.0
+		title_lbl.text = _tr(title_key, title_key)
+		title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		TextbookTheme.style_label(title_lbl, 13, TextbookTheme.COLOR_INK_TEXT if unlocked else TextbookTheme.COLOR_INK_MUTED)
+		row.add_child(title_lbl)
+
+		var desc_lbl := Label.new()
+		desc_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		desc_lbl.text = _tr(desc_key, desc_key)
+		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		TextbookTheme.style_label(desc_lbl, 12, TextbookTheme.COLOR_INK_MUTED)
+		row.add_child(desc_lbl)
+
+		_journal_rows.add_child(row)
+
+
+func _on_tab_grades_pressed() -> void:
+	_play_ui_click()
+	set_journal_tab("grades")
+
+
+func _on_tab_achievements_pressed() -> void:
+	_play_ui_click()
+	set_journal_tab("achievements")
+
+
 func _on_vectors_pressed() -> void:
 	_play_ui_click()
 	var save_mgr: Node = _get_save_manager()
@@ -689,6 +796,11 @@ func _on_language_changed(_lang: String) -> void:
 func _on_prologue_pressed() -> void:
 	_play_ui_click()
 	chapter_selected.emit("chapter_0")
+
+
+func _on_daily_challenge_pressed() -> void:
+	_play_ui_click()
+	chapter_selected.emit("daily_challenge")
 
 
 func _on_settings_pressed() -> void:
@@ -784,6 +896,24 @@ func _refresh_prologue_button(completed: bool) -> void:
 		_prologue_btn.add_theme_stylebox_override("normal", normal_box)
 		_prologue_btn.add_theme_stylebox_override("hover", hover_box)
 		_prologue_btn.add_theme_stylebox_override("pressed", press_box)
+
+
+func _refresh_daily_button(save_mgr: Node) -> void:
+	if _daily_btn == null:
+		return
+	var base_label: String = _tr("menu.daily_challenge", "Задача дня")
+	var today_done: bool = false
+	var streak: int = 0
+	if save_mgr != null and save_mgr.has_method("get_daily_summary"):
+		var dsum: Dictionary = save_mgr.call("get_daily_summary") as Dictionary
+		today_done = bool(dsum.get("today_completed", false))
+		streak = int(dsum.get("streak", 0))
+	if today_done:
+		_daily_btn.text = "%s [OK | %d]" % [base_label, maxi(1, streak)]
+		TextbookTheme.style_paper_button(_daily_btn, 13, 14, 6)
+	else:
+		_daily_btn.text = base_label
+		TextbookTheme.style_button(_daily_btn, 13, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 14, 6)
 
 
 func _reapply_all_styles() -> void:

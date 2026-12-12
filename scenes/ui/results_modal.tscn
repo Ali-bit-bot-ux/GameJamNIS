@@ -82,6 +82,19 @@ layout_mode = 2
 text = "БЕЗ ОШИБОК!"
 horizontal_alignment = 1
 
+[node name="TimeRankLabel" type="Label" parent="CenterContainer/ExamCard/VBox"]
+visible = false
+layout_mode = 2
+text = "Ранг времени: ЗОЛОТО"
+horizontal_alignment = 1
+
+[node name="TopTimesLabel" type="Label" parent="CenterContainer/ExamCard/VBox"]
+visible = false
+layout_mode = 2
+text = "Топ-3 времени: #1 0.0 с"
+horizontal_alignment = 1
+autowrap_mode = 2
+
 [node name="ButtonsRow" type="HFlowContainer" parent="CenterContainer/ExamCard/VBox"]
 layout_mode = 2
 theme_override_constants/h_separation = 10

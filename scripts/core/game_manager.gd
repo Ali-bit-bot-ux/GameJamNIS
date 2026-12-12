@@ -17,6 +17,7 @@ const CHAPTER_SCENES: Dictionary = {
 	"chapter_9": "res://scenes/chapters/chapter_9.tscn",
 	"chapter_10": "res://scenes/chapters/chapter_10.tscn",
 	"chapter_11": "res://scenes/chapters/chapter_11.tscn",
+	"daily_challenge": "res://scenes/chapters/daily_challenge.tscn",
 	"sandbox": "res://scenes/chapters/sandbox.tscn",
 }
 
@@ -259,25 +260,47 @@ func _toggle_vectors_global() -> void:
 func _on_chapter_completed(chapter_id: String, elapsed_time: float, stars: int) -> void:
 	var switches: int = -1
 	var flawless: bool = false
+	var par_time: float = 0.0
 	if _current_chapter != null and is_instance_valid(_current_chapter):
 		if _current_chapter.has_method("get_law_switches"):
 			switches = int(_current_chapter.call("get_law_switches"))
 		if _current_chapter.has_method("is_flawless_run"):
 			flawless = bool(_current_chapter.call("is_flawless_run"))
+		if _current_chapter.has_method("get_par_time"):
+			par_time = float(_current_chapter.call("get_par_time"))
+		else:
+			par_time = _current_chapter.star_time_3
 
 	var save_mgr: Node = _get_save_manager()
 	var best_time: float = elapsed_time
+	var time_rank: String = ""
+	var top_times: Array = []
 	if save_mgr != null and save_mgr.has_method("record_chapter_result"):
-		save_mgr.call("record_chapter_result", chapter_id, elapsed_time, stars, switches, flawless)
+		save_mgr.call("record_chapter_result", chapter_id, elapsed_time, stars, switches, flawless, par_time)
 		var prog: Dictionary = save_mgr.call("get_chapter_progress", chapter_id)
 		best_time = float(prog.get("best_time", elapsed_time))
+		if save_mgr.has_method("compute_time_rank"):
+			time_rank = str(save_mgr.call("compute_time_rank", elapsed_time, par_time))
+		if save_mgr.has_method("get_time_trial_leaderboard"):
+			var lb: Dictionary = save_mgr.call("get_time_trial_leaderboard", chapter_id)
+			top_times = lb.get("top_times", []) as Array
+
+	if chapter_id == "daily_challenge" and save_mgr != null and save_mgr.has_method("record_daily_result"):
+		var date_str: String = Time.get_date_string_from_system()
+		if _current_chapter != null and is_instance_valid(_current_chapter) and _current_chapter.has_method("get_daily_seed_info"):
+			var info: Dictionary = _current_chapter.call("get_daily_seed_info")
+			date_str = str(info.get("date", date_str))
+		save_mgr.call("record_daily_result", date_str, elapsed_time, time_rank)
+
+	if time_rank == "gold" and _hud != null and _hud.has_method("show_red_pen_note"):
+		_hud.call("show_red_pen_note", "pen.gold_finish", true)
 
 	var title: String = chapter_id
 	if _current_chapter != null and is_instance_valid(_current_chapter) and not _current_chapter.chapter_title.is_empty():
 		title = _current_chapter.chapter_title
 
 	if _results_modal != null:
-		_results_modal.show_results(chapter_id, title, elapsed_time, stars, best_time, switches, flawless)
+		_results_modal.show_results(chapter_id, title, elapsed_time, stars, best_time, switches, flawless, time_rank, top_times)
 
 
 func _on_results_next_requested() -> void:

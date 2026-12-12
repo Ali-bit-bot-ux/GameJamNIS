@@ -69,11 +69,16 @@ color = Color(0.788, 0.251, 0.22, 1)
 
 [node name="PrologueRow" type="HBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox"]
 layout_mode = 2
+theme_override_constants/separation = 12
 alignment = 1
 
 [node name="PrologueButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/PrologueRow"]
 layout_mode = 2
 text = "§0. Пролог (начни здесь!)"
+
+[node name="DailyChallengeButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/PrologueRow"]
+layout_mode = 2
+text = "Задача дня"
 
 [node name="CardsGrid" type="GridContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox"]
 layout_mode = 2
@@ -543,6 +548,18 @@ text = "Дневник оценок"
 [node name="JournalCloseButton" type="Button" parent="JournalOverlay/JournalCenter/JournalPanel/JournalVBox/JournalHeaderRow"]
 layout_mode = 2
 text = "Закрыть"
+
+[node name="JournalTabsRow" type="HBoxContainer" parent="JournalOverlay/JournalCenter/JournalPanel/JournalVBox"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TabGradesButton" type="Button" parent="JournalOverlay/JournalCenter/JournalPanel/JournalVBox/JournalTabsRow"]
+layout_mode = 2
+text = "Оценки"
+
+[node name="TabAchievementsButton" type="Button" parent="JournalOverlay/JournalCenter/JournalPanel/JournalVBox/JournalTabsRow"]
+layout_mode = 2
+text = "Достижения (0/14)"
 
 [node name="JournalSummaryLabel" type="Label" parent="JournalOverlay/JournalCenter/JournalPanel/JournalVBox"]
 layout_mode = 2

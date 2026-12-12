@@ -783,7 +783,7 @@ func _test_main_game_manager_flow(tree: SceneTree) -> void:
 	if gm_script != null:
 		var gm_consts: Dictionary = gm_script.get_script_constant_map()
 		var chapter_scenes: Dictionary = gm_consts.get("CHAPTER_SCENES", {}) as Dictionary
-		for cid: String in ["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "chapter_9", "chapter_10", "chapter_11", "sandbox"]:
+		for cid: String in ["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "chapter_9", "chapter_10", "chapter_11", "daily_challenge", "sandbox"]:
 			assert_true(chapter_scenes.has(cid), "GameManager.CHAPTER_SCENES must include '%s'" % cid)
 		var next_map: Dictionary = gm_consts.get("NEXT_CHAPTER_MAP", {}) as Dictionary
 		assert_eq(str(next_map.get("chapter_1", "")), "chapter_2", "NEXT_CHAPTER_MAP chapter_1 -> chapter_2")
@@ -800,8 +800,8 @@ func _test_main_game_manager_flow(tree: SceneTree) -> void:
 
 	assert_true(bool(main_node.call("is_in_menu")), "Main must start in Main Menu (is_in_menu() == true)")
 
-	# Switch through all 12 playable chapters (chapter_1..chapter_11 + sandbox)
-	var playable_chapters: Array[String] = ["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "chapter_9", "chapter_10", "chapter_11", "sandbox"]
+	# Switch through all 13 playable chapters (chapter_1..chapter_11 + daily_challenge + sandbox)
+	var playable_chapters: Array[String] = ["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "chapter_9", "chapter_10", "chapter_11", "daily_challenge", "sandbox"]
 	for cid: String in playable_chapters:
 		main_node.call("load_chapter", cid)
 		await tree.process_frame
@@ -836,6 +836,11 @@ func _test_main_game_manager_flow(tree: SceneTree) -> void:
 
 			results_modal.call("show_results", "sandbox", "Черновик", 10.0, 3, 10.0)
 			assert_false(next_btn.visible, "ResultsModal NextButton must be hidden for sandbox")
+			results_modal.call("show_results", "daily_challenge", "Задача дня", 12.0, 3, 12.0, 2, true, "gold", [12.0, 15.5])
+			assert_false(next_btn.visible, "ResultsModal NextButton must be hidden for daily_challenge")
+			var daily_texts: String = "\n".join(_collect_all_label_texts(results_modal))
+			assert_true(daily_texts.contains("ЗОЛОТО"), "ResultsModal must display Gold rank for daily_challenge")
+			assert_true(daily_texts.contains("12.0"), "ResultsModal must display top times")
 			results_modal.call("hide_modal")
 
 	# Verify ChapterController tracks law switches & hazard deaths, and passes them via GameManager._on_chapter_completed

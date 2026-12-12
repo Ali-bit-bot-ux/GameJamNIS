@@ -16,6 +16,8 @@ signal menu_requested()
 @onready var _grade_label: Label = get_node_or_null("CenterContainer/ExamCard/VBox/GradeLabel") as Label
 @onready var _switches_label: Label = get_node_or_null("CenterContainer/ExamCard/VBox/SwitchesLabel") as Label
 @onready var _flawless_label: Label = get_node_or_null("CenterContainer/ExamCard/VBox/FlawlessLabel") as Label
+@onready var _time_rank_label: Label = get_node_or_null("CenterContainer/ExamCard/VBox/TimeRankLabel") as Label
+@onready var _top_times_label: Label = get_node_or_null("CenterContainer/ExamCard/VBox/TopTimesLabel") as Label
 @onready var _next_btn: Button = $CenterContainer/ExamCard/VBox/ButtonsRow/NextButton
 @onready var _replay_btn: Button = $CenterContainer/ExamCard/VBox/ButtonsRow/ReplayButton
 @onready var _menu_btn: Button = $CenterContainer/ExamCard/VBox/ButtonsRow/MenuButton
@@ -28,6 +30,8 @@ var _last_stars: int = 0
 var _last_best_time: float = 0.0
 var _last_law_switches: int = -1
 var _last_flawless: bool = false
+var _last_time_rank: String = ""
+var _last_top_times: Array = []
 
 
 func _ready() -> void:
@@ -70,7 +74,9 @@ func show_results(
 	stars: int,
 	best_time: float,
 	law_switches: int = -1,
-	flawless: bool = false
+	flawless: bool = false,
+	time_rank: String = "",
+	top_times: Array = []
 ) -> void:
 	_last_chapter_id = chapter_id
 	_last_chapter_title = chapter_title
@@ -79,6 +85,17 @@ func show_results(
 	_last_best_time = best_time
 	_last_law_switches = law_switches
 	_last_flawless = flawless
+	_last_time_rank = time_rank.strip_edges().to_lower()
+	_last_top_times = top_times.duplicate()
+
+	if _last_top_times.is_empty() or _last_time_rank.is_empty():
+		var save_mgr: Node = _get_save_manager()
+		if save_mgr != null and save_mgr.has_method("get_time_trial_leaderboard"):
+			var lb: Dictionary = save_mgr.call("get_time_trial_leaderboard", chapter_id) as Dictionary
+			if _last_top_times.is_empty():
+				_last_top_times = (lb.get("top_times", []) as Array).duplicate()
+			if _last_time_rank.is_empty():
+				_last_time_rank = str(lb.get("best_rank", ""))
 
 	_ensure_metric_labels()
 	_populate_texts()
@@ -118,11 +135,39 @@ func _populate_texts() -> void:
 		_flawless_label.text = _tr("results.flawless", "БЕЗ ОШИБОК!")
 		_flawless_label.visible = _last_flawless
 
+	if _time_rank_label != null:
+		match _last_time_rank:
+			"gold":
+				_time_rank_label.text = _tr("hud.time_rank_gold", "Ранг времени: ЗОЛОТО")
+				TextbookTheme.style_label(_time_rank_label, 15, Color("b47b12"))
+				_time_rank_label.visible = true
+			"silver":
+				_time_rank_label.text = _tr("hud.time_rank_silver", "Ранг времени: СЕРЕБРО")
+				TextbookTheme.style_label(_time_rank_label, 14, Color("5a626b"))
+				_time_rank_label.visible = true
+			"bronze":
+				_time_rank_label.text = _tr("hud.time_rank_bronze", "Ранг времени: БРОНЗА")
+				TextbookTheme.style_label(_time_rank_label, 14, Color("8a532b"))
+				_time_rank_label.visible = true
+			_:
+				_time_rank_label.visible = false
+
+	if _top_times_label != null:
+		if not _last_top_times.is_empty():
+			var parts: Array[String] = []
+			var max_items: int = mini(3, _last_top_times.size())
+			for i: int in range(max_items):
+				parts.append("#%d %s" % [i + 1, _format_time_localized(float(_last_top_times[i]))])
+			_top_times_label.text = "%s: %s" % [_tr("hud.top_times", "Топ-3 времени"), "  |  ".join(parts)]
+			_top_times_label.visible = true
+		else:
+			_top_times_label.visible = false
+
 	if _next_btn != null:
 		if _last_chapter_id == "chapter_11":
 			_next_btn.text = _tr("results.to_sandbox", "В «Черновик»")
 			_next_btn.visible = true
-		elif _last_chapter_id == "sandbox":
+		elif _last_chapter_id == "sandbox" or _last_chapter_id == "daily_challenge":
 			_next_btn.visible = false
 		else:
 			_next_btn.text = _tr("results.next_chapter", "Следующая глава")
@@ -160,6 +205,10 @@ func _apply_styles() -> void:
 		TextbookTheme.style_label(_switches_label, 14, TextbookTheme.COLOR_INK_MUTED)
 	if _flawless_label != null:
 		TextbookTheme.style_label(_flawless_label, 15, Color("256b38"))
+	if _time_rank_label != null:
+		TextbookTheme.style_label(_time_rank_label, 15, Color("b47b12"))
+	if _top_times_label != null:
+		TextbookTheme.style_label(_top_times_label, 13, TextbookTheme.COLOR_INK_MUTED)
 
 	if _next_btn != null:
 		TextbookTheme.style_button(_next_btn, 15, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 14, 8)
@@ -212,6 +261,23 @@ func _ensure_metric_labels() -> void:
 		vbox.add_child(_flawless_label)
 		if buttons_row != null:
 			vbox.move_child(_flawless_label, buttons_row.get_index())
+	if _time_rank_label == null:
+		_time_rank_label = Label.new()
+		_time_rank_label.name = "TimeRankLabel"
+		_time_rank_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_time_rank_label.visible = false
+		vbox.add_child(_time_rank_label)
+		if buttons_row != null:
+			vbox.move_child(_time_rank_label, buttons_row.get_index())
+	if _top_times_label == null:
+		_top_times_label = Label.new()
+		_top_times_label.name = "TopTimesLabel"
+		_top_times_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_top_times_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		_top_times_label.visible = false
+		vbox.add_child(_top_times_label)
+		if buttons_row != null:
+			vbox.move_child(_top_times_label, buttons_row.get_index())
 
 
 func _play_ui_click() -> void:

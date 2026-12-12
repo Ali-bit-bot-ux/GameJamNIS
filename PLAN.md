@@ -120,7 +120,7 @@
   - *Проверка:* `tests/test_paper_fold.gd` и `_test_chapter_10_scene_and_mechanics` в `tests/test_chapters.gd`.
 - [x] **Шаг 28 (`asset-modeler` + `game-coder` + `gamedesign-sound-integrator`):** Механика «Калька-Призрак» (`TracingGhostController`, `[T]`, префаб `ghost_ball.tscn`) + Глава XI «§11. Калька-Призрак» (кооп с двойником на нефиксируемых весах).
   - *Проверка:* `tests/test_tracing_ghost.gd` и `_test_chapter_11_scene_and_mechanics` в `tests/test_chapters.gd`.
-- [ ] **Шаг 29 (`game-coder`):** «Красная ручка учителя» на полях, 14 достижений-печатей в `SaveManager` и «Дневнике», «Контрольная на время» (топ-3 рекорда и золотой ранг) и детерминированная «Задача дня» (`daily_challenge`).
+- [x] **Шаг 29 (`game-coder`):** «Красная ручка учителя» на полях, 14 достижений-печатей в `SaveManager` и «Дневнике», «Контрольная на время» (топ-3 рекорда и золотой ранг) и детерминированная «Задача дня» (`daily_challenge`).
   - *Проверка:* `tests/test_achievements_and_daily.gd`.
 - [ ] **Шаг 30 (`gamedesign-sound-integrator` + `game-coder`):** Настоящее 3D-перелистывание страниц, тёплая виньетка/живая обложка, звуки ползунка и сгиба бумаги (`slider_tick`, `paper_fold`), поддержка геймпада и обновление `MainMenu` под все 12 глав (`§0`–`§11`), `Задача дня`, `Черновик` и `RU/EN`.
   - *Проверка:* `tests/test_presentation_and_gamepad.gd` и обновлённый `tests/test_ui_and_save.gd`.

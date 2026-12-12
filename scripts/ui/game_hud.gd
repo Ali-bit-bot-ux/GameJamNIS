@@ -7,6 +7,7 @@ extends Control
 signal menu_requested()
 signal restart_requested()
 signal vectors_toggled(enabled: bool)
+signal red_pen_note_shown(key: String)
 
 const PaperFoldControllerScript := preload("res://scripts/entities/paper_fold_controller.gd")
 const TracingGhostControllerScript := preload("res://scripts/entities/tracing_ghost_controller.gd")
@@ -14,6 +15,9 @@ const TracingGhostControllerScript := preload("res://scripts/entities/tracing_gh
 const NARROW_VIEWPORT_WIDTH: float = 960.0
 const OOB_TOAST_DURATION: float = 1.8
 const HINT_HIGHLIGHT_DURATION: float = 6.0
+const RED_PEN_TOAST_DURATION: float = 4.0
+const RED_PEN_COOLDOWN: float = 5.0
+const ACHIEVEMENT_TOAST_DURATION: float = 3.6
 
 const LAW_SPECS: Array[Dictionary] = [
 	{
@@ -180,6 +184,10 @@ const FORMULA_HACK_SPECS: Array[Dictionary] = [
 
 @onready var _oob_toast: PanelContainer = $OobToast
 @onready var _oob_label: Label = $OobToast/OobLabel
+@onready var _red_pen_toast: PanelContainer = get_node_or_null("RedPenToast") as PanelContainer
+@onready var _red_pen_label: Label = get_node_or_null("RedPenToast/RedPenLabel") as Label
+@onready var _achievement_toast: PanelContainer = get_node_or_null("AchievementToast") as PanelContainer
+@onready var _achievement_label: Label = get_node_or_null("AchievementToast/AchievementLabel") as Label
 
 @onready var _sandbox_bar: PanelContainer = $SandboxBar
 @onready var _sandbox_items_row: HFlowContainer = $SandboxBar/SandboxFlow
@@ -215,6 +223,11 @@ var _syncing_ui: bool = false
 var _formulas_collapsed: bool = false
 var _user_toggled_collapse: bool = false
 var _oob_timer: float = 0.0
+var _red_pen_timer: float = 0.0
+var _red_pen_cooldown: float = 0.0
+var _last_red_pen_key: String = ""
+var _achievement_timer: float = 0.0
+var _last_achievement_id: String = ""
 var _highlighted_law: String = ""
 var _hint_active: bool = false
 var _hint_timer: float = 0.0
@@ -247,6 +260,9 @@ func _ready() -> void:
 	if save_mgr != null and save_mgr.has_signal("settings_changed"):
 		if not save_mgr.is_connected("settings_changed", _on_save_settings_changed):
 			save_mgr.connect("settings_changed", _on_save_settings_changed)
+	if save_mgr != null and save_mgr.has_signal("achievement_unlocked"):
+		if not save_mgr.is_connected("achievement_unlocked", _on_achievement_unlocked):
+			save_mgr.connect("achievement_unlocked", _on_achievement_unlocked)
 
 	var loc: Node = _get_localization()
 	if loc != null and loc.has_signal("language_changed"):
@@ -273,6 +289,9 @@ func _exit_tree() -> void:
 	if save_mgr != null and save_mgr.has_signal("settings_changed"):
 		if save_mgr.is_connected("settings_changed", _on_save_settings_changed):
 			save_mgr.disconnect("settings_changed", _on_save_settings_changed)
+	if save_mgr != null and save_mgr.has_signal("achievement_unlocked"):
+		if save_mgr.is_connected("achievement_unlocked", _on_achievement_unlocked):
+			save_mgr.disconnect("achievement_unlocked", _on_achievement_unlocked)
 	var loc: Node = _get_localization()
 	if loc != null and loc.has_signal("language_changed"):
 		if loc.is_connected("language_changed", _on_language_changed):
@@ -287,6 +306,18 @@ func _process(delta: float) -> void:
 		_oob_timer = maxf(0.0, _oob_timer - delta)
 		if _oob_timer <= 0.0 and _oob_toast != null:
 			_oob_toast.visible = false
+
+	if _red_pen_cooldown > 0.0:
+		_red_pen_cooldown = maxf(0.0, _red_pen_cooldown - delta)
+	if _red_pen_timer > 0.0:
+		_red_pen_timer = maxf(0.0, _red_pen_timer - delta)
+		if _red_pen_timer <= 0.0 and _red_pen_toast != null:
+			_red_pen_toast.visible = false
+
+	if _achievement_timer > 0.0:
+		_achievement_timer = maxf(0.0, _achievement_timer - delta)
+		if _achievement_timer <= 0.0 and _achievement_toast != null:
+			_achievement_toast.visible = false
 
 	if _hint_active and _hint_timer > 0.0:
 		_hint_timer = maxf(0.0, _hint_timer - delta)
@@ -437,6 +468,14 @@ func bind_chapter(controller: ChapterController) -> void:
 	if _oob_toast != null:
 		_oob_toast.visible = false
 	_oob_timer = 0.0
+	if _red_pen_toast != null:
+		_red_pen_toast.visible = false
+	_red_pen_timer = 0.0
+	_red_pen_cooldown = 0.0
+	_last_red_pen_key = ""
+	if _achievement_toast != null:
+		_achievement_toast.visible = false
+	_achievement_timer = 0.0
 	_clear_hint_highlight(false)
 
 	if _chapter != null and is_instance_valid(_chapter):
@@ -452,6 +491,8 @@ func bind_chapter(controller: ChapterController) -> void:
 			_chapter.margin_note_changed.connect(_on_margin_note_changed)
 		if not _chapter.out_of_bounds_notice.is_connected(_on_out_of_bounds_notice):
 			_chapter.out_of_bounds_notice.connect(_on_out_of_bounds_notice)
+		if _chapter.has_signal("red_pen_requested") and not _chapter.is_connected("red_pen_requested", _on_chapter_red_pen_requested):
+			_chapter.connect("red_pen_requested", _on_chapter_red_pen_requested)
 
 		_fold_controller = _find_paper_fold_controller(_chapter)
 		if _fold_controller != null:
@@ -561,6 +602,42 @@ func get_formula_hack_button(hack_key: String) -> Button:
 	return _hack_buttons.get(hack_key, null) as Button
 
 
+## Displays a non-interactive teacher's red-pen margin toast with cooldown gating unless force=true.
+func show_red_pen_note(localization_key: String, force: bool = false) -> bool:
+	if localization_key.is_empty():
+		return false
+	if not force and _red_pen_cooldown > 0.0:
+		return false
+	_last_red_pen_key = localization_key
+	_red_pen_cooldown = RED_PEN_COOLDOWN
+	_red_pen_timer = RED_PEN_TOAST_DURATION
+	if _red_pen_label != null:
+		_red_pen_label.text = _tr(localization_key, localization_key)
+	if _red_pen_toast != null:
+		_red_pen_toast.visible = true
+	red_pen_note_shown.emit(localization_key)
+	return true
+
+
+## Returns the localization key of the most recently shown teacher's red-pen note.
+func get_last_red_pen_key() -> String:
+	return _last_red_pen_key
+
+
+## Displays an achievement stamp unlocked toast for ach_id.
+func show_achievement_toast(ach_id: String) -> void:
+	if ach_id.is_empty():
+		return
+	_last_achievement_id = ach_id
+	_achievement_timer = ACHIEVEMENT_TOAST_DURATION
+	if _achievement_label != null:
+		var title: String = _tr("ach.%s.title" % ach_id, ach_id)
+		var tmpl: String = _tr("hud.achievement_unlocked", "Печать получена: %s")
+		_achievement_label.text = tmpl % title
+	if _achievement_toast != null:
+		_achievement_toast.visible = true
+
+
 ## Adjusts layout, panel sizing, and touch controls visibility based on viewport dimensions and SaveManager settings.
 func update_responsive_layout(viewport_size: Vector2) -> void:
 	var was_updating: bool = _updating_layout
@@ -632,6 +709,21 @@ func update_responsive_layout(viewport_size: Vector2) -> void:
 		var sandbox_visible: bool = _sandbox_bar != null and _sandbox_bar.visible
 		_controls_hint.visible = (not touch_visible) and (not sandbox_visible) and (not is_narrow)
 
+	if _red_pen_toast != null:
+		var bottom_base: float = -10.0
+		if _sandbox_bar != null and _sandbox_bar.visible:
+			bottom_base = _sandbox_bar.offset_top - 8.0
+		elif _touch_controls != null and _touch_controls.visible:
+			bottom_base = -96.0
+		elif _controls_hint != null and _controls_hint.visible:
+			bottom_base = -52.0
+		var max_toast_w: float = maxf(220.0, width - (24.0 if _formulas_collapsed else (card_width + 36.0)))
+		var toast_w: float = minf(460.0, max_toast_w)
+		_red_pen_toast.offset_left = 12.0
+		_red_pen_toast.offset_right = 12.0 + toast_w
+		_red_pen_toast.offset_bottom = bottom_base
+		_red_pen_toast.offset_top = bottom_base - 52.0
+
 	if _note_banner != null:
 		var note_right: float = -card_width - 24.0
 		_note_banner.offset_top = top_offset
@@ -676,6 +768,36 @@ func _apply_styles() -> void:
 		TextbookTheme.style_panel(_oob_toast, false, 16, 10)
 	if _oob_label != null:
 		TextbookTheme.style_label(_oob_label, 15, TextbookTheme.COLOR_RED_RULE)
+
+	if _red_pen_toast != null:
+		_red_pen_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var red_style := TextbookTheme.make_paper_panel_style(
+			Color(0.99, 0.94, 0.91, 0.96),
+			TextbookTheme.COLOR_RED_RULE,
+			2,
+			8,
+			14,
+			8
+		)
+		_red_pen_toast.add_theme_stylebox_override("panel", red_style)
+	if _red_pen_label != null:
+		_red_pen_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		TextbookTheme.style_label(_red_pen_label, 14, TextbookTheme.COLOR_RED_RULE)
+
+	if _achievement_toast != null:
+		_achievement_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var ach_style := TextbookTheme.make_paper_panel_style(
+			Color(0.99, 0.96, 0.86, 0.97),
+			TextbookTheme.COLOR_BRASS_BTN,
+			3,
+			8,
+			16,
+			8
+		)
+		_achievement_toast.add_theme_stylebox_override("panel", ach_style)
+	if _achievement_label != null:
+		_achievement_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		TextbookTheme.style_label(_achievement_label, 14, TextbookTheme.COLOR_INK_TEXT)
 
 	if _sandbox_bar != null:
 		TextbookTheme.style_panel(_sandbox_bar, false, 10, 8)
@@ -994,6 +1116,8 @@ func _unbind_chapter_signals() -> void:
 			_chapter.margin_note_changed.disconnect(_on_margin_note_changed)
 		if _chapter.out_of_bounds_notice.is_connected(_on_out_of_bounds_notice):
 			_chapter.out_of_bounds_notice.disconnect(_on_out_of_bounds_notice)
+		if _chapter.has_signal("red_pen_requested") and _chapter.is_connected("red_pen_requested", _on_chapter_red_pen_requested):
+			_chapter.disconnect("red_pen_requested", _on_chapter_red_pen_requested)
 	if _sandbox != null and is_instance_valid(_sandbox):
 		if _sandbox.object_spawned.is_connected(_on_sandbox_object_spawned):
 			_sandbox.object_spawned.disconnect(_on_sandbox_object_spawned)
@@ -1074,6 +1198,15 @@ func _on_out_of_bounds_notice() -> void:
 	if _oob_toast != null:
 		_oob_toast.visible = true
 		_oob_timer = OOB_TOAST_DURATION
+	show_red_pen_note("pen.fall_oob")
+
+
+func _on_chapter_red_pen_requested(localization_key: String) -> void:
+	show_red_pen_note(localization_key)
+
+
+func _on_achievement_unlocked(ach_id: String) -> void:
+	show_achievement_toast(ach_id)
 
 
 func _on_sandbox_object_spawned(_node: Node3D, _total_count: int) -> void:
@@ -1396,6 +1529,12 @@ func _refresh_localized_texts() -> void:
 		_margin_header_label.text = _tr("hud.margins_header", "Формулы на полях")
 	if _oob_label != null:
 		_oob_label.text = _tr("hud.oob_toast", "Выход за поля! Возврат к закладке...")
+	if _red_pen_label != null and not _last_red_pen_key.is_empty():
+		_red_pen_label.text = _tr(_last_red_pen_key, _last_red_pen_key)
+	if _achievement_label != null and not _last_achievement_id.is_empty():
+		var title: String = _tr("ach.%s.title" % _last_achievement_id, _last_achievement_id)
+		var tmpl: String = _tr("hud.achievement_unlocked", "Печать получена: %s")
+		_achievement_label.text = tmpl % title
 	if _touch_jump_btn != null:
 		_touch_jump_btn.text = _tr("hud.touch_jump", "^ Прыжок")
 	if _controls_hint_label != null:
