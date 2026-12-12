@@ -67,6 +67,14 @@ custom_minimum_size = Vector2(0, 3)
 layout_mode = 2
 color = Color(0.788, 0.251, 0.22, 1)
 
+[node name="PrologueRow" type="HBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox"]
+layout_mode = 2
+alignment = 1
+
+[node name="PrologueButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/PrologueRow"]
+layout_mode = 2
+text = "§0. Пролог (начни здесь!)"
+
 [node name="CardsGrid" type="GridContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox"]
 layout_mode = 2
 theme_override_constants/h_separation = 12
@@ -486,6 +494,10 @@ text = "Тач-кнопки: Авто"
 layout_mode = 2
 text = "Дневник"
 
+[node name="SettingsButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/SettingsRow"]
+layout_mode = 2
+text = "Настройки"
+
 [node name="JournalOverlay" type="Control" parent="."]
 visible = false
 layout_mode = 1
@@ -551,3 +563,142 @@ size_flags_vertical = 3
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 6
+
+[node name="SettingsOverlay" type="Control" parent="."]
+visible = false
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="SettingsDim" type="ColorRect" parent="SettingsOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.12, 0.09, 0.07, 0.6)
+
+[node name="SettingsCenter" type="CenterContainer" parent="SettingsOverlay"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="SettingsPanel" type="PanelContainer" parent="SettingsOverlay/SettingsCenter"]
+custom_minimum_size = Vector2(540, 310)
+layout_mode = 2
+
+[node name="SettingsVBox" type="VBoxContainer" parent="SettingsOverlay/SettingsCenter/SettingsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SettingsHeaderRow" type="HBoxContainer" parent="SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox"]
+layout_mode = 2
+
+[node name="SettingsTitleLabel" type="Label" parent="SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsHeaderRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Настройки"
+
+[node name="SettingsCloseButton" type="Button" parent="SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsHeaderRow"]
+layout_mode = 2
+text = "Закрыть"
+
+[node name="SettingsRule" type="ColorRect" parent="SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox"]
+custom_minimum_size = Vector2(0, 2)
+layout_mode = 2
+color = Color(0.788, 0.251, 0.22, 1)
+
+[node name="SettingsScroll" type="ScrollContainer" parent="SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox"]
+custom_minimum_size = Vector2(0, 210)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="SettingsBody" type="VBoxContainer" parent="SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+
+[node name="MusicVolRow" type="HBoxContainer" parent="SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll/SettingsBody"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="MusicVolLabel" type="Label" parent="SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll/SettingsBody/MusicVolRow"]
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+text = "Громкость музыки"
+
+[node name="MusicVolumeSlider" type="HSlider" parent="SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll/SettingsBody/MusicVolRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 1.0
+step = 0.05
+value = 0.6
+
+[node name="SfxVolRow" type="HBoxContainer" parent="SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll/SettingsBody"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SfxVolLabel" type="Label" parent="SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll/SettingsBody/SfxVolRow"]
+custom_minimum_size = Vector2(180, 0)
+layout_mode = 2
+text = "Громкость эффектов"
+
+[node name="SfxVolumeSlider" type="HSlider" parent="SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll/SettingsBody/SfxVolRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+max_value = 1.0
+step = 0.05
+value = 0.9
+
+[node name="AccessibilityRow" type="HFlowContainer" parent="SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll/SettingsBody"]
+layout_mode = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 8
+alignment = 1
+
+[node name="LargeFontButton" type="Button" parent="SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll/SettingsBody/AccessibilityRow"]
+layout_mode = 2
+text = "Крупный шрифт: Выкл"
+
+[node name="ColorblindButton" type="Button" parent="SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll/SettingsBody/AccessibilityRow"]
+layout_mode = 2
+text = "Дальтонизм: Выкл"
+
+[node name="LanguageButton" type="Button" parent="SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll/SettingsBody/AccessibilityRow"]
+layout_mode = 2
+text = "Язык: RU / EN"
+
+[node name="ResetRow" type="HBoxContainer" parent="SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll/SettingsBody"]
+layout_mode = 2
+alignment = 1
+
+[node name="ResetProgressButton" type="Button" parent="SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll/SettingsBody/ResetRow"]
+layout_mode = 2
+text = "Сбросить прогресс"
+
+[node name="ResetConfirmRow" type="HBoxContainer" parent="SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll/SettingsBody"]
+visible = false
+layout_mode = 2
+theme_override_constants/separation = 8
+alignment = 1
+
+[node name="ResetConfirmLabel" type="Label" parent="SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll/SettingsBody/ResetConfirmRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Точно сбросить весь прогресс прохождения?"
+autowrap_mode = 2
+
+[node name="ConfirmResetYes" type="Button" parent="SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll/SettingsBody/ResetConfirmRow"]
+layout_mode = 2
+text = "Да"
+
+[node name="ConfirmResetNo" type="Button" parent="SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll/SettingsBody/ResetConfirmRow"]
+layout_mode = 2
+text = "Нет"

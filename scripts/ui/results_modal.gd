@@ -21,8 +21,18 @@ signal menu_requested()
 @onready var _menu_btn: Button = $CenterContainer/ExamCard/VBox/ButtonsRow/MenuButton
 
 
+var _last_chapter_id: String = ""
+var _last_chapter_title: String = ""
+var _last_elapsed_time: float = 0.0
+var _last_stars: int = 0
+var _last_best_time: float = 0.0
+var _last_law_switches: int = -1
+var _last_flawless: bool = false
+
+
 func _ready() -> void:
 	_ensure_metric_labels()
+	_sync_large_font_from_save()
 	_apply_styles()
 	if _next_btn != null and not _next_btn.pressed.is_connected(_on_next_pressed):
 		_next_btn.pressed.connect(_on_next_pressed)
@@ -30,6 +40,26 @@ func _ready() -> void:
 		_replay_btn.pressed.connect(_on_replay_pressed)
 	if _menu_btn != null and not _menu_btn.pressed.is_connected(_on_menu_pressed):
 		_menu_btn.pressed.connect(_on_menu_pressed)
+
+	var save_mgr: Node = _get_save_manager()
+	if save_mgr != null and save_mgr.has_signal("settings_changed"):
+		if not save_mgr.is_connected("settings_changed", _on_save_settings_changed):
+			save_mgr.connect("settings_changed", _on_save_settings_changed)
+	var loc: Node = _get_localization()
+	if loc != null and loc.has_signal("language_changed"):
+		if not loc.is_connected("language_changed", _on_language_changed):
+			loc.connect("language_changed", _on_language_changed)
+
+
+func _exit_tree() -> void:
+	var save_mgr: Node = _get_save_manager()
+	if save_mgr != null and save_mgr.has_signal("settings_changed"):
+		if save_mgr.is_connected("settings_changed", _on_save_settings_changed):
+			save_mgr.disconnect("settings_changed", _on_save_settings_changed)
+	var loc: Node = _get_localization()
+	if loc != null and loc.has_signal("language_changed"):
+		if loc.is_connected("language_changed", _on_language_changed):
+			loc.disconnect("language_changed", _on_language_changed)
 
 
 ## Displays the results modal populated with completion metrics, grade, and next-chapter availability.
@@ -42,42 +72,65 @@ func show_results(
 	law_switches: int = -1,
 	flawless: bool = false
 ) -> void:
-	_ensure_metric_labels()
-	if _title_label != null:
-		_title_label.text = chapter_title if not chapter_title.is_empty() else chapter_id
-	if _stars_label != null:
-		_stars_label.text = TextbookTheme.format_stars(stars)
-	if _time_label != null:
-		_time_label.text = "Время: %s" % TextbookTheme.format_time_short(elapsed_time)
-	if _best_label != null:
-		var resolved_best: float = best_time if best_time > 0.0 else elapsed_time
-		_best_label.text = "Лучшее время: %s" % TextbookTheme.format_time_short(resolved_best)
+	_last_chapter_id = chapter_id
+	_last_chapter_title = chapter_title
+	_last_elapsed_time = elapsed_time
+	_last_stars = stars
+	_last_best_time = best_time
+	_last_law_switches = law_switches
+	_last_flawless = flawless
 
-	var grade: String = SaveManagerScript.compute_grade(stars, flawless)
+	_ensure_metric_labels()
+	_populate_texts()
+	visible = true
+
+
+func _populate_texts() -> void:
+	if _stamp_label != null:
+		_stamp_label.text = _tr("results.solved", "РЕШЕНО!")
+	if _title_label != null:
+		var fallback_title: String = _last_chapter_title if not _last_chapter_title.is_empty() else _last_chapter_id
+		var loc: Node = _get_localization()
+		if loc != null and loc.has_method("get_language") and str(loc.call("get_language")) != "ru":
+			var key: String = "%s.title" % _last_chapter_id
+			if loc.has_method("has_key") and bool(loc.call("has_key", key)):
+				fallback_title = str(loc.call("tr_key", key, fallback_title))
+		_title_label.text = fallback_title
+	if _stars_label != null:
+		_stars_label.text = TextbookTheme.format_stars(_last_stars)
+	if _time_label != null:
+		_time_label.text = "%s: %s" % [_tr("results.time", "Время"), _format_time_localized(_last_elapsed_time)]
+	if _best_label != null:
+		var resolved_best: float = _last_best_time if _last_best_time > 0.0 else _last_elapsed_time
+		_best_label.text = "%s: %s" % [_tr("results.best_time", "Лучшее время"), _format_time_localized(resolved_best)]
+
+	var grade: String = SaveManagerScript.compute_grade(_last_stars, _last_flawless)
 	if _grade_label != null:
-		_grade_label.text = "Оценка: %s" % grade
+		_grade_label.text = "%s: %s" % [_tr("results.grade", "Оценка"), grade]
 		_grade_label.visible = true
 	if _switches_label != null:
-		if law_switches >= 0:
-			_switches_label.text = "Переключений законов: %d" % law_switches
+		if _last_law_switches >= 0:
+			_switches_label.text = "%s: %d" % [_tr("results.switches", "Переключений законов"), _last_law_switches]
 			_switches_label.visible = true
 		else:
 			_switches_label.visible = false
 	if _flawless_label != null:
-		_flawless_label.text = "БЕЗ ОШИБОК!"
-		_flawless_label.visible = flawless
+		_flawless_label.text = _tr("results.flawless", "БЕЗ ОШИБОК!")
+		_flawless_label.visible = _last_flawless
 
 	if _next_btn != null:
-		if chapter_id == "chapter_8":
-			_next_btn.text = "В «Черновик»"
+		if _last_chapter_id == "chapter_8":
+			_next_btn.text = _tr("results.to_sandbox", "В «Черновик»")
 			_next_btn.visible = true
-		elif chapter_id == "sandbox":
+		elif _last_chapter_id == "sandbox":
 			_next_btn.visible = false
 		else:
-			_next_btn.text = "Следующая глава"
+			_next_btn.text = _tr("results.next_chapter", "Следующая глава")
 			_next_btn.visible = true
-
-	visible = true
+	if _replay_btn != null:
+		_replay_btn.text = _tr("results.replay", "Переиграть")
+	if _menu_btn != null:
+		_menu_btn.text = _tr("results.menu", "Оглавление")
 
 
 ## Hides the results modal.
@@ -167,3 +220,46 @@ func _play_ui_click() -> void:
 	var audio_mgr: Node = get_tree().root.get_node_or_null("AudioManager")
 	if audio_mgr != null and audio_mgr.has_method("play_sfx"):
 		audio_mgr.call("play_sfx", "ui_click")
+
+
+func _on_save_settings_changed(key: String, _value: Variant) -> void:
+	if key == "large_font":
+		_sync_large_font_from_save()
+		_apply_styles()
+
+
+func _on_language_changed(_lang: String) -> void:
+	if visible:
+		_populate_texts()
+
+
+func _sync_large_font_from_save() -> void:
+	var save_mgr: Node = _get_save_manager()
+	if save_mgr != null and save_mgr.has_method("get_setting"):
+		TextbookTheme.set_large_font(bool(save_mgr.call("get_setting", "large_font", false)))
+
+
+func _format_time_localized(seconds: float) -> String:
+	var loc: Node = _get_localization()
+	if loc != null and loc.has_method("get_language") and str(loc.call("get_language")) == "en":
+		return "%.1f s" % maxf(0.0, seconds)
+	return TextbookTheme.format_time_short(seconds)
+
+
+func _tr(key: String, fallback: String) -> String:
+	var loc: Node = _get_localization()
+	if loc != null and loc.has_method("tr_key"):
+		return str(loc.call("tr_key", key, fallback))
+	return fallback
+
+
+func _get_save_manager() -> Node:
+	if not is_inside_tree() or get_tree() == null:
+		return null
+	return get_tree().root.get_node_or_null("SaveManager")
+
+
+func _get_localization() -> Node:
+	if not is_inside_tree() or get_tree() == null:
+		return null
+	return get_tree().root.get_node_or_null("Localization")

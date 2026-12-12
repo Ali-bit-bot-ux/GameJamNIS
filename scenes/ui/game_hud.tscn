@@ -56,6 +56,10 @@ text = "Норма (F)"
 layout_mode = 2
 text = "Заново (R)"
 
+[node name="HintButton" type="Button" parent="TopBarPanel/TopBarFlow"]
+layout_mode = 2
+text = "Подсказка (H)"
+
 [node name="CollapseButton" type="Button" parent="TopBarPanel/TopBarFlow"]
 layout_mode = 2
 text = "Формулы [-]"

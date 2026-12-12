@@ -20,6 +20,8 @@ const STRONG_IMPACT_THRESHOLD: float = 16.0
 @export var chapter_title: String = ""
 @export var margin_notes: PackedStringArray = PackedStringArray()
 @export var note_thresholds_x: PackedFloat32Array = PackedFloat32Array()
+@export var hints: PackedStringArray = PackedStringArray()
+@export var hint_laws: PackedStringArray = PackedStringArray()
 @export var star_time_3: float = 25.0
 @export var star_time_2: float = 55.0
 @export var camera_min_x: float = -8.5
@@ -70,6 +72,10 @@ func _ready() -> void:
 
 	if not PhysicsLaws.laws_changed.is_connected(_on_laws_changed_audio):
 		PhysicsLaws.laws_changed.connect(_on_laws_changed_audio)
+	var loc: Node = _get_localization()
+	if loc != null and loc.has_signal("language_changed"):
+		if not loc.is_connected("language_changed", _on_language_changed):
+			loc.connect("language_changed", _on_language_changed)
 
 	_law_switches_count = 0
 	_hazard_deaths_count = 0
@@ -94,6 +100,10 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if PhysicsLaws.laws_changed.is_connected(_on_laws_changed_audio):
 		PhysicsLaws.laws_changed.disconnect(_on_laws_changed_audio)
+	var loc: Node = _get_localization()
+	if loc != null and loc.has_signal("language_changed"):
+		if loc.is_connected("language_changed", _on_language_changed):
+			loc.disconnect("language_changed", _on_language_changed)
 
 
 func _process(delta: float) -> void:
@@ -197,6 +207,28 @@ func get_elapsed_time() -> float:
 ## Returns the currently active contextual margin note text.
 func get_active_margin_note() -> String:
 	return _active_margin_note
+
+
+## Returns the contextual hint {"text": ..., "law": ...} for the current active zone.
+func get_active_hint() -> Dictionary:
+	var idx: int = _active_note_index if _active_note_index >= 0 else 0
+	var text: String = ""
+	if not hints.is_empty():
+		var text_idx: int = clampi(idx, 0, hints.size() - 1)
+		text = hints[text_idx]
+		var loc: Node = _get_localization()
+		if loc != null and loc.has_method("get_language") and str(loc.call("get_language")) != "ru":
+			var key: String = "%s.hint_%d" % [chapter_id, text_idx]
+			if loc.has_method("has_key") and bool(loc.call("has_key", key)):
+				text = str(loc.call("tr_key", key, text))
+	var law: String = ""
+	if not hint_laws.is_empty():
+		var law_idx: int = clampi(idx, 0, hint_laws.size() - 1)
+		law = hint_laws[law_idx]
+	return {
+		"text": text,
+		"law": law,
+	}
 
 
 ## Adds camera shake trauma in [0.0, 1.0].
@@ -317,8 +349,22 @@ func _update_margin_note(force_emit: bool) -> void:
 
 	if force_emit or next_index != _active_note_index:
 		_active_note_index = next_index
-		_active_margin_note = margin_notes[next_index]
+		_active_margin_note = _resolve_localized_note(next_index)
 		margin_note_changed.emit(_active_margin_note)
+
+
+func _resolve_localized_note(idx: int) -> String:
+	var fallback: String = margin_notes[idx] if idx >= 0 and idx < margin_notes.size() else ""
+	var loc: Node = _get_localization()
+	if loc != null and loc.has_method("get_language") and str(loc.call("get_language")) != "ru":
+		var key: String = "%s.note_%d" % [chapter_id, idx]
+		if loc.has_method("has_key") and bool(loc.call("has_key", key)):
+			return str(loc.call("tr_key", key, fallback))
+	return fallback
+
+
+func _on_language_changed(_lang: String) -> void:
+	_update_margin_note(true)
 
 
 func _compute_stars(elapsed: float) -> int:
@@ -421,6 +467,12 @@ func _get_audio_manager() -> Node:
 	if not is_inside_tree() or get_tree() == null:
 		return null
 	return get_tree().root.get_node_or_null("AudioManager")
+
+
+func _get_localization() -> Node:
+	if not is_inside_tree() or get_tree() == null:
+		return null
+	return get_tree().root.get_node_or_null("Localization")
 
 
 func _capture_laws_snapshot() -> PackedFloat32Array:

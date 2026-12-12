@@ -10,8 +10,13 @@ const DEFAULT_SETTINGS: Dictionary = {
 	"muted": false,
 	"music_enabled": true,
 	"master_volume": 0.85,
+	"music_volume": 0.6,
+	"sfx_volume": 0.9,
 	"show_vectors": true,
 	"touch_mode": "auto",
+	"large_font": false,
+	"colorblind_mode": false,
+	"language": "ru",
 }
 
 @export var save_path: String = "user://save_data.json"
@@ -260,6 +265,18 @@ func load_from_disk() -> bool:
 func reset_progress() -> void:
 	_data = _create_empty_data()
 	_emit_all_settings()
+
+
+## Clears all chapter progress (and achievements/top_times/daily if present) while preserving settings, then saves to disk.
+func reset_all_progress() -> void:
+	_data["chapters"] = {}
+	if _data.has("achievements"):
+		_data["achievements"] = {}
+	if _data.has("top_times"):
+		_data["top_times"] = {}
+	if _data.has("daily"):
+		_data["daily"] = {}
+	save_to_disk()
 
 
 func _emit_all_settings() -> void:

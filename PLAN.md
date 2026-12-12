@@ -110,3 +110,23 @@
   - *Проверка:* все 10 наборов тестов зелёные на ветке `main`, Playwright 0 консольных ошибок, замечания ревью устранены.
 
 
+
+### Этап 7 — Версия на 1-е место: Взлом Формул, Сгиб Страницы 3D, Калька-Призрак, RU/EN и Подача (ветка `feature/stage7-polish-and-depth`)
+- [x] **Шаг 25 (`game-coder`):** Локализация RU/EN (`Localization` autoload), расширенные Настройки (громкость музыки/эффектов, крупный шрифт, режим дальтоников, сброс прогресса с подтверждением), система Подсказок (`H` с подсветкой закона) и Пролог `§0` («Как читать поля», `chapter_0`).
+  - *Проверка:* `tests/test_localization.gd` и `tests/test_onboarding_and_settings.gd`.
+- [/] **Шаг 26 (`game-coder` + `gamedesign-sound-integrator`):** Механика «Взломай Формулу» (зачёркивание `m` в `F_g`, `F_g = v·g`, `m = |B|`, зачёркивание `μ`) + Глава IX «§9. Взлом Формул».
+  - *Проверка:* `tests/test_formula_hacker.gd` и `_test_chapter_9_scene_and_mechanics` в `tests/test_chapters.gd`.
+- [ ] **Шаг 27 (`asset-modeler` + `game-coder` + `gamedesign-sound-integrator`):** Механика «Сгиб Страницы» в 3D (`PaperFoldController`, `[Tab]`) + Глава X «§10. Сгиб Страницы» (смыкание пропасти и прямая передача лазера сквозь складку).
+  - *Проверка:* `tests/test_paper_fold.gd` и `_test_chapter_10_scene_and_mechanics` в `tests/test_chapters.gd`.
+- [ ] **Шаг 28 (`asset-modeler` + `game-coder` + `gamedesign-sound-integrator`):** Механика «Калька-Призрак» (`TracingGhostController`, `[T]`, префаб `ghost_ball.tscn`) + Глава XI «§11. Калька-Призрак» (кооп с двойником на нефиксируемых весах).
+  - *Проверка:* `tests/test_tracing_ghost.gd` и `_test_chapter_11_scene_and_mechanics` в `tests/test_chapters.gd`.
+- [ ] **Шаг 29 (`game-coder`):** «Красная ручка учителя» на полях, 14 достижений-печатей в `SaveManager` и «Дневнике», «Контрольная на время» (топ-3 рекорда и золотой ранг) и детерминированная «Задача дня» (`daily_challenge`).
+  - *Проверка:* `tests/test_achievements_and_daily.gd`.
+- [ ] **Шаг 30 (`gamedesign-sound-integrator` + `game-coder`):** Настоящее 3D-перелистывание страниц, тёплая виньетка/живая обложка, звуки ползунка и сгиба бумаги (`slider_tick`, `paper_fold`), поддержка геймпада и обновление `MainMenu` под все 12 глав (`§0`–`§11`), `Задача дня`, `Черновик` и `RU/EN`.
+  - *Проверка:* `tests/test_presentation_and_gamepad.gd` и обновлённый `tests/test_ui_and_save.gd`.
+- [ ] **Шаг 31 (`gamedesign-sound-integrator`):** Пересборка Web + чистый `build/margins-of-physics-web-itch.zip`, живой плейтест Этапа 7 в Playwright MCP (`1280x720` и `844x390` — 0 ошибок консоли, 0 tofu), съёмка скриншотов в `build/itch_media/` и оформление `ITCH_PAGE.md` + `README.md`.
+  - *Проверка:* все скриншоты просмотрены через `read_file`, 0 консольных ошибок.
+- [ ] **Шаг 32 (`research` + `game-coder`):** Независимое код-ревью (`independent-review`) по `git diff main..HEAD` и `SPEC.md`, устранение всех подтверждённых Critical/Warning замечаний, повторный прогон тестов и перепаковка Web/ZIP.
+  - *Проверка:* все тесты зелёные (`0 failed`), ZIP обновлён.
+- [ ] **Шаг 33 (`game-coder`):** Закрытие `PLAN.md` и `PROGRESS.md`, финальное слияние `feature/stage7-polish-and-depth` -> `main` и контрольный прогон всех автотестов на ветке `main`.
+  - *Проверка:* 100% зелёные сьюты на `main`, чистый `git status`.

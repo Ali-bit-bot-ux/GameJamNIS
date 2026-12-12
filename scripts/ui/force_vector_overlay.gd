@@ -18,7 +18,17 @@ const TRAJECTORY_TIME_STEP: float = 0.09
 const MIN_ARROW_PX: float = 24.0
 const MAX_ARROW_PX: float = 128.0
 
+const MARKER_SHAPES: Dictionary = {
+	"Fg": "triangle",
+	"v": "circle",
+	"Fтр": "square",
+	"FB": "diamond",
+	"FA": "hexagon",
+	"Fw": "star",
+}
+
 var _enabled: bool = true
+var _colorblind_mode: bool = false
 var _chapter: ChapterController = null
 var _hero: HeroBall = null
 var _camera: Camera3D = null
@@ -28,10 +38,16 @@ var _coils: Array[MagnetCoil] = []
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	_connect_save_manager()
+	_sync_colorblind_from_save()
 
 
 func _exit_tree() -> void:
 	_disconnect_sandbox_signals()
+	var save_mgr: Node = _get_save_manager()
+	if save_mgr != null and save_mgr.has_signal("settings_changed"):
+		if save_mgr.is_connected("settings_changed", _on_save_settings_changed):
+			save_mgr.disconnect("settings_changed", _on_save_settings_changed)
 
 
 func _process(_delta: float) -> void:
@@ -71,6 +87,16 @@ func set_vectors_enabled(enabled: bool) -> void:
 ## Returns true when force vector drawing is enabled.
 func is_vectors_enabled() -> bool:
 	return _enabled
+
+
+## Returns true if colorblind accessibility markers are enabled in SaveManager.
+func is_colorblind_mode() -> bool:
+	return _colorblind_mode
+
+
+## Returns the geometric marker shape name for a given force vector ID.
+func get_vector_marker_shape(vector_id: String) -> String:
+	return str(MARKER_SHAPES.get(vector_id, "circle"))
 
 
 ## Computes active world-space force and velocity vectors acting on HeroBall.
@@ -197,13 +223,22 @@ func _draw() -> void:
 		var tip_2d: Vector2 = origin_2d + dir_2d * arrow_len
 		var color: Color = entry.get("color", COLOR_FG)
 		var label: String = str(entry.get("label", ""))
+		var vector_id: String = str(entry.get("id", label))
 
 		_draw_ink_arrow(origin_2d, tip_2d, color)
+		if _colorblind_mode:
+			var marker_center: Vector2 = tip_2d + dir_2d * 10.0
+			_draw_colorblind_marker(marker_center, get_vector_marker_shape(vector_id), color)
 		if font != null and not label.is_empty():
-			var label_offset: Vector2 = dir_2d * 10.0 + Vector2(6.0, -4.0)
+			var label_offset: Vector2 = dir_2d * (20.0 if _colorblind_mode else 10.0) + Vector2(6.0, -4.0)
 			var text_pos: Vector2 = tip_2d + label_offset
-			draw_string(font, text_pos + Vector2(1.0, 1.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, COLOR_INK_SHADOW)
-			draw_string(font, text_pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
+			if _colorblind_mode:
+				_draw_high_contrast_label(font, text_pos, label, font_size, color)
+				var dup_pos: Vector2 = origin_2d + dir_2d * (arrow_len * 0.5) + Vector2(-dir_2d.y, dir_2d.x) * 14.0
+				_draw_high_contrast_label(font, dup_pos, label, maxi(11, font_size - 2), color)
+			else:
+				draw_string(font, text_pos + Vector2(1.0, 1.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, COLOR_INK_SHADOW)
+				draw_string(font, text_pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 
 func _draw_ink_arrow(from_pt: Vector2, to_pt: Vector2, color: Color) -> void:
@@ -223,6 +258,73 @@ func _draw_ink_arrow(from_pt: Vector2, to_pt: Vector2, color: Color) -> void:
 	var p2: Vector2 = to_pt - dir * head_len + perp * head_width
 	var p3: Vector2 = to_pt - dir * head_len - perp * head_width
 	draw_colored_polygon(PackedVector2Array([p1, p2, p3]), color)
+
+
+func _draw_colorblind_marker(center: Vector2, shape_name: String, color: Color) -> void:
+	var radius: float = 6.5
+	var outline_col := Color(0.98, 0.96, 0.90, 0.96)
+	var border_col := Color(0.12, 0.09, 0.07, 0.96)
+	match shape_name:
+		"triangle":
+			var pts := PackedVector2Array([
+				center + Vector2(0.0, -radius),
+				center + Vector2(radius * 0.9, radius * 0.75),
+				center + Vector2(-radius * 0.9, radius * 0.75),
+			])
+			_draw_marker_poly(pts, color, outline_col, border_col)
+		"square":
+			var r: float = radius * 0.78
+			var pts := PackedVector2Array([
+				center + Vector2(-r, -r),
+				center + Vector2(r, -r),
+				center + Vector2(r, r),
+				center + Vector2(-r, r),
+			])
+			_draw_marker_poly(pts, color, outline_col, border_col)
+		"diamond":
+			var pts := PackedVector2Array([
+				center + Vector2(0.0, -radius),
+				center + Vector2(radius * 0.82, 0.0),
+				center + Vector2(0.0, radius),
+				center + Vector2(-radius * 0.82, 0.0),
+			])
+			_draw_marker_poly(pts, color, outline_col, border_col)
+		"hexagon":
+			var pts := PackedVector2Array()
+			for i: int in range(6):
+				var ang: float = TAU * float(i) / 6.0 - PI * 0.5
+				pts.append(center + Vector2(cos(ang), sin(ang)) * radius)
+			_draw_marker_poly(pts, color, outline_col, border_col)
+		"star":
+			var pts := PackedVector2Array()
+			for i: int in range(10):
+				var ang: float = TAU * float(i) / 10.0 - PI * 0.5
+				var rad: float = radius if (i % 2 == 0) else radius * 0.45
+				pts.append(center + Vector2(cos(ang), sin(ang)) * rad)
+			_draw_marker_poly(pts, color, outline_col, border_col)
+		_:
+			draw_circle(center, radius + 1.8, border_col)
+			draw_circle(center, radius + 0.6, outline_col)
+			draw_circle(center, radius - 0.8, color)
+
+
+func _draw_marker_poly(pts: PackedVector2Array, fill_col: Color, outline_col: Color, border_col: Color) -> void:
+	draw_colored_polygon(pts, fill_col)
+	var closed := PackedVector2Array(pts)
+	closed.append(pts[0])
+	draw_polyline(closed, outline_col, 3.0, true)
+	draw_polyline(closed, border_col, 1.4, true)
+	draw_colored_polygon(pts, fill_col)
+
+
+func _draw_high_contrast_label(font: Font, pos: Vector2, text: String, font_size: int, color: Color) -> void:
+	var bg_col := Color(0.98, 0.95, 0.88, 0.92)
+	var text_sz: Vector2 = font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size)
+	var rect := Rect2(pos.x - 3.0, pos.y - text_sz.y + 2.0, text_sz.x + 6.0, text_sz.y + 4.0)
+	draw_rect(rect, bg_col, true)
+	draw_rect(rect, COLOR_INK_SHADOW, false, 1.2)
+	draw_string(font, pos + Vector2(1.0, 1.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, COLOR_INK_SHADOW)
+	draw_string(font, pos, text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, color)
 
 
 func _draw_ballistic_trajectory(hero_pos: Vector3) -> void:
@@ -267,3 +369,28 @@ func _disconnect_sandbox_signals() -> void:
 			sb.object_spawned.disconnect(_on_sandbox_object_spawned)
 		if sb.sheet_cleared.is_connected(_on_sandbox_sheet_cleared):
 			sb.sheet_cleared.disconnect(_on_sandbox_sheet_cleared)
+
+
+func _connect_save_manager() -> void:
+	var save_mgr: Node = _get_save_manager()
+	if save_mgr != null and save_mgr.has_signal("settings_changed"):
+		if not save_mgr.is_connected("settings_changed", _on_save_settings_changed):
+			save_mgr.connect("settings_changed", _on_save_settings_changed)
+
+
+func _sync_colorblind_from_save() -> void:
+	var save_mgr: Node = _get_save_manager()
+	if save_mgr != null and save_mgr.has_method("get_setting"):
+		_colorblind_mode = bool(save_mgr.call("get_setting", "colorblind_mode", false))
+
+
+func _on_save_settings_changed(key: String, value: Variant) -> void:
+	if key == "colorblind_mode":
+		_colorblind_mode = bool(value)
+		queue_redraw()
+
+
+func _get_save_manager() -> Node:
+	if not is_inside_tree() or get_tree() == null:
+		return null
+	return get_tree().root.get_node_or_null("SaveManager")

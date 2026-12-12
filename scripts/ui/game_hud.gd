@@ -10,6 +10,7 @@ signal vectors_toggled(enabled: bool)
 
 const NARROW_VIEWPORT_WIDTH: float = 960.0
 const OOB_TOAST_DURATION: float = 1.8
+const HINT_HIGHLIGHT_DURATION: float = 6.0
 
 const LAW_SPECS: Array[Dictionary] = [
 	{
@@ -20,9 +21,9 @@ const LAW_SPECS: Array[Dictionary] = [
 		"max": 25.0,
 		"step": 0.5,
 		"presets": [
-			{"label": "Анти", "value": -10.0},
-			{"label": "Луна", "value": 1.6},
-			{"label": "Земля", "value": 9.8},
+			{"label": "Анти", "loc_key": "preset.anti", "value": -10.0},
+			{"label": "Луна", "loc_key": "preset.moon", "value": 1.6},
+			{"label": "Земля", "loc_key": "preset.earth", "value": 9.8},
 		],
 	},
 	{
@@ -33,8 +34,8 @@ const LAW_SPECS: Array[Dictionary] = [
 		"max": 0.98,
 		"step": 0.02,
 		"presets": [
-			{"label": "Мяч", "value": 0.90},
-			{"label": "Глухо", "value": 0.05},
+			{"label": "Мяч", "loc_key": "preset.ball", "value": 0.90},
+			{"label": "Глухо", "loc_key": "preset.dull", "value": 0.05},
 		],
 	},
 	{
@@ -45,8 +46,8 @@ const LAW_SPECS: Array[Dictionary] = [
 		"max": 1.0,
 		"step": 0.02,
 		"presets": [
-			{"label": "Лёд", "value": 0.05},
-			{"label": "Наждак", "value": 0.95},
+			{"label": "Лёд", "loc_key": "preset.ice", "value": 0.05},
+			{"label": "Наждак", "loc_key": "preset.sandpaper", "value": 0.95},
 		],
 	},
 	{
@@ -57,8 +58,8 @@ const LAW_SPECS: Array[Dictionary] = [
 		"max": 10.0,
 		"step": 0.25,
 		"presets": [
-			{"label": "Лёгкий", "value": 0.75},
-			{"label": "Ядро", "value": 8.0},
+			{"label": "Лёгкий", "loc_key": "preset.light", "value": 0.75},
+			{"label": "Ядро", "loc_key": "preset.heavy", "value": 8.0},
 		],
 	},
 	{
@@ -69,9 +70,9 @@ const LAW_SPECS: Array[Dictionary] = [
 		"max": 1.0,
 		"step": 0.05,
 		"presets": [
-			{"label": "Отталк", "value": -1.0},
-			{"label": "0", "value": 0.0},
-			{"label": "Притяж", "value": 1.0},
+			{"label": "Отталк", "loc_key": "preset.repel", "value": -1.0},
+			{"label": "0", "loc_key": "preset.zero", "value": 0.0},
+			{"label": "Притяж", "loc_key": "preset.attract", "value": 1.0},
 		],
 	},
 	{
@@ -82,9 +83,9 @@ const LAW_SPECS: Array[Dictionary] = [
 		"max": 4.0,
 		"step": 0.1,
 		"presets": [
-			{"label": "Эфир", "value": 0.2},
-			{"label": "Вода", "value": 1.0},
-			{"label": "Ртуть", "value": 3.5},
+			{"label": "Эфир", "loc_key": "preset.ether", "value": 0.2},
+			{"label": "Вода", "loc_key": "preset.water", "value": 1.0},
+			{"label": "Ртуть", "loc_key": "preset.mercury", "value": 3.5},
 		],
 	},
 	{
@@ -108,9 +109,9 @@ const LAW_SPECS: Array[Dictionary] = [
 		"max": 20.0,
 		"step": 1.0,
 		"presets": [
-			{"label": "Вниз -12", "value": -12.0},
-			{"label": "0", "value": 0.0},
-			{"label": "Вверх +16", "value": 16.0},
+			{"label": "Вниз -12", "loc_key": "preset.wind_down", "value": -12.0},
+			{"label": "0", "loc_key": "preset.zero", "value": 0.0},
+			{"label": "Вверх +16", "loc_key": "preset.wind_up", "value": 16.0},
 		],
 	},
 	{
@@ -145,6 +146,7 @@ const SANDBOX_LABELS: Dictionary = {
 }
 
 @onready var _top_bar_panel: PanelContainer = $TopBarPanel
+@onready var _top_bar_flow: HFlowContainer = $TopBarPanel/TopBarFlow
 @onready var _menu_btn: Button = $TopBarPanel/TopBarFlow/MenuButton
 @onready var _chapter_title_label: Label = $TopBarPanel/TopBarFlow/ChapterTitleLabel
 @onready var _timer_label: Label = $TopBarPanel/TopBarFlow/TimerLabel
@@ -152,6 +154,7 @@ const SANDBOX_LABELS: Dictionary = {
 @onready var _mute_btn: Button = $TopBarPanel/TopBarFlow/MuteButton
 @onready var _reset_laws_btn: Button = $TopBarPanel/TopBarFlow/ResetLawsButton
 @onready var _restart_btn: Button = $TopBarPanel/TopBarFlow/RestartButton
+@onready var _hint_btn: Button = get_node_or_null("TopBarPanel/TopBarFlow/HintButton") as Button
 @onready var _collapse_btn: Button = $TopBarPanel/TopBarFlow/CollapseButton
 
 @onready var _margin_card: PanelContainer = $MarginCard
@@ -185,22 +188,31 @@ var _sandbox: SandboxController = null
 var _hero: HeroBall = null
 
 var _law_rows: Dictionary = {}
+var _law_title_labels: Dictionary = {}
 var _law_sliders: Dictionary = {}
 var _law_formula_labels: Dictionary = {}
+var _law_preset_buttons: Dictionary = {}
 var _catalog_buttons: Dictionary = {}
 
 var _syncing_ui: bool = false
 var _formulas_collapsed: bool = false
 var _user_toggled_collapse: bool = false
 var _oob_timer: float = 0.0
+var _highlighted_law: String = ""
+var _hint_active: bool = false
+var _hint_timer: float = 0.0
 var _left_held: bool = false
 var _right_held: bool = false
 var _controls_hint: PanelContainer = null
+var _controls_hint_label: Label = null
 var _preset_cycle_idx: int = 0
+var _updating_layout: bool = false
+var _last_layout_size: Vector2 = Vector2.ZERO
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_sync_large_font_from_save()
 	_apply_styles()
 	_build_law_rows()
 	_build_sandbox_buttons()
@@ -219,7 +231,15 @@ func _ready() -> void:
 		if not save_mgr.is_connected("settings_changed", _on_save_settings_changed):
 			save_mgr.connect("settings_changed", _on_save_settings_changed)
 
+	var loc: Node = _get_localization()
+	if loc != null and loc.has_signal("language_changed"):
+		if not loc.is_connected("language_changed", _on_language_changed):
+			loc.connect("language_changed", _on_language_changed)
+
 	resized.connect(_on_resized)
+	if _top_bar_panel != null and not _top_bar_panel.resized.is_connected(_on_top_bar_resized):
+		_top_bar_panel.resized.connect(_on_top_bar_resized)
+	_refresh_localized_texts()
 	_refresh_settings_buttons()
 	_sync_sliders_from_laws()
 	_refresh_visible_laws()
@@ -236,6 +256,10 @@ func _exit_tree() -> void:
 	if save_mgr != null and save_mgr.has_signal("settings_changed"):
 		if save_mgr.is_connected("settings_changed", _on_save_settings_changed):
 			save_mgr.disconnect("settings_changed", _on_save_settings_changed)
+	var loc: Node = _get_localization()
+	if loc != null and loc.has_signal("language_changed"):
+		if loc.is_connected("language_changed", _on_language_changed):
+			loc.disconnect("language_changed", _on_language_changed)
 
 
 func _process(delta: float) -> void:
@@ -246,6 +270,11 @@ func _process(delta: float) -> void:
 		_oob_timer = maxf(0.0, _oob_timer - delta)
 		if _oob_timer <= 0.0 and _oob_toast != null:
 			_oob_toast.visible = false
+
+	if _hint_active and _hint_timer > 0.0:
+		_hint_timer = maxf(0.0, _hint_timer - delta)
+		if _hint_timer <= 0.0:
+			_clear_hint_highlight(true)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -356,6 +385,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				else:
 					PhysicsLaws.time_scale = 0.25
 				handled = true
+		KEY_H:
+			trigger_hint()
+			handled = true
 
 	if handled:
 		_play_ui_click()
@@ -376,10 +408,12 @@ func bind_chapter(controller: ChapterController) -> void:
 	if _oob_toast != null:
 		_oob_toast.visible = false
 	_oob_timer = 0.0
+	_clear_hint_highlight(false)
 
 	if _chapter != null and is_instance_valid(_chapter):
 		if _chapter_title_label != null:
-			_chapter_title_label.text = _chapter.chapter_title if not _chapter.chapter_title.is_empty() else _chapter.chapter_id
+			var fallback_title: String = _chapter.chapter_title if not _chapter.chapter_title.is_empty() else _chapter.chapter_id
+			_chapter_title_label.text = _resolve_chapter_title(_chapter.chapter_id, fallback_title)
 		if _timer_label != null:
 			_timer_label.visible = (_sandbox == null)
 			_timer_label.text = TextbookTheme.format_time_mm_ss(_chapter.get_elapsed_time())
@@ -407,6 +441,7 @@ func bind_chapter(controller: ChapterController) -> void:
 
 	_sync_sliders_from_laws()
 	_refresh_visible_laws()
+	_refresh_localized_texts()
 	_refresh_settings_buttons()
 	update_responsive_layout(_get_effective_layout_size())
 
@@ -414,6 +449,35 @@ func bind_chapter(controller: ChapterController) -> void:
 ## Returns the Control row for the given law name ("gravity", "elasticity", "friction", "hero_mass", "magnetic_field", "fluid_density", "mirror_angle").
 func get_law_row(law_name: String) -> Control:
 	return _law_rows.get(law_name, null) as Control
+
+
+## Returns the currently highlighted law key from Hint (H), or "" if none.
+func get_highlighted_law() -> String:
+	return _highlighted_law
+
+
+## Toggles the contextual hint banner and highlights the target law row in MarginCard.
+func trigger_hint() -> void:
+	if _hint_active:
+		_clear_hint_highlight(true)
+		return
+
+	var hint_text: String = ""
+	var hint_law: String = ""
+	if _chapter != null and is_instance_valid(_chapter) and _chapter.has_method("get_active_hint"):
+		var hint: Dictionary = _chapter.call("get_active_hint")
+		hint_text = str(hint.get("text", ""))
+		hint_law = str(hint.get("law", ""))
+
+	if hint_text.is_empty():
+		hint_text = _tr("hud.no_hints", "Подсказок нет")
+
+	_hint_active = true
+	_hint_timer = HINT_HIGHLIGHT_DURATION
+	_highlighted_law = hint_law if (not hint_law.is_empty() and _law_rows.has(hint_law)) else ""
+	_update_margin_note_text(hint_text)
+	_refresh_law_row_highlights()
+	update_responsive_layout(_get_effective_layout_size())
 
 
 ## Returns the TouchControls container node.
@@ -428,8 +492,11 @@ func get_sandbox_bar() -> Control:
 
 ## Adjusts layout, panel sizing, and touch controls visibility based on viewport dimensions and SaveManager settings.
 func update_responsive_layout(viewport_size: Vector2) -> void:
+	var was_updating: bool = _updating_layout
+	_updating_layout = true
 	var width: float = viewport_size.x if viewport_size.x > 1.0 else 1280.0
 	var height: float = viewport_size.y if viewport_size.y > 1.0 else 720.0
+	_last_layout_size = Vector2(width, height)
 	var effective_width: float = width
 	if DisplayServer.get_name() != "headless":
 		var win_w: float = float(DisplayServer.window_get_size().x)
@@ -450,6 +517,20 @@ func update_responsive_layout(viewport_size: Vector2) -> void:
 		var show_touch: bool = (touch_mode == "on") or (touch_mode != "off" and (is_narrow or has_touch))
 		_touch_controls.visible = show_touch
 
+	var top_bar_h: float = 44.0
+	if _top_bar_panel != null:
+		var bar_w: float = maxf(220.0, width - 20.0)
+		var est_top_h: float = _compute_flow_container_height(_top_bar_flow, bar_w, 44.0, 16.0)
+		var min_top_h: float = _top_bar_panel.get_combined_minimum_size().y
+		var actual_top_h: float = _top_bar_panel.size.y if absf(_top_bar_panel.size.x - bar_w) <= 2.0 else 0.0
+		top_bar_h = maxf(44.0, maxf(est_top_h, maxf(min_top_h, actual_top_h)))
+		_top_bar_panel.offset_left = 10.0
+		_top_bar_panel.offset_right = -10.0
+		_top_bar_panel.offset_top = 8.0
+		_top_bar_panel.offset_bottom = 8.0 + top_bar_h
+
+	var top_offset: float = 8.0 + top_bar_h + 8.0
+
 	if _sandbox_bar != null:
 		var bar_width: float = maxf(240.0, width - 24.0)
 		var bar_height: float = _compute_sandbox_bar_height(bar_width)
@@ -457,23 +538,22 @@ func update_responsive_layout(viewport_size: Vector2) -> void:
 		_sandbox_bar.offset_bottom = bottom_offset
 		_sandbox_bar.offset_top = bottom_offset - bar_height
 
+	var card_width: float = 252.0 if is_narrow else 330.0
 	if _margin_card != null:
-		var card_width: float = 252.0 if is_narrow else 330.0
 		_margin_card.offset_left = -card_width - 12.0
 		_margin_card.offset_right = -12.0
-		var top_offset: float = 84.0 if is_narrow else 60.0
 		_margin_card.offset_top = top_offset
 		if _formulas_collapsed:
-			_margin_card.offset_bottom = top_offset + 44.0
+			_margin_card.offset_bottom = minf(height - 8.0, top_offset + 44.0)
 		else:
 			var bottom_reserve: float = 104.0 if (_touch_controls != null and _touch_controls.visible) else 24.0
 			if _sandbox_bar != null and _sandbox_bar.visible:
 				bottom_reserve = absf(_sandbox_bar.offset_top) + 10.0
-			var max_card_h: float = clampf(height - top_offset - bottom_reserve, 120.0, maxf(120.0, height - top_offset - 8.0))
+			var max_card_h: float = clampf(height - top_offset - bottom_reserve, 96.0, maxf(96.0, height - top_offset - 8.0))
 			var active_count: int = maxi(1, PhysicsLaws.active_laws.size())
-			var ideal_card_h: float = 54.0 + float(active_count) * 116.0
+			var ideal_card_h: float = 54.0 + float(active_count) * (132.0 if TextbookTheme.is_large_font() else 116.0)
 			var card_h: float = minf(ideal_card_h, max_card_h)
-			_margin_card.offset_bottom = top_offset + card_h
+			_margin_card.offset_bottom = minf(height - 8.0, top_offset + card_h)
 
 	if _controls_hint != null:
 		var touch_visible: bool = _touch_controls != null and _touch_controls.visible
@@ -481,9 +561,12 @@ func update_responsive_layout(viewport_size: Vector2) -> void:
 		_controls_hint.visible = (not touch_visible) and (not sandbox_visible) and (not is_narrow)
 
 	if _note_banner != null:
-		var note_right: float = -276.0 if is_narrow else -356.0
-		_note_banner.offset_top = 84.0 if is_narrow else 60.0
+		var note_right: float = -card_width - 24.0
+		_note_banner.offset_top = top_offset
 		_note_banner.offset_right = note_right
+		var note_h: float = maxf(40.0, _note_banner.get_combined_minimum_size().y)
+		_note_banner.offset_bottom = minf(height - 12.0, top_offset + note_h)
+	_updating_layout = was_updating
 
 
 func _apply_styles() -> void:
@@ -494,11 +577,13 @@ func _apply_styles() -> void:
 	if _timer_label != null:
 		TextbookTheme.style_label(_timer_label, 16, TextbookTheme.COLOR_RED_RULE)
 
-	for btn: Button in [_menu_btn, _vectors_btn, _mute_btn, _reset_laws_btn, _restart_btn, _collapse_btn]:
+	for btn: Button in [_menu_btn, _vectors_btn, _mute_btn, _reset_laws_btn, _restart_btn, _hint_btn, _collapse_btn]:
 		if btn != null:
 			TextbookTheme.style_paper_button(btn, 13, 10, 5)
 	if _reset_laws_btn != null:
 		TextbookTheme.style_button(_reset_laws_btn, 13, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 10, 5)
+	if _hint_btn != null:
+		TextbookTheme.style_button(_hint_btn, 13, TextbookTheme.COLOR_PAPER_CREAM, TextbookTheme.COLOR_RED_RULE, 10, 5)
 
 	if _margin_card != null:
 		TextbookTheme.style_panel(_margin_card, true, 10, 10)
@@ -535,6 +620,8 @@ func _apply_styles() -> void:
 		TextbookTheme.style_touch_button(_touch_right_btn, 26)
 	if _touch_jump_btn != null:
 		TextbookTheme.style_touch_button(_touch_jump_btn, 20)
+	if _controls_hint_label != null:
+		TextbookTheme.style_label(_controls_hint_label, 12, TextbookTheme.COLOR_INK_MUTED)
 
 
 func _build_law_rows() -> void:
@@ -544,16 +631,23 @@ func _build_law_rows() -> void:
 	for child: Node in _laws_container.get_children():
 		child.queue_free()
 	_law_rows.clear()
+	_law_title_labels.clear()
 	_law_sliders.clear()
 	_law_formula_labels.clear()
+	_law_preset_buttons.clear()
 
 	for spec: Dictionary in LAW_SPECS:
 		var law_name: String = str(spec["name"])
 
+		var row_panel := PanelContainer.new()
+		row_panel.name = "Row_%s" % law_name
+		row_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+
 		var row := VBoxContainer.new()
-		row.name = "Row_%s" % law_name
+		row.name = "RowVBox"
 		row.add_theme_constant_override("separation", 4)
 		row.mouse_filter = Control.MOUSE_FILTER_STOP
+		row_panel.add_child(row)
 
 		var title_lbl := Label.new()
 		title_lbl.name = "TitleLabel"
@@ -583,6 +677,7 @@ func _build_law_rows() -> void:
 		presets_row.name = "PresetsRow"
 		presets_row.add_theme_constant_override("separation", 6)
 		var presets: Array = spec.get("presets", []) as Array
+		var preset_entries: Array[Dictionary] = []
 		for preset: Variant in presets:
 			if preset is Dictionary:
 				var pdict: Dictionary = preset as Dictionary
@@ -592,15 +687,24 @@ func _build_law_rows() -> void:
 				TextbookTheme.style_paper_button(pbtn, 12, 6, 3)
 				pbtn.pressed.connect(_on_preset_pressed.bind(law_name, float(pdict["value"])))
 				presets_row.add_child(pbtn)
+				preset_entries.append({
+					"btn": pbtn,
+					"loc_key": str(pdict.get("loc_key", "")),
+					"fallback": str(pdict["label"]),
+				})
 		row.add_child(presets_row)
 
 		var sep := HSeparator.new()
 		row.add_child(sep)
 
-		_laws_container.add_child(row)
-		_law_rows[law_name] = row
+		_laws_container.add_child(row_panel)
+		_law_rows[law_name] = row_panel
+		_law_title_labels[law_name] = title_lbl
 		_law_sliders[law_name] = slider
 		_law_formula_labels[law_name] = formula_lbl
+		_law_preset_buttons[law_name] = preset_entries
+
+	_refresh_law_row_highlights()
 
 
 func _build_sandbox_buttons() -> void:
@@ -635,6 +739,8 @@ func _wire_top_bar() -> void:
 		_reset_laws_btn.pressed.connect(_on_reset_laws_pressed)
 	if _restart_btn != null and not _restart_btn.pressed.is_connected(_on_restart_pressed):
 		_restart_btn.pressed.connect(_on_restart_pressed)
+	if _hint_btn != null and not _hint_btn.pressed.is_connected(_on_hint_pressed):
+		_hint_btn.pressed.connect(_on_hint_pressed)
 	if _collapse_btn != null and not _collapse_btn.pressed.is_connected(_on_collapse_pressed):
 		_collapse_btn.pressed.connect(_on_collapse_pressed)
 
@@ -699,16 +805,20 @@ func _refresh_visible_laws() -> void:
 
 
 func _compute_sandbox_bar_height(panel_width: float) -> float:
-	if _sandbox_items_row == null:
-		return 84.0
-	var h_sep: float = float(_sandbox_items_row.get_theme_constant("h_separation"))
-	var v_sep: float = float(_sandbox_items_row.get_theme_constant("v_separation"))
+	return _compute_flow_container_height(_sandbox_items_row, panel_width, 54.0, 22.0)
+
+
+func _compute_flow_container_height(flow: HFlowContainer, panel_width: float, min_height: float, pad_v: float) -> float:
+	if flow == null:
+		return min_height
+	var h_sep: float = float(flow.get_theme_constant("h_separation"))
+	var v_sep: float = float(flow.get_theme_constant("v_separation"))
 	var inner_w: float = maxf(200.0, panel_width - 24.0)
 	var row_w: float = 0.0
 	var row_h: float = 0.0
 	var total_h: float = 0.0
 
-	for child: Node in _sandbox_items_row.get_children():
+	for child: Node in flow.get_children():
 		if not (child is Control):
 			continue
 		var ctrl: Control = child as Control
@@ -724,8 +834,8 @@ func _compute_sandbox_bar_height(panel_width: float) -> float:
 			row_h = maxf(row_h, cmin.y)
 	total_h += row_h
 
-	var flow_min_y: float = _sandbox_items_row.get_combined_minimum_size().y
-	return maxf(54.0, maxf(total_h, flow_min_y) + 22.0)
+	var flow_min_y: float = flow.get_combined_minimum_size().y
+	return maxf(min_height, maxf(total_h, flow_min_y) + pad_v)
 
 
 func _build_controls_hint() -> void:
@@ -741,12 +851,13 @@ func _build_controls_hint() -> void:
 	panel.offset_bottom = -10.0
 	TextbookTheme.style_panel(panel, false, 12, 5)
 	var lbl := Label.new()
-	lbl.text = "A/D — движение  |  Space — прыжок  |  1-9 — законы  |  F — норма  |  R — заново"
+	lbl.text = _tr("hud.controls_hint", "A/D — движение  |  Space — прыжок  |  1-9 — законы  |  H — подсказка  |  F — норма  |  R — заново")
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	TextbookTheme.style_label(lbl, 12, TextbookTheme.COLOR_INK_MUTED)
 	panel.add_child(lbl)
 	add_child(panel)
 	_controls_hint = panel
+	_controls_hint_label = lbl
 
 
 func _refresh_settings_buttons() -> void:
@@ -758,16 +869,16 @@ func _refresh_settings_buttons() -> void:
 		muted = bool(save_mgr.call("get_setting", "muted", false))
 
 	if _vectors_btn != null:
-		_vectors_btn.text = "Векторы (V): Вкл" if show_vectors else "Векторы (V): Выкл"
+		_vectors_btn.text = _tr("hud.vectors_on", "Векторы (V): Вкл") if show_vectors else _tr("hud.vectors_off", "Векторы (V): Выкл")
 	if _mute_btn != null:
-		_mute_btn.text = "Звук: Выкл" if muted else "Звук: Вкл"
+		_mute_btn.text = _tr("hud.sound_off", "Звук: Выкл") if muted else _tr("hud.sound_on", "Звук: Вкл")
 
 
 func _refresh_sandbox_state() -> void:
 	if _sandbox == null or not is_instance_valid(_sandbox):
 		return
 	if _pause_btn != null:
-		_pause_btn.text = "Старт" if _sandbox.simulation_paused else "Пауза"
+		_pause_btn.text = _tr("sandbox.start", "Старт") if _sandbox.simulation_paused else _tr("sandbox.pause", "Пауза")
 	if _counter_label != null:
 		_counter_label.text = "%d / %d" % [_sandbox.get_spawned_count(), SandboxController.MAX_SPAWNED_OBJECTS]
 	_highlight_selected_catalog(_sandbox.selected_item_id)
@@ -847,6 +958,7 @@ func _on_active_laws_changed(_active: PackedStringArray) -> void:
 
 
 func _on_margin_note_changed(note_text: String) -> void:
+	_clear_hint_highlight(false)
 	_update_margin_note_text(note_text)
 
 
@@ -956,6 +1068,11 @@ func _on_restart_pressed() -> void:
 	restart_requested.emit()
 
 
+func _on_hint_pressed() -> void:
+	_play_ui_click()
+	trigger_hint()
+
+
 func _on_collapse_pressed() -> void:
 	_play_ui_click()
 	_user_toggled_collapse = true
@@ -967,18 +1084,173 @@ func _set_formulas_collapsed_state(collapsed: bool, relayout: bool) -> void:
 	if _laws_scroll != null:
 		_laws_scroll.visible = not _formulas_collapsed
 	if _collapse_btn != null:
-		_collapse_btn.text = "Формулы [+]" if _formulas_collapsed else "Формулы [-]"
+		_collapse_btn.text = _tr("hud.formulas_show", "Формулы [+]") if _formulas_collapsed else _tr("hud.formulas_hide", "Формулы [-]")
 	if relayout:
 		update_responsive_layout(_get_effective_layout_size())
 
 
-func _on_save_settings_changed(_key: String, _value: Variant) -> void:
+func _on_save_settings_changed(key: String, _value: Variant) -> void:
+	if key == "large_font":
+		_sync_large_font_from_save()
+		_reapply_all_styles()
 	_refresh_settings_buttons()
 	update_responsive_layout(_get_effective_layout_size())
 
 
-func _on_resized() -> void:
+func _on_language_changed(_lang: String) -> void:
+	_refresh_localized_texts()
+	_refresh_settings_buttons()
 	update_responsive_layout(_get_effective_layout_size())
+
+
+func _clear_hint_highlight(restore_note: bool) -> void:
+	_hint_active = false
+	_hint_timer = 0.0
+	_highlighted_law = ""
+	_refresh_law_row_highlights()
+	if restore_note and _chapter != null and is_instance_valid(_chapter):
+		_update_margin_note_text(_chapter.get_active_margin_note())
+
+
+func _refresh_law_row_highlights() -> void:
+	for law_name: String in _law_rows.keys():
+		var panel: PanelContainer = _law_rows[law_name] as PanelContainer
+		if panel == null:
+			continue
+		if law_name == _highlighted_law and not _highlighted_law.is_empty():
+			var hl_box := StyleBoxFlat.new()
+			hl_box.bg_color = Color(1.0, 0.94, 0.72, 0.55)
+			hl_box.border_color = TextbookTheme.COLOR_RED_RULE
+			hl_box.set_border_width_all(3)
+			hl_box.set_corner_radius_all(6)
+			hl_box.content_margin_left = 6
+			hl_box.content_margin_right = 6
+			hl_box.content_margin_top = 4
+			hl_box.content_margin_bottom = 4
+			panel.add_theme_stylebox_override("panel", hl_box)
+		else:
+			var empty_box := StyleBoxEmpty.new()
+			panel.add_theme_stylebox_override("panel", empty_box)
+
+
+func _reapply_all_styles() -> void:
+	_apply_styles()
+	for spec: Dictionary in LAW_SPECS:
+		var law_name: String = str(spec["name"])
+		var title_lbl: Label = _law_title_labels.get(law_name, null) as Label
+		if title_lbl != null:
+			TextbookTheme.style_label(title_lbl, 14, TextbookTheme.COLOR_INK_TEXT)
+		var formula_lbl: Label = _law_formula_labels.get(law_name, null) as Label
+		if formula_lbl != null:
+			TextbookTheme.style_label(formula_lbl, 13, TextbookTheme.COLOR_INK_MUTED)
+		var presets: Array = _law_preset_buttons.get(law_name, []) as Array
+		for pentry: Variant in presets:
+			if pentry is Dictionary:
+				var pbtn: Button = (pentry as Dictionary).get("btn", null) as Button
+				if pbtn != null:
+					TextbookTheme.style_paper_button(pbtn, 12, 6, 3)
+	if _sandbox != null and is_instance_valid(_sandbox):
+		_highlight_selected_catalog(_sandbox.selected_item_id)
+	else:
+		_highlight_selected_catalog("")
+	_refresh_law_row_highlights()
+
+
+func _refresh_localized_texts() -> void:
+	if _menu_btn != null:
+		_menu_btn.text = _tr("hud.menu", "Оглавление")
+	if _reset_laws_btn != null:
+		_reset_laws_btn.text = _tr("hud.norm", "Норма (F)")
+	if _restart_btn != null:
+		_restart_btn.text = _tr("hud.restart", "Заново (R)")
+	if _hint_btn != null:
+		_hint_btn.text = _tr("hud.hint", "Подсказка (H)")
+	if _collapse_btn != null:
+		_collapse_btn.text = _tr("hud.formulas_show", "Формулы [+]") if _formulas_collapsed else _tr("hud.formulas_hide", "Формулы [-]")
+	if _margin_header_label != null:
+		_margin_header_label.text = _tr("hud.margins_header", "Формулы на полях")
+	if _oob_label != null:
+		_oob_label.text = _tr("hud.oob_toast", "Выход за поля! Возврат к закладке...")
+	if _touch_jump_btn != null:
+		_touch_jump_btn.text = _tr("hud.touch_jump", "^ Прыжок")
+	if _controls_hint_label != null:
+		_controls_hint_label.text = _tr("hud.controls_hint", "A/D — движение  |  Space — прыжок  |  1-9 — законы  |  H — подсказка  |  F — норма  |  R — заново")
+
+	if _chapter != null and is_instance_valid(_chapter) and _chapter_title_label != null:
+		var fallback_title: String = _chapter.chapter_title if not _chapter.chapter_title.is_empty() else _chapter.chapter_id
+		_chapter_title_label.text = _resolve_chapter_title(_chapter.chapter_id, fallback_title)
+
+	for spec: Dictionary in LAW_SPECS:
+		var law_name: String = str(spec["name"])
+		var title_lbl: Label = _law_title_labels.get(law_name, null) as Label
+		if title_lbl != null:
+			var hotkey: String = str(spec.get("hotkey", ""))
+			var localized_title: String = _tr("law.%s.title" % law_name, str(spec["title"]))
+			title_lbl.text = "[%s] %s" % [hotkey, localized_title] if not hotkey.is_empty() else localized_title
+		var presets: Array = _law_preset_buttons.get(law_name, []) as Array
+		for pentry: Variant in presets:
+			if pentry is Dictionary:
+				var pdict: Dictionary = pentry as Dictionary
+				var pbtn: Button = pdict.get("btn", null) as Button
+				var lkey: String = str(pdict.get("loc_key", ""))
+				var fb: String = str(pdict.get("fallback", ""))
+				if pbtn != null:
+					pbtn.text = _tr(lkey, fb) if not lkey.is_empty() else fb
+
+	if _clear_btn != null:
+		_clear_btn.text = _tr("sandbox.clear", "Очистить")
+	if _preset_btn != null:
+		_preset_btn.text = _tr("sandbox.preset", "Стенд")
+	if _save_bp_btn != null:
+		_save_bp_btn.text = _tr("sandbox.save_bp", "Сохр.")
+	if _load_bp_btn != null:
+		_load_bp_btn.text = _tr("sandbox.load_bp", "Загр.")
+	for item_id: String in _catalog_buttons.keys():
+		var cbtn: Button = _catalog_buttons[item_id] as Button
+		if cbtn != null:
+			cbtn.text = _tr("sandbox.item.%s" % item_id, str(SANDBOX_LABELS.get(item_id, item_id)))
+	_refresh_sandbox_state()
+
+
+func _resolve_chapter_title(chapter_id: String, fallback: String) -> String:
+	var loc: Node = _get_localization()
+	if loc != null and loc.has_method("get_language") and str(loc.call("get_language")) != "ru":
+		var key: String = "%s.title" % chapter_id
+		if loc.has_method("has_key") and bool(loc.call("has_key", key)):
+			return str(loc.call("tr_key", key, fallback))
+	return fallback
+
+
+func _sync_large_font_from_save() -> void:
+	var save_mgr: Node = _get_save_manager()
+	if save_mgr != null and save_mgr.has_method("get_setting"):
+		TextbookTheme.set_large_font(bool(save_mgr.call("get_setting", "large_font", false)))
+
+
+func _tr(key: String, fallback: String) -> String:
+	var loc: Node = _get_localization()
+	if loc != null and loc.has_method("tr_key"):
+		return str(loc.call("tr_key", key, fallback))
+	return fallback
+
+
+func _get_localization() -> Node:
+	if not is_inside_tree() or get_tree() == null:
+		return null
+	return get_tree().root.get_node_or_null("Localization")
+
+
+func _on_resized() -> void:
+	if _updating_layout:
+		return
+	update_responsive_layout(_get_effective_layout_size())
+
+
+func _on_top_bar_resized() -> void:
+	if _updating_layout or not is_inside_tree():
+		return
+	var target_size: Vector2 = _last_layout_size if _last_layout_size.x > 1.0 else _get_effective_layout_size()
+	update_responsive_layout(target_size)
 
 
 func _get_effective_layout_size() -> Vector2:

@@ -41,6 +41,8 @@ var _music_enabled: bool = true
 
 var _muted: bool = false
 var _master_volume: float = 0.85
+var _music_volume: float = 0.6
+var _sfx_volume: float = 0.9
 var _syncing_save: bool = false
 var _rng := RandomNumberGenerator.new()
 
@@ -54,6 +56,7 @@ func _ready() -> void:
 	_connect_save_manager()
 	_sync_from_save_manager()
 	_apply_bus_audio()
+	_apply_music_volume()
 	_update_music_playback()
 
 
@@ -77,7 +80,7 @@ func play_sfx(sfx_name: String, volume_db: float = 0.0, pitch_scale: float = 1.0
 			return
 	_last_played_sec[sfx_name] = now_sec
 
-	if _muted or _master_volume <= 0.001:
+	if _muted or _master_volume <= 0.001 or _sfx_volume <= 0.001:
 		return
 	if _is_headless():
 		return
@@ -88,7 +91,8 @@ func play_sfx(sfx_name: String, volume_db: float = 0.0, pitch_scale: float = 1.0
 
 	var stream: AudioStreamWAV = _streams[sfx_name] as AudioStreamWAV
 	player.stream = stream
-	player.volume_db = clampf(volume_db, -40.0, 6.0)
+	var sfx_db: float = linear_to_db(_sfx_volume)
+	player.volume_db = clampf(volume_db + sfx_db, -45.0, 6.0)
 	player.pitch_scale = clampf(pitch_scale, 0.5, 2.0)
 	player.play()
 
@@ -186,6 +190,32 @@ func get_master_volume() -> float:
 	return _master_volume
 
 
+## Sets normalized music volume in [0.0, 1.0] and synchronizes with SaveManager.
+func set_music_volume(val: float) -> void:
+	var safe_vol: float = clampf(val, 0.0, 1.0) if is_finite(val) else 0.6
+	_music_volume = safe_vol
+	_apply_music_volume()
+	_update_music_playback()
+	_push_setting_to_save("music_volume", _music_volume)
+
+
+## Returns normalized music volume in [0.0, 1.0].
+func get_music_volume() -> float:
+	return _music_volume
+
+
+## Sets normalized SFX volume in [0.0, 1.0] and synchronizes with SaveManager.
+func set_sfx_volume(val: float) -> void:
+	var safe_vol: float = clampf(val, 0.0, 1.0) if is_finite(val) else 0.9
+	_sfx_volume = safe_vol
+	_push_setting_to_save("sfx_volume", _sfx_volume)
+
+
+## Returns normalized SFX volume in [0.0, 1.0].
+func get_sfx_volume() -> float:
+	return _sfx_volume
+
+
 func _is_headless() -> bool:
 	return DisplayServer.get_name() == "headless"
 
@@ -206,6 +236,16 @@ func _create_music_player() -> void:
 	_music_player.volume_db = -18.0
 	_music_player.stream = _music_stream
 	add_child(_music_player)
+	_apply_music_volume()
+
+
+func _apply_music_volume() -> void:
+	if _music_player == null:
+		return
+	if _music_volume <= 0.001:
+		_music_player.volume_db = -80.0
+	else:
+		_music_player.volume_db = clampf(-14.0 + linear_to_db(_music_volume), -80.0, 0.0)
 
 
 func _update_music_playback() -> void:
@@ -215,7 +255,7 @@ func _update_music_playback() -> void:
 		if _music_player.playing:
 			_music_player.stop()
 		return
-	var should_play: bool = _music_enabled and (not _muted) and _master_volume > 0.001
+	var should_play: bool = _music_enabled and (not _muted) and _master_volume > 0.001 and _music_volume > 0.001
 	if should_play:
 		if _music_player.stream != _music_stream:
 			_music_player.stream = _music_stream
@@ -252,6 +292,10 @@ func _sync_from_save_manager() -> void:
 	_music_enabled = bool(save_mgr.call("get_setting", "music_enabled", true))
 	var raw_vol: Variant = save_mgr.call("get_setting", "master_volume", 0.85)
 	_master_volume = clampf(float(raw_vol), 0.0, 1.0)
+	var raw_music_vol: Variant = save_mgr.call("get_setting", "music_volume", 0.6)
+	_music_volume = clampf(float(raw_music_vol), 0.0, 1.0)
+	var raw_sfx_vol: Variant = save_mgr.call("get_setting", "sfx_volume", 0.9)
+	_sfx_volume = clampf(float(raw_sfx_vol), 0.0, 1.0)
 
 
 func _push_setting_to_save(key: String, value: Variant) -> void:
@@ -282,6 +326,12 @@ func _on_save_settings_changed(key: String, value: Variant) -> void:
 	elif key == "music_enabled":
 		_music_enabled = bool(value)
 		_update_music_playback()
+	elif key == "music_volume":
+		_music_volume = clampf(float(value), 0.0, 1.0)
+		_apply_music_volume()
+		_update_music_playback()
+	elif key == "sfx_volume":
+		_sfx_volume = clampf(float(value), 0.0, 1.0)
 
 
 func _apply_bus_audio() -> void:

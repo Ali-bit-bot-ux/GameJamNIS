@@ -5,6 +5,7 @@ extends Node
 ## GameHUD, ForceVectorOverlay, ResultsModal, SaveManager recording, and page-turn transitions.
 
 const CHAPTER_SCENES: Dictionary = {
+	"chapter_0": "res://scenes/chapters/chapter_0.tscn",
 	"chapter_1": "res://scenes/chapters/chapter_1.tscn",
 	"chapter_2": "res://scenes/chapters/chapter_2.tscn",
 	"chapter_3": "res://scenes/chapters/chapter_3.tscn",
@@ -17,6 +18,7 @@ const CHAPTER_SCENES: Dictionary = {
 }
 
 const NEXT_CHAPTER_MAP: Dictionary = {
+	"chapter_0": "chapter_1",
 	"chapter_1": "chapter_2",
 	"chapter_2": "chapter_3",
 	"chapter_3": "chapter_4",

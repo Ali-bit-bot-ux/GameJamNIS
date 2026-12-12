@@ -18,6 +18,31 @@ const COLOR_SHADOW: Color = Color(0.14, 0.1, 0.08, 0.22)
 const COLOR_TOUCH_BG: Color = Color(0.97, 0.93, 0.86, 0.72)
 const COLOR_TOUCH_HOVER: Color = Color(0.99, 0.96, 0.90, 0.88)
 const COLOR_TOUCH_PRESSED: Color = Color(0.85, 0.64, 0.25, 0.88)
+const LARGE_FONT_SCALE: float = 1.25
+
+static var _font_scale: float = 1.0
+
+
+## Enables or disables 1.25x accessible font scaling.
+static func set_large_font(enabled: bool) -> void:
+	_font_scale = LARGE_FONT_SCALE if enabled else 1.0
+
+
+## Returns true if large font accessibility scaling is enabled.
+static func is_large_font() -> bool:
+	return _font_scale > 1.01
+
+
+## Returns current UI font scale multiplier (1.0 or 1.25).
+static func get_font_scale() -> float:
+	return _font_scale
+
+
+## Scales a base font size by the current accessibility font scale (exact 1:1 when 1.0).
+static func scaled_font(base_size: int) -> int:
+	if is_equal_approx(_font_scale, 1.0):
+		return base_size
+	return maxi(10, int(round(float(base_size) * _font_scale)))
 
 
 ## Creates a warm parchment StyleBoxFlat for panels and cards.
@@ -105,7 +130,7 @@ static func style_button(
 	btn.add_theme_color_override("font_hover_color", text_color)
 	btn.add_theme_color_override("font_pressed_color", text_color)
 	btn.add_theme_color_override("font_focus_color", text_color)
-	btn.add_theme_font_size_override("font_size", font_size)
+	btn.add_theme_font_size_override("font_size", scaled_font(font_size))
 
 
 ## Applies cream-paper button styling for secondary actions and textbook cards.
@@ -125,7 +150,7 @@ static func style_paper_button(
 	btn.add_theme_color_override("font_hover_color", COLOR_INK_TEXT)
 	btn.add_theme_color_override("font_pressed_color", COLOR_INK_TEXT)
 	btn.add_theme_color_override("font_focus_color", COLOR_INK_TEXT)
-	btn.add_theme_font_size_override("font_size", font_size)
+	btn.add_theme_font_size_override("font_size", scaled_font(font_size))
 
 
 ## Applies semi-transparent ergonomic touch button styling.
@@ -139,7 +164,7 @@ static func style_touch_button(btn: Button, font_size: int = 24) -> void:
 	btn.add_theme_color_override("font_color", COLOR_INK_TEXT)
 	btn.add_theme_color_override("font_hover_color", COLOR_INK_TEXT)
 	btn.add_theme_color_override("font_pressed_color", COLOR_INK_TEXT)
-	btn.add_theme_font_size_override("font_size", font_size)
+	btn.add_theme_font_size_override("font_size", scaled_font(font_size))
 
 
 ## Applies parchment panel styling to a PanelContainer.
@@ -155,7 +180,7 @@ static func style_label(lbl: Label, font_size: int = 14, color: Color = COLOR_IN
 	if lbl == null:
 		return
 	lbl.add_theme_color_override("font_color", color)
-	lbl.add_theme_font_size_override("font_size", font_size)
+	lbl.add_theme_font_size_override("font_size", scaled_font(font_size))
 
 
 ## Applies ink track and brass fill styling to an HSlider.

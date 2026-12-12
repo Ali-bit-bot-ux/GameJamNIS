@@ -18,6 +18,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 
 PhysicsLaws="*res://scripts/core/physics_laws.gd"
 SaveManager="*res://scripts/core/save_manager.gd"
+Localization="*res://scripts/core/localization.gd"
 AudioManager="*res://scripts/core/audio_manager.gd"
 
 [display]
