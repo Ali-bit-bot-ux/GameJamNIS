@@ -6,6 +6,7 @@ const TEST_SAVE_PATH: String = "user://test_audio_save.json"
 
 const EXPECTED_SOUNDS: Array[String] = [
 	"page_turn",
+	"paper_fold",
 	"impact_wood",
 	"shatter",
 	"bounce_rubber",
@@ -14,6 +15,7 @@ const EXPECTED_SOUNDS: Array[String] = [
 	"magnet_pulse",
 	"victory",
 	"ui_click",
+	"slider_tick",
 	"out_of_bounds",
 ]
 
@@ -23,6 +25,7 @@ func run_tests(tree: SceneTree) -> void:
 	await _test_audio_manager_save_sync(tree)
 	await _test_vfx_manager_cpu_particles_and_cleanup(tree)
 	await _test_chapter_audio_vfx_integration(tree)
+	await _test_main_presentation_and_page_turn(tree)
 
 
 func _test_audio_manager_clips_and_playback(tree: SceneTree) -> void:
@@ -49,13 +52,32 @@ func _test_audio_manager_clips_and_playback(tree: SceneTree) -> void:
 
 	# Playback methods must execute cleanly without errors (headless safe)
 	audio_mgr.call("play_sfx", "ui_click", 0.0, 1.0)
+	audio_mgr.call("play_sfx", "slider_tick", 0.0, 1.0)
 	audio_mgr.call("play_sfx", "page_turn")
+	audio_mgr.call("play_sfx", "paper_fold")
 	audio_mgr.call("play_impact", 12.0)
 	audio_mgr.call("play_impact", 4.0)
 	audio_mgr.call("play_bounce", 0.9)
 	audio_mgr.call("play_shatter", 18.0)
 	audio_mgr.call("play_magnet", 0.75)
 	audio_mgr.call("play_magnet", -0.8)
+
+	var am_script: GDScript = load(AUDIO_MANAGER_SCRIPT_PATH) as GDScript
+	if am_script != null:
+		var consts: Dictionary = am_script.get_script_constant_map()
+		var cooldowns: Dictionary = consts.get("SOUND_COOLDOWNS", {}) as Dictionary
+		assert_approx(float(cooldowns.get("slider_tick", -1.0)), 0.04, 0.001, "slider_tick cooldown must be 0.04")
+		assert_approx(float(cooldowns.get("paper_fold", -1.0)), 0.14, 0.001, "paper_fold cooldown must be 0.14")
+
+	var tick_wav: AudioStreamWAV = audio_mgr.call("get_stream", "slider_tick") as AudioStreamWAV
+	if tick_wav != null:
+		var tick_sec: float = float(tick_wav.data.size()) / (2.0 * 22050.0)
+		assert_approx(tick_sec, 0.04, 0.015, "slider_tick duration must be ~0.04s")
+	var fold_wav: AudioStreamWAV = audio_mgr.call("get_stream", "paper_fold") as AudioStreamWAV
+	if fold_wav != null:
+		var fold_sec: float = float(fold_wav.data.size()) / (2.0 * 22050.0)
+		assert_approx(fold_sec, 0.22, 0.03, "paper_fold duration must be ~0.22s")
+
 	assert_true(true, "AudioManager playback methods executed without errors")
 
 
@@ -159,6 +181,82 @@ func _test_chapter_audio_vfx_integration(tree: SceneTree) -> void:
 
 	DestructibleBlock.clear_all_debris()
 	ch1.queue_free()
+	await tree.process_frame
+	await tree.physics_frame
+	PhysicsLaws.reset_to_defaults()
+
+
+func _test_main_presentation_and_page_turn(tree: SceneTree) -> void:
+	var main_packed: PackedScene = load("res://scenes/main.tscn") as PackedScene
+	assert_not_null(main_packed, "main.tscn must load for presentation test")
+	if main_packed == null:
+		return
+
+	var main_node: Node = main_packed.instantiate()
+	tree.root.add_child(main_node)
+	await tree.process_frame
+
+	assert_true(main_node.has_method("get_page_turn_sheet"), "GameManager must expose get_page_turn_sheet()")
+	assert_true(main_node.has_method("is_page_turning"), "GameManager must expose is_page_turning()")
+	assert_true(main_node.has_method("play_page_turn_3d"), "GameManager must expose play_page_turn_3d()")
+
+	var sheet: Node3D = main_node.call("get_page_turn_sheet") as Node3D
+	assert_not_null(sheet, "get_page_turn_sheet() must return PageTurnSheet3D")
+	assert_false(bool(main_node.call("is_page_turning")), "is_page_turning() must start false")
+	if sheet != null:
+		assert_false(sheet.visible, "PageTurnSheet3D must be hidden by default")
+		var sheet_meshes: Array[MeshInstance3D] = []
+		for child: Node in sheet.get_children():
+			if child is MeshInstance3D:
+				sheet_meshes.append(child as MeshInstance3D)
+		assert_gt(float(sheet_meshes.size()), 0.0, "PageTurnSheet3D must have MeshInstance3D children")
+		for mnode: MeshInstance3D in sheet_meshes:
+			var mat: Material = mnode.get_active_material(0)
+			assert_true(
+				mat is StandardMaterial3D and (mat as StandardMaterial3D).albedo_texture != null,
+				"PageTurnSheet3D mesh %s must have textured StandardMaterial3D" % mnode.name
+			)
+
+	var vignette: TextureRect = main_node.get_node_or_null("UILayer/VignetteOverlay") as TextureRect
+	assert_not_null(vignette, "UILayer must contain VignetteOverlay TextureRect")
+	if vignette != null:
+		assert_eq(vignette.mouse_filter, Control.MOUSE_FILTER_IGNORE, "VignetteOverlay must ignore mouse input")
+		assert_lt(float(vignette.z_index), 0.0, "VignetteOverlay z_index must sit below UI modals")
+		assert_true(vignette.texture is GradientTexture2D, "VignetteOverlay must use GradientTexture2D")
+		if vignette.texture is GradientTexture2D:
+			var grad: Gradient = (vignette.texture as GradientTexture2D).gradient
+			assert_not_null(grad, "VignetteOverlay GradientTexture2D must have Gradient")
+			if grad != null and grad.get_point_count() > 0:
+				assert_approx(grad.get_color(0).a, 0.0, 0.01, "Vignette center must be completely transparent")
+
+	# Living 3D cover motion
+	var menu_hero: Node3D = main_node.get_node_or_null("MenuBackdrop3D/MenuHeroBall") as Node3D
+	var menu_cam: Camera3D = main_node.get_node_or_null("MenuBackdrop3D/MenuCamera") as Camera3D
+	if menu_hero != null and menu_cam != null:
+		var hero_pos_0: Vector3 = menu_hero.position
+		var cam_pos_0: Vector3 = menu_cam.position
+		await tree.create_timer(0.08).timeout
+		await tree.process_frame
+		assert_true(menu_hero.position.distance_to(hero_pos_0) > 0.0001, "MenuHeroBall must animate on live cover")
+		assert_true(menu_cam.position.distance_to(cam_pos_0) > 0.0001, "MenuCamera must subtly breathe on live cover")
+		assert_true(menu_hero.position.y >= 0.449, "MenuHeroBall must stay above book floor surface")
+
+	# 3D page turn cycle & cleanup
+	main_node.call("play_page_turn_3d")
+	assert_true(bool(main_node.call("is_page_turning")), "is_page_turning() must be true during 3D page flip")
+	if sheet != null:
+		assert_true(sheet.visible, "PageTurnSheet3D must become visible during 3D page flip")
+	await tree.create_timer(0.42).timeout
+	await tree.process_frame
+	assert_false(bool(main_node.call("is_page_turning")), "is_page_turning() must return false after page flip finishes")
+	if sheet != null:
+		assert_false(sheet.visible, "PageTurnSheet3D must hide again after page flip finishes")
+
+	# Trigger mid-turn free to verify no tween errors on cleanup
+	main_node.call("play_page_turn_3d")
+	await tree.process_frame
+	DestructibleBlock.clear_all_debris()
+	main_node.queue_free()
 	await tree.process_frame
 	await tree.physics_frame
 	PhysicsLaws.reset_to_defaults()

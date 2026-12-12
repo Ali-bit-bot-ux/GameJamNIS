@@ -8,6 +8,7 @@ signal chapter_completed(chapter_id: String, elapsed_time: float, stars: int)
 signal margin_note_changed(note_text: String)
 signal out_of_bounds_notice()
 signal camera_shake_requested(intensity: float)
+signal red_pen_requested(localization_key: String)
 
 const CAMERA_SMOOTH_SPEED: float = 6.5
 const CAMERA_MIN_Y: float = 4.8
@@ -20,8 +21,11 @@ const STRONG_IMPACT_THRESHOLD: float = 16.0
 @export var chapter_title: String = ""
 @export var margin_notes: PackedStringArray = PackedStringArray()
 @export var note_thresholds_x: PackedFloat32Array = PackedFloat32Array()
+@export var hints: PackedStringArray = PackedStringArray()
+@export var hint_laws: PackedStringArray = PackedStringArray()
 @export var star_time_3: float = 25.0
 @export var star_time_2: float = 55.0
+@export var par_time: float = 0.0
 @export var camera_min_x: float = -8.5
 @export var camera_max_x: float = 8.5
 @export var camera_y_offset: float = 1.6
@@ -49,6 +53,13 @@ var _hazard_deaths_count: int = 0
 var _last_laws_snapshot: PackedFloat32Array = PackedFloat32Array()
 var _last_switched_law_idx: int = -1
 var _last_switch_ms: int = -1000
+var _was_antigrav: bool = false
+var _was_heavy_mass: bool = false
+var _was_fast_chrono: bool = false
+var _prev_hack_count: int = 0
+var _fold_ctrl_ref: Node = null
+var _ghost_ctrl_ref: Node = null
+var _modal_blocking: bool = false
 
 
 func _ready() -> void:
@@ -70,12 +81,17 @@ func _ready() -> void:
 
 	if not PhysicsLaws.laws_changed.is_connected(_on_laws_changed_audio):
 		PhysicsLaws.laws_changed.connect(_on_laws_changed_audio)
+	var loc: Node = _get_localization()
+	if loc != null and loc.has_signal("language_changed"):
+		if not loc.is_connected("language_changed", _on_language_changed):
+			loc.connect("language_changed", _on_language_changed)
 
 	_law_switches_count = 0
 	_hazard_deaths_count = 0
 	_last_laws_snapshot = _capture_laws_snapshot()
 	_last_switched_law_idx = -1
 	_last_switch_ms = -1000
+	_reset_red_pen_law_states()
 
 	if _hero != null:
 		_hero_start_pos = Vector3(_hero.global_position.x, _hero.global_position.y, 0.0)
@@ -94,6 +110,11 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if PhysicsLaws.laws_changed.is_connected(_on_laws_changed_audio):
 		PhysicsLaws.laws_changed.disconnect(_on_laws_changed_audio)
+	var loc: Node = _get_localization()
+	if loc != null and loc.has_signal("language_changed"):
+		if loc.is_connected("language_changed", _on_language_changed):
+			loc.disconnect("language_changed", _on_language_changed)
+	_unwire_special_mechanics()
 
 
 func _process(delta: float) -> void:
@@ -103,11 +124,13 @@ func _process(delta: float) -> void:
 	_update_camera(delta)
 	_update_margin_note(false)
 
-	if InputMap.has_action("reset_laws") and Input.is_action_just_pressed("reset_laws"):
-		PhysicsLaws.reset_to_defaults()
-	if InputMap.has_action("restart_level") and Input.is_action_just_pressed("restart_level"):
-		if get_tree() != null and get_tree().current_scene == self:
-			restart_chapter()
+	if not _modal_blocking:
+		if InputMap.has_action("reset_laws") and Input.is_action_just_pressed("reset_laws"):
+			PhysicsLaws.reset_to_defaults()
+			PhysicsLaws.configure_for_chapter(chapter_id)
+		if InputMap.has_action("restart_level") and Input.is_action_just_pressed("restart_level"):
+			if get_tree() != null and get_tree().current_scene == self:
+				restart_chapter()
 
 
 ## Virtual restart hook: reloads current scene when running standalone, or resets state in-place.
@@ -134,15 +157,46 @@ func restart_chapter() -> void:
 	_last_laws_snapshot = _capture_laws_snapshot()
 	_last_switched_law_idx = -1
 	_last_switch_ms = -1000
+	_reset_red_pen_law_states()
 	if _goal != null:
 		_goal.reached = false
 	for cp: CheckpointPin in _checkpoints:
 		if is_instance_valid(cp):
 			cp.activated = false
+	var ghost_ctrl: Node = find_child("TracingGhostController", true, false)
+	if ghost_ctrl == null:
+		ghost_ctrl = _find_node_by_method(self, "clear_ghost")
+	if ghost_ctrl != null and is_instance_valid(ghost_ctrl) and ghost_ctrl.has_method("clear_ghost"):
+		ghost_ctrl.call("clear_ghost")
+	var fold_ctrl: Node = find_child("PaperFoldController", true, false)
+	if fold_ctrl == null:
+		fold_ctrl = _find_node_by_method(self, "set_folded")
+	if fold_ctrl != null and is_instance_valid(fold_ctrl) and fold_ctrl.has_method("set_folded"):
+		fold_ctrl.call("set_folded", false, true)
 	if _hero != null:
 		_hero.set_checkpoint(_hero_start_pos)
 		_hero.respawn_at_checkpoint()
 	_update_margin_note(true)
+
+
+## Sets whether an overlay modal (e.g. ResultsModal) blocks chapter-level hotkeys.
+func set_modal_blocking(blocked: bool) -> void:
+	_modal_blocking = blocked
+
+
+## Returns true while chapter-level hotkeys are blocked by an open modal.
+func is_modal_blocking() -> bool:
+	return _modal_blocking
+
+
+func _find_node_by_method(root: Node, method_name: String) -> Node:
+	for child: Node in root.get_children():
+		if child.has_method(method_name):
+			return child
+		var nested: Node = _find_node_by_method(child, method_name)
+		if nested != null:
+			return nested
+	return null
 
 
 ## Returns the discovered HeroBall instance in this chapter.
@@ -199,6 +253,28 @@ func get_active_margin_note() -> String:
 	return _active_margin_note
 
 
+## Returns the contextual hint {"text": ..., "law": ...} for the current active zone.
+func get_active_hint() -> Dictionary:
+	var idx: int = _active_note_index if _active_note_index >= 0 else 0
+	var text: String = ""
+	if not hints.is_empty():
+		var text_idx: int = clampi(idx, 0, hints.size() - 1)
+		text = hints[text_idx]
+		var loc: Node = _get_localization()
+		if loc != null and loc.has_method("get_language") and str(loc.call("get_language")) != "ru":
+			var key: String = "%s.hint_%d" % [chapter_id, text_idx]
+			if loc.has_method("has_key") and bool(loc.call("has_key", key)):
+				text = str(loc.call("tr_key", key, text))
+	var law: String = ""
+	if not hint_laws.is_empty():
+		var law_idx: int = clampi(idx, 0, hint_laws.size() - 1)
+		law = hint_laws[law_idx]
+	return {
+		"text": text,
+		"law": law,
+	}
+
+
 ## Adds camera shake trauma in [0.0, 1.0].
 func add_camera_shake(amount: float) -> void:
 	if amount <= 0.0 or is_nan(amount):
@@ -224,6 +300,11 @@ func get_hazard_deaths() -> int:
 ## Returns true when the current attempt has zero hazard/out-of-bounds resets.
 func is_flawless_run() -> bool:
 	return _hazard_deaths_count == 0
+
+
+## Returns the Time Trial par time in seconds for this chapter.
+func get_par_time() -> float:
+	return par_time if par_time > 0.0 else star_time_3
 
 
 ## Virtual hook allowing subclasses (e.g. sandbox) to pause the chapter timer.
@@ -279,6 +360,8 @@ func _wire_scene_signals() -> void:
 		if not hazard.hazard_touched.is_connected(_on_hazard_touched):
 			hazard.hazard_touched.connect(_on_hazard_touched)
 
+	_wire_special_mechanics()
+
 
 func _update_camera(delta: float) -> void:
 	if _camera == null:
@@ -317,8 +400,22 @@ func _update_margin_note(force_emit: bool) -> void:
 
 	if force_emit or next_index != _active_note_index:
 		_active_note_index = next_index
-		_active_margin_note = margin_notes[next_index]
+		_active_margin_note = _resolve_localized_note(next_index)
 		margin_note_changed.emit(_active_margin_note)
+
+
+func _resolve_localized_note(idx: int) -> String:
+	var fallback: String = margin_notes[idx] if idx >= 0 and idx < margin_notes.size() else ""
+	var loc: Node = _get_localization()
+	if loc != null and loc.has_method("get_language") and str(loc.call("get_language")) != "ru":
+		var key: String = "%s.note_%d" % [chapter_id, idx]
+		if loc.has_method("has_key") and bool(loc.call("has_key", key)):
+			return str(loc.call("tr_key", key, fallback))
+	return fallback
+
+
+func _on_language_changed(_lang: String) -> void:
+	_update_margin_note(true)
 
 
 func _compute_stars(elapsed: float) -> int:
@@ -361,6 +458,7 @@ func _on_hero_out_of_bounds(_pos: Vector3) -> void:
 	if audio_mgr != null and audio_mgr.has_method("play_sfx"):
 		audio_mgr.call("play_sfx", "out_of_bounds")
 	out_of_bounds_notice.emit()
+	red_pen_requested.emit("pen.fall_oob")
 
 
 func _on_hero_impacted(strength: float, pos: Vector3) -> void:
@@ -415,12 +513,93 @@ func _on_laws_changed_audio() -> void:
 			var audio_mgr: Node = _get_audio_manager()
 			if audio_mgr != null and audio_mgr.has_method("play_magnet"):
 				audio_mgr.call("play_magnet", next_b)
+	_evaluate_law_triggers()
+
+
+func _reset_red_pen_law_states() -> void:
+	_was_antigrav = PhysicsLaws.gravity < -0.5
+	_was_heavy_mass = PhysicsLaws.hero_mass >= 8.0
+	_was_fast_chrono = PhysicsLaws.time_scale >= 1.5
+	_prev_hack_count = PhysicsLaws.struck_vars.size() + PhysicsLaws.swapped_vars.size()
+
+
+func _evaluate_law_triggers() -> void:
+	var is_antigrav: bool = PhysicsLaws.gravity < -0.5
+	if is_antigrav and not _was_antigrav:
+		_unlock_save_achievement("gravity_tamer")
+		red_pen_requested.emit("pen.antigrav")
+	_was_antigrav = is_antigrav
+
+	var is_heavy: bool = PhysicsLaws.hero_mass >= 8.0
+	if is_heavy and not _was_heavy_mass:
+		red_pen_requested.emit("pen.heavy_mass")
+	_was_heavy_mass = is_heavy
+
+	var is_fast: bool = PhysicsLaws.time_scale >= 1.5
+	if is_fast and not _was_fast_chrono:
+		red_pen_requested.emit("pen.fast_chrono")
+	_was_fast_chrono = is_fast
+
+	var hack_count: int = PhysicsLaws.struck_vars.size() + PhysicsLaws.swapped_vars.size()
+	if PhysicsLaws.formula_hack_enabled and hack_count > _prev_hack_count:
+		_unlock_save_achievement("formula_hacker")
+		red_pen_requested.emit("pen.formula_hack")
+	_prev_hack_count = hack_count
+
+
+func _wire_special_mechanics() -> void:
+	_unwire_special_mechanics()
+	_fold_ctrl_ref = _find_node_by_method(self, "is_folded")
+	if _fold_ctrl_ref != null and _fold_ctrl_ref.has_signal("fold_state_changed"):
+		if not _fold_ctrl_ref.is_connected("fold_state_changed", _on_fold_state_triggered):
+			_fold_ctrl_ref.connect("fold_state_changed", _on_fold_state_triggered)
+
+	_ghost_ctrl_ref = _find_node_by_method(self, "toggle_ghost")
+	if _ghost_ctrl_ref != null and _ghost_ctrl_ref.has_signal("playback_started"):
+		if not _ghost_ctrl_ref.is_connected("playback_started", _on_ghost_playback_triggered):
+			_ghost_ctrl_ref.connect("playback_started", _on_ghost_playback_triggered)
+
+
+func _unwire_special_mechanics() -> void:
+	if _fold_ctrl_ref != null and is_instance_valid(_fold_ctrl_ref):
+		if _fold_ctrl_ref.is_connected("fold_state_changed", _on_fold_state_triggered):
+			_fold_ctrl_ref.disconnect("fold_state_changed", _on_fold_state_triggered)
+	_fold_ctrl_ref = null
+	if _ghost_ctrl_ref != null and is_instance_valid(_ghost_ctrl_ref):
+		if _ghost_ctrl_ref.is_connected("playback_started", _on_ghost_playback_triggered):
+			_ghost_ctrl_ref.disconnect("playback_started", _on_ghost_playback_triggered)
+	_ghost_ctrl_ref = null
+
+
+func _on_fold_state_triggered(folded: bool) -> void:
+	if folded:
+		_unlock_save_achievement("origami_master")
+		red_pen_requested.emit("pen.paper_fold")
+
+
+func _on_ghost_playback_triggered() -> void:
+	_unlock_save_achievement("ghost_duo")
+	red_pen_requested.emit("pen.ghost_play")
+
+
+func _unlock_save_achievement(ach_id: String) -> void:
+	if not is_inside_tree() or get_tree() == null:
+		return
+	var save_mgr: Node = get_tree().root.get_node_or_null("SaveManager")
+	if save_mgr != null and save_mgr.has_method("unlock_achievement"):
+		save_mgr.call("unlock_achievement", ach_id)
 
 
 func _get_audio_manager() -> Node:
 	if not is_inside_tree() or get_tree() == null:
 		return null
 	return get_tree().root.get_node_or_null("AudioManager")
+
+
+func _get_localization() -> Node:
+	if not is_inside_tree() or get_tree() == null:
+		return null
+	return get_tree().root.get_node_or_null("Localization")
 
 
 func _capture_laws_snapshot() -> PackedFloat32Array:

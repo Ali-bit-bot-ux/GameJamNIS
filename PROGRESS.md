@@ -1,6 +1,6 @@
 # PROGRESS LOG — «Формулы на полях» (Margins of Physics)
 
-## Текущий статус: Этап 6 завершён — Полное издание, слияние в `main` (**2968 passed, 0 failed across 10 suite(s)**)
+## Текущий статус: Этап 7 — Версия на 1-е место (Шаг 32 выполнен)
 
 - [x] Просмотр референсного видео и настройка 3 субагентов (`asset-modeler`, `game-coder`, `gamedesign-sound-integrator`)
 - [x] Проведено интервью и сформулированы `SPEC.md`, `AGENTS.md` и `PLAN.md`
@@ -29,6 +29,15 @@
 - [x] Шаг 22: «Дневник оценок», 8-главое Меню и стенды/чертежи «Черновика» (**2966 passed, 0 failed across 10 suite(s)**)
 - [x] Шаг 23: Кастомный Web-экран загрузки, `README.md` и архив `itch.io` (`margins-of-physics-web-itch.zip`, 13.5 МБ)
 - [x] Шаг 24: Плейтест Этапа 6 в Playwright, независимое ревью и слияние в `main` (**2968 passed, 0 failed across 10 suite(s)**)
+- [x] Шаг 25: Локализация RU/EN, расширенные Настройки, Подсказки (`H`) и Пролог `§0` (**6152 passed, 0 failed across 12 suite(s)**)
+- [x] Шаг 26: «Взломай Формулу» (`Formula Hacker`) + Глава IX (**6576 passed, 0 failed across 13 suite(s)**)
+- [x] Шаг 27: «Сгиб Страницы» в 3D (`[Tab]`) + Глава X (**6920 passed, 0 failed across 14 suite(s)**)
+- [x] Шаг 28: «Калька-Призрак» (`[T]`) + Глава XI (**7352 passed, 0 failed across 15 suite(s)**)
+- [x] Шаг 29: «Красная ручка учителя», 14 достижений, Time Trial и «Задача дня» (**9488 passed, 0 failed across 16 suite(s)**)
+- [x] Шаг 30: 3D-перелистывание страниц, виньетка/звуки, геймпад и Меню RU/EN (**10188 passed, 0 failed across 17 suite(s)**)
+- [x] Шаг 31: Web-экспорт, медиа для itch.io, `ITCH_PAGE.md` и плейтест Playwright (`0 errors`, `7` скриншотов в `build/itch_media/`)
+- [x] Шаг 32: Независимое код-ревью Этапа 7 и исправление замечаний (**10897 passed, 0 failed across 17 suite(s)**)
+- [x] Шаг 33: Слияние `feature/stage7-polish-and-depth` в `main` и финальный контроль (**10897 passed, 0 failed across 17 suite(s)**)
 
 ## Решения и заметки
 - **Движок:** Godot `4.7.2.stable` (найден в `D:\User\Загрузки\Godot_v4.7.2-stable_win64.exe\`, шаблоны экспорта Web `4.7.2.stable` уже установлены).

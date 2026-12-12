@@ -1,0 +1,301 @@
+[gd_scene load_steps=34 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/chapter_controller.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/book_spread.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/hero_ball.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/laser_emitter.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/optic_mirror.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/photo_sensor_gate.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/checkpoint_pin.tscn" id="7"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/goal_flag.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/hazard_strip.tscn" id="9"]
+[ext_resource type="Script" path="res://scripts/entities/paper_fold_controller.gd" id="10"]
+[ext_resource type="Material" path="res://resources/materials/mat_wood_desk.tres" id="11"]
+[ext_resource type="Material" path="res://resources/materials/mat_brass_hero.tres" id="12"]
+[ext_resource type="Material" path="res://resources/materials/mat_wood_ruler.tres" id="13"]
+[ext_resource type="Material" path="res://resources/materials/mat_flag_red.tres" id="14"]
+
+[sub_resource type="Environment" id="Environment_desk"]
+background_mode = 1
+background_color = Color(0.843137, 0.776471, 0.670588, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.909804, 0.862745, 0.784314, 1)
+ambient_light_energy = 0.42
+
+[sub_resource type="BoxMesh" id="BoxMesh_side_wall"]
+size = Vector3(0.6, 12, 2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_side_wall"]
+size = Vector3(0.6, 12, 2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_top_bar"]
+size = Vector3(35.76, 0.4, 1.94)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_top_bar"]
+size = Vector3(35.76, 0.4, 1.94)
+
+[sub_resource type="BoxMesh" id="BoxMesh_deck"]
+size = Vector3(14.7, 1.8, 1.56)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_deck"]
+size = Vector3(14.7, 1.8, 1.56)
+
+[sub_resource type="BoxMesh" id="BoxMesh_emitter_plinth"]
+size = Vector3(1.2, 0.15, 1.1)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_emitter_plinth"]
+size = Vector3(1.2, 0.15, 1.1)
+
+[sub_resource type="BoxMesh" id="BoxMesh_fold_edge_mark"]
+size = Vector3(0.14, 0.08, 1.62)
+
+[sub_resource type="BoxMesh" id="BoxMesh_center_divider"]
+size = Vector3(0.7, 11.6, 1.56)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_center_divider"]
+size = Vector3(0.7, 11.6, 1.56)
+
+[sub_resource type="BoxMesh" id="BoxMesh_divider_stripe"]
+size = Vector3(0.74, 0.24, 1.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_sensor_shelf"]
+size = Vector3(1.8, 0.3, 1.56)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_sensor_shelf"]
+size = Vector3(1.8, 0.3, 1.56)
+
+[sub_resource type="BoxMesh" id="BoxMesh_gate_upper"]
+size = Vector3(0.65, 6.4, 1.56)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_gate_upper"]
+size = Vector3(0.65, 6.4, 1.56)
+
+[sub_resource type="BoxMesh" id="BoxMesh_right_end_wall"]
+size = Vector3(0.6, 9.8, 1.56)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_right_end_wall"]
+size = Vector3(0.6, 9.8, 1.56)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_goal_plinth"]
+top_radius = 0.66
+bottom_radius = 0.74
+height = 0.12
+
+[node name="Chapter10" type="Node3D"]
+script = ExtResource("1")
+chapter_id = "chapter_10"
+chapter_title = "§10. Сгиб Страницы"
+margin_notes = PackedStringArray("Пропасть и высокая перегородка в центре! Нажми [Tab] («Сгиб»), чтобы сложить центр листа гармошкой и сомкнуть берега.", "Теперь рубиновый лазер бьёт прямо в зеркало! Настрой [7] θ -> +35°, чтобы отразить луч в фотодатчик и открыть ворота.", "Ворота открыты! Перепрыгни зеркало или катись дальше к финишному флагу.")
+note_thresholds_x = PackedFloat32Array(-2.5, 7.5)
+hints = PackedStringArray("Отойди на левый берег (или правый) за красную границу и нажми [Tab] или кнопку «Сгиб (Tab)».", "Сложи страницу [Tab] и выставь [7] θ = +35°, чтобы луч попал в датчик над дверью.", "Пройди под открытой дверью фотодатчика к флагу цели!")
+hint_laws = PackedStringArray("mirror_angle", "mirror_angle", "gravity")
+star_time_3 = 30.0
+star_time_2 = 60.0
+
+[node name="DeskLamp" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.882948, -0.314138, 0.348886, 0, 0.743145, 0.669131, -0.469472, -0.590808, 0.656158, 6, 14, 10)
+light_color = Color(1, 0.956863, 0.87451, 1)
+light_energy = 0.82
+shadow_enabled = true
+shadow_bias = 0.03
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_desk")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 4.9, 18.6)
+current = true
+fov = 42.0
+
+[node name="BookSpread" parent="." instance=ExtResource("2")]
+
+[node name="BoundaryStoppers" type="Node3D" parent="."]
+
+[node name="LeftWall" type="StaticBody3D" parent="BoundaryStoppers"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18.2, 6.03, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="BoundaryStoppers/LeftWall"]
+mesh = SubResource("BoxMesh_side_wall")
+surface_material_override/0 = ExtResource("11")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BoundaryStoppers/LeftWall"]
+shape = SubResource("BoxShape3D_side_wall")
+
+[node name="RightWall" type="StaticBody3D" parent="BoundaryStoppers"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.2, 6.03, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="BoundaryStoppers/RightWall"]
+mesh = SubResource("BoxMesh_side_wall")
+surface_material_override/0 = ExtResource("11")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BoundaryStoppers/RightWall"]
+shape = SubResource("BoxShape3D_side_wall")
+
+[node name="TopMarginBar" type="StaticBody3D" parent="BoundaryStoppers"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.8, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="BoundaryStoppers/TopMarginBar"]
+mesh = SubResource("BoxMesh_top_bar")
+surface_material_override/0 = ExtResource("12")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BoundaryStoppers/TopMarginBar"]
+shape = SubResource("BoxShape3D_top_bar")
+
+[node name="LeftZone" type="Node3D" parent="."]
+
+[node name="LeftDeck" type="StaticBody3D" parent="LeftZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.55, 0.9, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="LeftZone/LeftDeck"]
+mesh = SubResource("BoxMesh_deck")
+surface_material_override/0 = ExtResource("13")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="LeftZone/LeftDeck"]
+shape = SubResource("BoxShape3D_deck")
+
+[node name="LeftFoldEdgeMark" type="MeshInstance3D" parent="LeftZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.27, 1.78, 0)
+mesh = SubResource("BoxMesh_fold_edge_mark")
+surface_material_override/0 = ExtResource("14")
+
+[node name="HeroBall" parent="LeftZone" instance=ExtResource("3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14.5, 2.5, 0)
+
+[node name="EmitterPlinth1" type="StaticBody3D" parent="LeftZone"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.5, 1.875, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="LeftZone/EmitterPlinth1"]
+mesh = SubResource("BoxMesh_emitter_plinth")
+surface_material_override/0 = ExtResource("11")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="LeftZone/EmitterPlinth1"]
+shape = SubResource("BoxShape3D_emitter_plinth")
+
+[node name="LaserEmitter1" parent="LeftZone" instance=ExtResource("4")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.5, 1.95, 0)
+beam_direction = Vector2(1, 0)
+
+[node name="CheckpointPin1" parent="LeftZone" instance=ExtResource("7")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.6, 1.8, 0)
+
+[node name="FoldCenter" type="Node3D" parent="."]
+
+[node name="HazardStrip1" parent="FoldCenter" instance=ExtResource("9")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.1, 0, 0)
+
+[node name="HazardStrip2" parent="FoldCenter" instance=ExtResource("9")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0)
+
+[node name="HazardStrip3" parent="FoldCenter" instance=ExtResource("9")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.1, 0, 0)
+
+[node name="CenterDividerWall" type="StaticBody3D" parent="FoldCenter"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5.8, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="FoldCenter/CenterDividerWall"]
+mesh = SubResource("BoxMesh_center_divider")
+surface_material_override/0 = ExtResource("11")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="FoldCenter/CenterDividerWall"]
+shape = SubResource("BoxShape3D_center_divider")
+
+[node name="DividerRedStripe" type="MeshInstance3D" parent="FoldCenter"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.37, 0)
+mesh = SubResource("BoxMesh_divider_stripe")
+surface_material_override/0 = ExtResource("14")
+
+[node name="FoldRight" type="Node3D" parent="."]
+
+[node name="RightDeck" type="StaticBody3D" parent="FoldRight"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.55, 0.9, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="FoldRight/RightDeck"]
+mesh = SubResource("BoxMesh_deck")
+surface_material_override/0 = ExtResource("13")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="FoldRight/RightDeck"]
+shape = SubResource("BoxShape3D_deck")
+
+[node name="RightFoldEdgeMark" type="MeshInstance3D" parent="FoldRight"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.27, 1.78, 0)
+mesh = SubResource("BoxMesh_fold_edge_mark")
+surface_material_override/0 = ExtResource("14")
+
+[node name="OpticMirror1" parent="FoldRight" instance=ExtResource("5")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.6, 2.37, 0)
+base_angle_deg = -12.5
+
+[node name="CheckpointPin2" parent="FoldRight" instance=ExtResource("7")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.5, 1.8, 0)
+
+[node name="SensorShelf1" type="StaticBody3D" parent="FoldRight"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.1, 4.65, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="FoldRight/SensorShelf1"]
+mesh = SubResource("BoxMesh_sensor_shelf")
+surface_material_override/0 = ExtResource("11")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="FoldRight/SensorShelf1"]
+shape = SubResource("BoxShape3D_sensor_shelf")
+
+[node name="PhotoSensorGate1" parent="FoldRight" instance=ExtResource("6")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.1, 4.8, 0)
+gate_offset = Vector3(1.5, -1.3, 0)
+gate_open_height = 3.6
+gate_size = Vector3(0.55, 3.4, 1.4)
+
+[node name="GateUpperWall" type="StaticBody3D" parent="FoldRight"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14.6, 8.4, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="FoldRight/GateUpperWall"]
+mesh = SubResource("BoxMesh_gate_upper")
+surface_material_override/0 = ExtResource("11")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="FoldRight/GateUpperWall"]
+shape = SubResource("BoxShape3D_gate_upper")
+
+[node name="RightEndWall" type="StaticBody3D" parent="FoldRight"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17.6, 6.7, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="FoldRight/RightEndWall"]
+mesh = SubResource("BoxMesh_right_end_wall")
+surface_material_override/0 = ExtResource("11")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="FoldRight/RightEndWall"]
+shape = SubResource("BoxShape3D_right_end_wall")
+
+[node name="GoalPlinth" type="MeshInstance3D" parent="FoldRight"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.4, 1.86, 0)
+mesh = SubResource("CylinderMesh_goal_plinth")
+surface_material_override/0 = ExtResource("11")
+
+[node name="GoalFlag" parent="FoldRight" instance=ExtResource("8")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.4, 1.92, 0)
+
+[node name="PaperFoldController" type="Node3D" parent="."]
+script = ExtResource("10")
+fold_center_x = 0.0
+fold_half_width = 3.2
+fold_duration = 0.34
+center_node_path = NodePath("../FoldCenter")
+right_node_path = NodePath("../FoldRight")

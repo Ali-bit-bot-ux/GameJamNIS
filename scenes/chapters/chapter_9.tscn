@@ -1,0 +1,353 @@
+[gd_scene load_steps=41 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/chapter_controller.gd" id="1"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/book_spread.tscn" id="2"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/hero_ball.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/destructible_block.tscn" id="4"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/pressure_gate.tscn" id="5"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/magnet_coil.tscn" id="6"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/checkpoint_pin.tscn" id="7"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/hazard_strip.tscn" id="8"]
+[ext_resource type="PackedScene" path="res://scenes/prefabs/goal_flag.tscn" id="9"]
+[ext_resource type="Script" path="res://scripts/entities/friction_surface.gd" id="10"]
+[ext_resource type="Material" path="res://resources/materials/mat_wood_desk.tres" id="11"]
+[ext_resource type="Material" path="res://resources/materials/mat_brass_hero.tres" id="12"]
+[ext_resource type="Material" path="res://resources/materials/mat_wood_ruler.tres" id="13"]
+[ext_resource type="Material" path="res://resources/materials/mat_paper_lined.tres" id="14"]
+
+[sub_resource type="Environment" id="Environment_desk"]
+background_mode = 1
+background_color = Color(0.843137, 0.776471, 0.670588, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.909804, 0.862745, 0.784314, 1)
+ambient_light_energy = 0.42
+
+[sub_resource type="BoxMesh" id="BoxMesh_side_wall"]
+size = Vector3(0.6, 12, 2)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_side_wall"]
+size = Vector3(0.6, 12, 2)
+
+[sub_resource type="BoxMesh" id="BoxMesh_top_bar"]
+size = Vector3(35.76, 0.4, 1.94)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_top_bar"]
+size = Vector3(35.76, 0.4, 1.94)
+
+[sub_resource type="BoxMesh" id="BoxMesh_high_ledge1"]
+size = Vector3(8.6, 4.6, 1.56)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_high_ledge1"]
+size = Vector3(8.6, 4.6, 1.56)
+
+[sub_resource type="BoxMesh" id="BoxMesh_ch1_upper"]
+size = Vector3(1, 4.95, 1.56)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_ch1_upper"]
+size = Vector3(1, 4.95, 1.56)
+
+[sub_resource type="BoxMesh" id="BoxMesh_g1_upper"]
+size = Vector3(0.7, 3.6, 1.56)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_g1_upper"]
+size = Vector3(0.7, 3.6, 1.56)
+
+[sub_resource type="BoxMesh" id="BoxMesh_chasm_ceil2"]
+size = Vector3(7.4, 0.4, 1.56)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_chasm_ceil2"]
+size = Vector3(7.4, 0.4, 1.56)
+
+[sub_resource type="BoxMesh" id="BoxMesh_landing_deck2"]
+size = Vector3(3, 5.2, 1.56)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_landing_deck2"]
+size = Vector3(3, 5.2, 1.56)
+
+[sub_resource type="BoxMesh" id="BoxMesh_sandpaper3"]
+size = Vector3(5, 0.06, 1.5)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_sandpaper3"]
+size = Vector3(5, 0.06, 1.5)
+
+[sub_resource type="BoxMesh" id="BoxMesh_z3_upper"]
+size = Vector3(0.9, 9.55, 1.56)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_z3_upper"]
+size = Vector3(0.9, 9.55, 1.56)
+
+[sub_resource type="BoxMesh" id="BoxMesh_g2_upper"]
+size = Vector3(0.7, 8.2, 1.56)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_g2_upper"]
+size = Vector3(0.7, 8.2, 1.56)
+
+[sub_resource type="BoxMesh" id="BoxMesh_goal_deck"]
+size = Vector3(2.4, 2.2, 1.56)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_goal_deck"]
+size = Vector3(2.4, 2.2, 1.56)
+
+[sub_resource type="BoxMesh" id="BoxMesh_magnet_bracket3"]
+size = Vector3(1.6, 0.3, 1.56)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_magnet_bracket3"]
+size = Vector3(1.6, 0.3, 1.56)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_goal_plinth"]
+top_radius = 0.66
+bottom_radius = 0.74
+height = 0.12
+
+[node name="Chapter9" type="Node3D"]
+script = ExtResource("1")
+chapter_id = "chapter_9"
+chapter_title = "§9. Взлом Формул"
+margin_notes = PackedStringArray("Уступ 4.6 м слишком высок для тяжёлого ядра! Поставь [4] m -> 9.0 («Ядро») и нажми [X] «[X m] F_g без массы», чтобы запрыгнуть и пробить блоки и весы!", "Пропасть 7 м с красной чертой! Включи «F_g = v · g» — при торможении гравитация падает до нуля и шар планирует над чертой к закладке!", "Финал: включи «m = |B|», «[X μ] Лёд везде» и [5] B = +1.0 («Притяж») — магнит даст массу для блоков/весов и поднимет шар к флагу!")
+note_thresholds_x = PackedFloat32Array(-3.5, 6.2)
+hints = PackedStringArray("Поставь [4] m = 9.0 («Ядро») и нажми [X] («[X m] F_g без массы»), чтобы запрыгнуть на уступ 4.6 м и пробить блоки.", "Нажми кнопку «F_g = v · g» в блоке Взлом формул, прыгни через край и притормози в воздухе.", "Включи «m = |B|», «[X μ] Лёд везде» и [5] B = +1.0 («Притяж»), чтобы пробить стену, нажать весы и подняться к флагу.")
+hint_laws = PackedStringArray("hero_mass", "gravity", "magnetic_field")
+star_time_3 = 40.0
+star_time_2 = 80.0
+
+[node name="DeskLamp" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.882948, -0.314138, 0.348886, 0, 0.743145, 0.669131, -0.469472, -0.590808, 0.656158, 6, 14, 10)
+light_color = Color(1, 0.956863, 0.87451, 1)
+light_energy = 0.82
+shadow_enabled = true
+shadow_bias = 0.03
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_desk")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.5, 4.9, 18.6)
+current = true
+fov = 42.0
+
+[node name="BookSpread" parent="." instance=ExtResource("2")]
+
+[node name="BoundaryStoppers" type="Node3D" parent="."]
+
+[node name="LeftWall" type="StaticBody3D" parent="BoundaryStoppers"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18.2, 6.03, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="BoundaryStoppers/LeftWall"]
+mesh = SubResource("BoxMesh_side_wall")
+surface_material_override/0 = ExtResource("11")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BoundaryStoppers/LeftWall"]
+shape = SubResource("BoxShape3D_side_wall")
+
+[node name="RightWall" type="StaticBody3D" parent="BoundaryStoppers"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 18.2, 6.03, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="BoundaryStoppers/RightWall"]
+mesh = SubResource("BoxMesh_side_wall")
+surface_material_override/0 = ExtResource("11")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BoundaryStoppers/RightWall"]
+shape = SubResource("BoxShape3D_side_wall")
+
+[node name="TopMarginBar" type="StaticBody3D" parent="BoundaryStoppers"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 11.8, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="BoundaryStoppers/TopMarginBar"]
+mesh = SubResource("BoxMesh_top_bar")
+surface_material_override/0 = ExtResource("12")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="BoundaryStoppers/TopMarginBar"]
+shape = SubResource("BoxShape3D_top_bar")
+
+[node name="Zone1" type="Node3D" parent="."]
+
+[node name="HeroBall" parent="Zone1" instance=ExtResource("3")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16.6, 0.45, 0)
+
+[node name="HighLedge1" type="StaticBody3D" parent="Zone1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8.3, 2.3, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Zone1/HighLedge1"]
+mesh = SubResource("BoxMesh_high_ledge1")
+surface_material_override/0 = ExtResource("13")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Zone1/HighLedge1"]
+shape = SubResource("BoxShape3D_high_ledge1")
+
+[node name="DestructibleBlock1" parent="Zone1" instance=ExtResource("4")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.6, 5.1, 0)
+break_impulse_threshold = 34.0
+
+[node name="DestructibleBlock2" parent="Zone1" instance=ExtResource("4")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.6, 6.1, 0)
+break_impulse_threshold = 34.0
+
+[node name="Chamber1UpperWall" type="StaticBody3D" parent="Zone1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.6, 9.125, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Zone1/Chamber1UpperWall"]
+mesh = SubResource("BoxMesh_ch1_upper")
+surface_material_override/0 = ExtResource("11")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Zone1/Chamber1UpperWall"]
+shape = SubResource("BoxShape3D_ch1_upper")
+
+[node name="PressureGate1" parent="Zone1" instance=ExtResource("5")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.4, 4.6, 0)
+required_mass = 6.0
+latch_open = true
+gate_offset = Vector3(1.6, 1.7, 0)
+gate_open_height = 3.6
+gate_size = Vector3(0.55, 3.4, 1.4)
+
+[node name="Gate1UpperWall" type="StaticBody3D" parent="Zone1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5.8, 9.8, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Zone1/Gate1UpperWall"]
+mesh = SubResource("BoxMesh_g1_upper")
+surface_material_override/0 = ExtResource("11")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Zone1/Gate1UpperWall"]
+shape = SubResource("BoxShape3D_g1_upper")
+
+[node name="CheckpointPin1" parent="Zone1" instance=ExtResource("7")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.7, 4.6, 0)
+
+[node name="Zone2" type="Node3D" parent="."]
+
+[node name="HazardStrip1" parent="Zone2" instance=ExtResource("8")]
+transform = Transform3D(3.6, 0, 0, 0, 1, 0, 0, 0, 1, -0.4, 0, 0)
+
+[node name="ChasmCeiling2" type="StaticBody3D" parent="Zone2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.4, 9.8, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Zone2/ChasmCeiling2"]
+mesh = SubResource("BoxMesh_chasm_ceil2")
+surface_material_override/0 = ExtResource("11")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Zone2/ChasmCeiling2"]
+shape = SubResource("BoxShape3D_chasm_ceil2")
+
+[node name="HazardStrip2" parent="Zone2" instance=ExtResource("8")]
+transform = Transform3D(-3.6, 0, 0, 0, -1, 0, 0, 0, 1, -0.4, 9.6, 0)
+
+[node name="LandingDeck2" type="StaticBody3D" parent="Zone2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.7, 2.6, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Zone2/LandingDeck2"]
+mesh = SubResource("BoxMesh_landing_deck2")
+surface_material_override/0 = ExtResource("11")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Zone2/LandingDeck2"]
+shape = SubResource("BoxShape3D_landing_deck2")
+
+[node name="CheckpointPin2" parent="Zone2" instance=ExtResource("7")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.8, 5.2, 0)
+
+[node name="Zone3" type="Node3D" parent="."]
+
+[node name="SandpaperStrip3" type="StaticBody3D" parent="Zone3"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.9, 0.03, 0)
+collision_layer = 1
+collision_mask = 0
+script = ExtResource("10")
+
+[node name="SurfaceMesh" type="MeshInstance3D" parent="Zone3/SandpaperStrip3"]
+mesh = SubResource("BoxMesh_sandpaper3")
+surface_material_override/0 = ExtResource("14")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Zone3/SandpaperStrip3"]
+shape = SubResource("BoxShape3D_sandpaper3")
+
+[node name="DestructibleBlock3" parent="Zone3" instance=ExtResource("4")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.8, 0.5, 0)
+break_impulse_threshold = 38.0
+
+[node name="DestructibleBlock4" parent="Zone3" instance=ExtResource("4")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.8, 1.5, 0)
+break_impulse_threshold = 38.0
+
+[node name="Zone3WallUpper" type="StaticBody3D" parent="Zone3"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 11.8, 6.825, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Zone3/Zone3WallUpper"]
+mesh = SubResource("BoxMesh_z3_upper")
+surface_material_override/0 = ExtResource("11")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Zone3/Zone3WallUpper"]
+shape = SubResource("BoxShape3D_z3_upper")
+
+[node name="PressureGate2" parent="Zone3" instance=ExtResource("5")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 13.5, 0, 0)
+required_mass = 7.5
+latch_open = true
+gate_offset = Vector3(1.6, 1.7, 0)
+gate_open_height = 3.6
+gate_size = Vector3(0.55, 3.4, 1.4)
+
+[node name="Gate2UpperWall" type="StaticBody3D" parent="Zone3"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 15.1, 7.5, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Zone3/Gate2UpperWall"]
+mesh = SubResource("BoxMesh_g2_upper")
+surface_material_override/0 = ExtResource("11")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Zone3/Gate2UpperWall"]
+shape = SubResource("BoxShape3D_g2_upper")
+
+[node name="GoalDeck" type="StaticBody3D" parent="Zone3"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.7, 1.1, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Zone3/GoalDeck"]
+mesh = SubResource("BoxMesh_goal_deck")
+surface_material_override/0 = ExtResource("11")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Zone3/GoalDeck"]
+shape = SubResource("BoxShape3D_goal_deck")
+
+[node name="MagnetBracket3" type="StaticBody3D" parent="Zone3"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.3, 4.15, 0)
+collision_layer = 1
+collision_mask = 0
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="Zone3/MagnetBracket3"]
+mesh = SubResource("BoxMesh_magnet_bracket3")
+surface_material_override/0 = ExtResource("13")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Zone3/MagnetBracket3"]
+shape = SubResource("BoxShape3D_magnet_bracket3")
+
+[node name="MagnetCoil1" parent="Zone3" instance=ExtResource("6")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 16.3, 4.3, 0)
+coil_strength = 2200.0
+effect_radius = 5.6
+
+[node name="GoalPlinth" type="MeshInstance3D" parent="Zone3"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17.1, 2.26, 0)
+mesh = SubResource("CylinderMesh_goal_plinth")
+surface_material_override/0 = ExtResource("11")
+
+[node name="GoalFlag" parent="Zone3" instance=ExtResource("9")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 17.1, 2.32, 0)

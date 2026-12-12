@@ -5,6 +5,7 @@ extends Node
 ## GameHUD, ForceVectorOverlay, ResultsModal, SaveManager recording, and page-turn transitions.
 
 const CHAPTER_SCENES: Dictionary = {
+	"chapter_0": "res://scenes/chapters/chapter_0.tscn",
 	"chapter_1": "res://scenes/chapters/chapter_1.tscn",
 	"chapter_2": "res://scenes/chapters/chapter_2.tscn",
 	"chapter_3": "res://scenes/chapters/chapter_3.tscn",
@@ -13,10 +14,15 @@ const CHAPTER_SCENES: Dictionary = {
 	"chapter_6": "res://scenes/chapters/chapter_6.tscn",
 	"chapter_7": "res://scenes/chapters/chapter_7.tscn",
 	"chapter_8": "res://scenes/chapters/chapter_8.tscn",
+	"chapter_9": "res://scenes/chapters/chapter_9.tscn",
+	"chapter_10": "res://scenes/chapters/chapter_10.tscn",
+	"chapter_11": "res://scenes/chapters/chapter_11.tscn",
+	"daily_challenge": "res://scenes/chapters/daily_challenge.tscn",
 	"sandbox": "res://scenes/chapters/sandbox.tscn",
 }
 
 const NEXT_CHAPTER_MAP: Dictionary = {
+	"chapter_0": "chapter_1",
 	"chapter_1": "chapter_2",
 	"chapter_2": "chapter_3",
 	"chapter_3": "chapter_4",
@@ -24,16 +30,21 @@ const NEXT_CHAPTER_MAP: Dictionary = {
 	"chapter_5": "chapter_6",
 	"chapter_6": "chapter_7",
 	"chapter_7": "chapter_8",
-	"chapter_8": "sandbox",
+	"chapter_8": "chapter_9",
+	"chapter_9": "chapter_10",
+	"chapter_10": "chapter_11",
+	"chapter_11": "sandbox",
 }
 
-const PAGE_TURN_DURATION: float = 0.26
+const PAGE_TURN_DURATION: float = 0.34
 
 @onready var _menu_backdrop: Node3D = $MenuBackdrop3D
 @onready var _menu_camera: Camera3D = $MenuBackdrop3D/MenuCamera
 @onready var _menu_hero: Node3D = $MenuBackdrop3D/MenuHeroBall
+@onready var _page_turn_sheet: Node3D = get_node_or_null("PageTurnSheet3D") as Node3D
 @onready var _chapter_host: Node3D = $ChapterHost
 
+@onready var _vignette_overlay: TextureRect = get_node_or_null("UILayer/VignetteOverlay") as TextureRect
 @onready var _vector_overlay: ForceVectorOverlay = $UILayer/ForceVectorOverlay
 @onready var _main_menu: MainMenuUI = $UILayer/MainMenu
 @onready var _hud: GameHUD = $UILayer/GameHUD
@@ -44,14 +55,32 @@ var _current_chapter: ChapterController = null
 var _current_chapter_id: String = ""
 var _in_menu: bool = true
 var _page_turn_tween: Tween = null
+var _page_turn_3d_tween: Tween = null
+var _page_turning: bool = false
+var _page_turn_base_pitch: float = 0.0
+var _menu_time: float = 0.0
+var _menu_hero_base_pos: Vector3 = Vector3(0.0, 0.45, 0.0)
+var _menu_camera_base_pos: Vector3 = Vector3(0.0, 5.4, 16.5)
+var _menu_camera_base_rot: Vector3 = Vector3(-0.314159, 0.0, 0.0)
 
 
 func _ready() -> void:
 	_wire_ui_signals()
-	if _menu_hero is RigidBody3D:
-		var rb: RigidBody3D = _menu_hero as RigidBody3D
-		rb.freeze = true
-		rb.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	if _menu_hero != null:
+		_menu_hero_base_pos = _menu_hero.position
+		if _menu_hero is RigidBody3D:
+			var rb: RigidBody3D = _menu_hero as RigidBody3D
+			rb.freeze = true
+			rb.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	if _menu_camera != null:
+		_menu_camera_base_pos = _menu_camera.position
+		_menu_camera_base_rot = _menu_camera.rotation
+	if _page_turn_sheet != null:
+		_page_turn_sheet.visible = false
+		_page_turn_sheet.rotation = Vector3.ZERO
+	if _vignette_overlay != null:
+		_vignette_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_vignette_overlay.z_index = -1
 
 	_show_menu_state()
 
@@ -64,13 +93,67 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
-	if _in_menu and _menu_hero != null and is_instance_valid(_menu_hero):
-		_menu_hero.rotate_y(delta * 0.65)
+	if _in_menu:
+		_menu_time += delta
+		if _menu_hero != null and is_instance_valid(_menu_hero):
+			_menu_hero.rotate_y(delta * 0.65)
+			_menu_hero.position = Vector3(
+				_menu_hero_base_pos.x + sin(_menu_time * 0.95) * 1.45,
+				_menu_hero_base_pos.y + absf(sin(_menu_time * 2.1)) * 0.85,
+				_menu_hero_base_pos.z + cos(_menu_time * 1.05) * 0.22
+			)
+			_menu_hero.rotation.z = sin(_menu_time * 1.35) * 0.14
+		if _menu_camera != null and is_instance_valid(_menu_camera):
+			_menu_camera.position = Vector3(
+				_menu_camera_base_pos.x + sin(_menu_time * 0.38) * 0.26,
+				_menu_camera_base_pos.y + sin(_menu_time * 0.55) * 0.12,
+				_menu_camera_base_pos.z + cos(_menu_time * 0.32) * 0.16
+			)
+			_menu_camera.rotation = Vector3(
+				_menu_camera_base_rot.x,
+				_menu_camera_base_rot.y + sin(_menu_time * 0.38) * -0.012,
+				_menu_camera_base_rot.z
+			)
 
-	if not _in_menu and InputMap.has_action("toggle_vectors") and Input.is_action_just_pressed("toggle_vectors"):
-		_toggle_vectors_global()
-	if not _in_menu and InputMap.has_action("restart_level") and Input.is_action_just_pressed("restart_level"):
-		restart_current_chapter()
+	if not _in_menu and not _is_results_modal_open():
+		if InputMap.has_action("toggle_vectors") and Input.is_action_just_pressed("toggle_vectors"):
+			_toggle_vectors_global()
+		if InputMap.has_action("restart_level") and Input.is_action_just_pressed("restart_level"):
+			restart_current_chapter()
+	if InputMap.has_action("gamepad_menu") and Input.is_action_just_pressed("gamepad_menu"):
+		handle_gamepad_menu_action()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event == null or not event.is_pressed() or event.is_echo():
+		return
+	if not _in_menu and event.is_action_pressed("ui_cancel"):
+		_play_ui_click()
+		if _results_modal != null and _results_modal.visible:
+			_results_modal.hide_modal()
+		_set_modal_blocking(false)
+		return_to_menu()
+		var vp: Viewport = get_viewport()
+		if vp != null:
+			vp.set_input_as_handled()
+
+
+## Handles gamepad Start/Menu action: returns to Contents from a chapter or closes open menu modals.
+func handle_gamepad_menu_action() -> void:
+	_play_ui_click()
+	if _in_menu:
+		if _main_menu != null:
+			if _main_menu.is_journal_open():
+				_main_menu.close_journal()
+			elif _main_menu.is_settings_open():
+				_main_menu.close_settings()
+			elif _main_menu.has_method("grab_initial_focus"):
+				_main_menu.call("grab_initial_focus")
+		return
+
+	if _results_modal != null and _results_modal.visible:
+		_results_modal.hide_modal()
+	return_to_menu()
 
 
 ## Instantiates and activates the requested chapter or sandbox scene.
@@ -115,6 +198,7 @@ func load_chapter(chapter_id: String) -> void:
 		_main_menu.visible = false
 	if _results_modal != null:
 		_results_modal.hide_modal()
+	_set_modal_blocking(false)
 	if _hud != null:
 		_hud.visible = true
 		_hud.bind_chapter(chapter_instance)
@@ -139,6 +223,7 @@ func return_to_menu() -> void:
 func restart_current_chapter() -> void:
 	if _results_modal != null:
 		_results_modal.hide_modal()
+	_set_modal_blocking(false)
 	if _current_chapter_id.is_empty():
 		return
 	load_chapter(_current_chapter_id)
@@ -176,6 +261,50 @@ func get_vector_overlay() -> ForceVectorOverlay:
 	return _vector_overlay
 
 
+## Returns true while a 3D page-turn transition is actively animating.
+func is_page_turning() -> bool:
+	return _page_turning
+
+
+## Returns the 3D turning page node (PageTurnSheet3D), or null if unavailable.
+func get_page_turn_sheet() -> Node3D:
+	if _page_turn_sheet != null and is_instance_valid(_page_turn_sheet):
+		return _page_turn_sheet
+	return null
+
+
+## Plays the 3D right-to-left page flip animation around the book spine.
+func play_page_turn_3d() -> void:
+	if _page_turn_sheet == null or not is_instance_valid(_page_turn_sheet) or not is_inside_tree():
+		return
+	_kill_page_turn_3d_tween()
+
+	var cam: Camera3D = null
+	if get_viewport() != null:
+		cam = get_viewport().get_camera_3d()
+
+	if cam != null and is_instance_valid(cam):
+		var forward: Vector3 = -cam.global_transform.basis.z
+		_page_turn_sheet.global_position = cam.global_position + forward * 14.0
+		_page_turn_base_pitch = cam.global_rotation.x
+	else:
+		_page_turn_sheet.position = Vector3(0.0, 5.0, 2.0)
+		_page_turn_base_pitch = 0.0
+
+	_page_turning = true
+	_page_turn_sheet.visible = true
+	_apply_page_turn_3d_progress(0.0)
+
+	_page_turn_3d_tween = create_tween()
+	_page_turn_3d_tween.tween_method(
+		_apply_page_turn_3d_progress,
+		0.0,
+		1.0,
+		PAGE_TURN_DURATION
+	).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	_page_turn_3d_tween.tween_callback(_finish_page_turn_3d)
+
+
 func _show_menu_state() -> void:
 	_in_menu = true
 	if _menu_backdrop != null:
@@ -190,9 +319,12 @@ func _show_menu_state() -> void:
 		_vector_overlay.set_vectors_enabled(false)
 	if _results_modal != null:
 		_results_modal.hide_modal()
+	_set_modal_blocking(false)
 	if _main_menu != null:
 		_main_menu.visible = true
 		_main_menu.refresh_from_save()
+		if _main_menu.has_method("grab_initial_focus"):
+			_main_menu.call_deferred("grab_initial_focus")
 
 
 func _unload_current_chapter() -> void:
@@ -226,6 +358,8 @@ func _wire_ui_signals() -> void:
 			_results_modal.replay_requested.connect(restart_current_chapter)
 		if not _results_modal.menu_requested.is_connected(return_to_menu):
 			_results_modal.menu_requested.connect(return_to_menu)
+		if not _results_modal.visibility_changed.is_connected(_on_results_modal_visibility_changed):
+			_results_modal.visibility_changed.connect(_on_results_modal_visibility_changed)
 
 
 func _on_main_menu_chapter_selected(chapter_id: String) -> void:
@@ -251,25 +385,63 @@ func _toggle_vectors_global() -> void:
 func _on_chapter_completed(chapter_id: String, elapsed_time: float, stars: int) -> void:
 	var switches: int = -1
 	var flawless: bool = false
+	var par_time: float = 0.0
 	if _current_chapter != null and is_instance_valid(_current_chapter):
 		if _current_chapter.has_method("get_law_switches"):
 			switches = int(_current_chapter.call("get_law_switches"))
 		if _current_chapter.has_method("is_flawless_run"):
 			flawless = bool(_current_chapter.call("is_flawless_run"))
+		if _current_chapter.has_method("get_par_time"):
+			par_time = float(_current_chapter.call("get_par_time"))
+		else:
+			par_time = _current_chapter.star_time_3
 
 	var save_mgr: Node = _get_save_manager()
 	var best_time: float = elapsed_time
+	var time_rank: String = ""
+	var top_times: Array = []
 	if save_mgr != null and save_mgr.has_method("record_chapter_result"):
-		save_mgr.call("record_chapter_result", chapter_id, elapsed_time, stars, switches, flawless)
+		save_mgr.call("record_chapter_result", chapter_id, elapsed_time, stars, switches, flawless, par_time)
 		var prog: Dictionary = save_mgr.call("get_chapter_progress", chapter_id)
 		best_time = float(prog.get("best_time", elapsed_time))
+		if save_mgr.has_method("compute_time_rank"):
+			time_rank = str(save_mgr.call("compute_time_rank", elapsed_time, par_time))
+		if save_mgr.has_method("get_time_trial_leaderboard"):
+			var lb: Dictionary = save_mgr.call("get_time_trial_leaderboard", chapter_id)
+			top_times = lb.get("top_times", []) as Array
+
+	if chapter_id == "daily_challenge" and save_mgr != null and save_mgr.has_method("record_daily_result"):
+		var date_str: String = Time.get_date_string_from_system()
+		if _current_chapter != null and is_instance_valid(_current_chapter) and _current_chapter.has_method("get_daily_seed_info"):
+			var info: Dictionary = _current_chapter.call("get_daily_seed_info")
+			date_str = str(info.get("date", date_str))
+		save_mgr.call("record_daily_result", date_str, elapsed_time, time_rank)
+
+	if time_rank == "gold" and _hud != null and _hud.has_method("show_red_pen_note"):
+		_hud.call("show_red_pen_note", "pen.gold_finish", true)
 
 	var title: String = chapter_id
 	if _current_chapter != null and is_instance_valid(_current_chapter) and not _current_chapter.chapter_title.is_empty():
 		title = _current_chapter.chapter_title
 
 	if _results_modal != null:
-		_results_modal.show_results(chapter_id, title, elapsed_time, stars, best_time, switches, flawless)
+		_results_modal.show_results(chapter_id, title, elapsed_time, stars, best_time, switches, flawless, time_rank, top_times)
+		_set_modal_blocking(true)
+
+
+func _on_results_modal_visibility_changed() -> void:
+	_set_modal_blocking(_is_results_modal_open())
+
+
+func _is_results_modal_open() -> bool:
+	return _results_modal != null and _results_modal.visible
+
+
+func _set_modal_blocking(blocked: bool) -> void:
+	if _hud != null:
+		_hud.set_modal_blocking(blocked)
+	if _current_chapter != null and is_instance_valid(_current_chapter):
+		_current_chapter.set_modal_blocking(blocked)
 
 
 func _on_results_next_requested() -> void:
@@ -285,15 +457,34 @@ func _play_page_turn_transition() -> void:
 	var audio_mgr: Node = _get_audio_manager()
 	if audio_mgr != null and audio_mgr.has_method("play_sfx"):
 		audio_mgr.call("play_sfx", "page_turn")
-	if _page_turn_overlay == null or not is_inside_tree():
+	if not is_inside_tree():
 		return
 	_kill_page_turn_tween()
+	play_page_turn_3d()
+	if _page_turn_overlay == null:
+		return
 	_page_turn_overlay.visible = true
 	_page_turn_overlay.color = TextbookTheme.COLOR_PAPER_CREAM
-	_page_turn_overlay.modulate = Color(1.0, 1.0, 1.0, 0.92)
+	_page_turn_overlay.modulate = Color(1.0, 1.0, 1.0, 0.48)
 	_page_turn_tween = create_tween()
 	_page_turn_tween.tween_property(_page_turn_overlay, "modulate:a", 0.0, PAGE_TURN_DURATION).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_page_turn_tween.tween_callback(_hide_page_turn_overlay)
+
+
+func _apply_page_turn_3d_progress(progress: float) -> void:
+	if _page_turn_sheet == null or not is_instance_valid(_page_turn_sheet):
+		return
+	var u: float = clampf(progress, 0.0, 1.0)
+	var angle_y: float = lerpf(0.0, -PI, u)
+	var arc_z: float = sin(u * PI) * 0.14
+	_page_turn_sheet.rotation = Vector3(_page_turn_base_pitch, angle_y, arc_z)
+
+
+func _finish_page_turn_3d() -> void:
+	_page_turning = false
+	if _page_turn_sheet != null and is_instance_valid(_page_turn_sheet):
+		_page_turn_sheet.visible = false
+		_page_turn_sheet.rotation = Vector3.ZERO
 
 
 func _hide_page_turn_overlay() -> void:
@@ -301,10 +492,19 @@ func _hide_page_turn_overlay() -> void:
 		_page_turn_overlay.visible = false
 
 
+func _kill_page_turn_3d_tween() -> void:
+	if _page_turn_3d_tween != null and _page_turn_3d_tween.is_valid():
+		_page_turn_3d_tween.kill()
+	_page_turn_3d_tween = null
+	_finish_page_turn_3d()
+
+
 func _kill_page_turn_tween() -> void:
 	if _page_turn_tween != null and _page_turn_tween.is_valid():
 		_page_turn_tween.kill()
 	_page_turn_tween = null
+	_hide_page_turn_overlay()
+	_kill_page_turn_3d_tween()
 
 
 func _get_show_vectors_setting() -> bool:

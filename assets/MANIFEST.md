@@ -43,6 +43,7 @@ Generated deterministically via `res://scripts/tools/generate_assets.gd`.
 | `pencil_yellow.png` | `512x512` | `mat_pencil_yellow.tres` | `0.05` | `0.45` | Warm yellow-ochre lacquered hexagonal pencil body with facet hatching & cedar wood seam |
 | `wind_stream.png` | `512x512` | `mat_wind_stream.tres` | `0.00` | `0.25` | Translucent watercolor mint airflow ribbons (`transparency = 1`, `cull_mode = 2`, `albedo_color = Color(0.55, 0.88, 0.72, 0.34)`) |
 | `chrono_brass.png` | `512x512` | `mat_chrono_brass.tres` | `0.82` | `0.32` | Aged brass chronometer dial with 12/60 tick scale & warm patina |
+| `ghost_sketch.png` | `512x512` | `mat_ghost_sketch.tres` | `0.05` | `0.65` | Translucent blue-graphite tracing-paper sketch with fine hatching & dashed circles (`transparency = 1`, `albedo_color = Color(0.55, 0.78, 1.0, 0.72)`, rim + subtle emission) |
 
 ---
 
@@ -235,3 +236,12 @@ Generated deterministically via `res://scripts/tools/generate_assets.gd`.
   - `ClockHand` (`MeshInstance3D`) at `(0, 1.3, -0.25)`: `BoxMesh(0.08 x 0.36 x 0.05)` (`mat_flag_red.tres`)
   - `StatusLamp` (`MeshInstance3D`) at `(0, 2.05, 0.25)`: `CylinderMesh(r = 0.09..0.11, h = 0.26)` (`mat_flag_red.tres`)
   - `GateDoor` (`StaticBody3D`, layer `1`, mask `0`) at `(1.6, 1.7, 0)`: `DoorMesh` (`0.55 x 3.4 x 1.4`, `mat_crate_wood.tres`), `DoorTrimTop`/`DoorTrimBottom` (`0.61 x 0.14 x 1.46`, `mat_brass_hero.tres`), `CollisionShape3D` (`BoxShape3D(0.55 x 3.4 x 1.4)`)
+
+### `ghost_ball.tscn`
+- **Root:** `GhostBall` (`RigidBody3D`, `freeze = true`, `freeze_mode = 1` / `FREEZE_MODE_KINEMATIC`, `gravity_scale = 0.0`, `mass = 1.0`, `axis_lock_linear_z/angular_x/angular_y = true`)
+- **Layer / Mask:** `4` (`DynamicProps`) / `13` (`1 | 4 | 8`, skips `Hero` layer `2` while interacting with world, props, destructibles, and `PressureGate/PlateArea`)
+- **Pivot:** Sphere center `(0, 0, 0)`
+- **Dimensions & Parts:**
+  - `CollisionShape3D`: `SphereShape3D(radius = 0.45)`
+  - `GhostSphereMesh`: `SphereMesh(r = 0.45, h = 0.9)` (`mat_ghost_sketch.tres`)
+  - `SketchRingMesh`: `TorusMesh(0.48..0.54)` facing XY camera plane (`mat_ghost_sketch.tres`)

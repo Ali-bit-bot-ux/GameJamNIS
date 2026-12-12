@@ -17,6 +17,7 @@ const TEST_SAVE_PATH: String = "user://test_save_data.json"
 func run_tests(tree: SceneTree) -> void:
 	await _test_save_manager(tree)
 	await _test_game_hud_laws_and_sandbox(tree)
+	await _test_game_hud_ghost_button_and_t_hotkey(tree)
 	await _test_game_hud_law_hotkeys(tree)
 	await _test_game_hud_responsive_touch(tree)
 	await _test_force_vector_overlay(tree)
@@ -86,16 +87,16 @@ func _test_save_manager(tree: SceneTree) -> void:
 
 	save_mgr.call("record_chapter_result", "chapter_2", 28.0, 2, 5, false)
 	if save_mgr.has_method("get_journal_summary"):
-		var ch_list: Array[String] = ["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8"]
+		var ch_list: Array[String] = ["chapter_0", "chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "chapter_9", "chapter_10", "chapter_11"]
 		var summary: Dictionary = save_mgr.call("get_journal_summary", ch_list)
 		assert_eq(int(summary.get("completed_count", -1)), 2, "Journal summary completed_count must be 2")
-		assert_eq(int(summary.get("total_count", -1)), 8, "Journal summary total_count must be 8")
+		assert_eq(int(summary.get("total_count", -1)), 12, "Journal summary total_count must be 12")
 		assert_eq(int(summary.get("total_stars", -1)), 5, "Journal summary total_stars must be 5 (3 + 2)")
-		assert_eq(int(summary.get("max_stars", -1)), 24, "Journal summary max_stars must be 24")
+		assert_eq(int(summary.get("max_stars", -1)), 36, "Journal summary max_stars must be 36")
 		assert_eq(int(summary.get("flawless_count", -1)), 1, "Journal summary flawless_count must be 1")
 		assert_approx(float(summary.get("average_grade", 0.0)), 4.5, 0.01, "Journal summary average_grade must be 4.5 (5+ counts as 5.0)")
 		var entries: Array = summary.get("entries", []) as Array
-		assert_eq(entries.size(), 8, "Journal summary entries must have 8 items")
+		assert_eq(entries.size(), 12, "Journal summary entries must have 12 items")
 
 	# Settings persistence
 	save_mgr.call("set_setting", "muted", true)
@@ -305,6 +306,102 @@ func _test_game_hud_laws_and_sandbox(tree: SceneTree) -> void:
 	PhysicsLaws.reset_to_defaults()
 
 
+func _test_game_hud_ghost_button_and_t_hotkey(tree: SceneTree) -> void:
+	var hud: GameHUD = (load(GAME_HUD_SCENE_PATH) as PackedScene).instantiate() as GameHUD
+	tree.root.add_child(hud)
+	await tree.process_frame
+
+	assert_true(hud.has_method("has_ghost_controller"), "GameHUD must expose has_ghost_controller()")
+	var ghost_btn: Button = hud.find_child("GhostButton", true, false) as Button
+	assert_not_null(ghost_btn, "GameHUD TopBarFlow must contain GhostButton")
+
+	# Hidden in chapter_1
+	var ch1: Node3D = (load("res://scenes/chapters/chapter_1.tscn") as PackedScene).instantiate() as Node3D
+	tree.root.add_child(ch1)
+	await tree.process_frame
+	hud.bind_chapter(ch1 as ChapterController)
+	await tree.process_frame
+
+	assert_false(bool(hud.call("has_ghost_controller")), "has_ghost_controller() must be false in chapter_1")
+	if ghost_btn != null:
+		assert_false(ghost_btn.visible, "GhostButton must be hidden in chapter_1")
+
+	ch1.queue_free()
+	await tree.process_frame
+
+	# Visible in chapter_11, KEY_T cycles record -> stop/play -> clear
+	var ch11_path: String = "res://scenes/chapters/chapter_11.tscn"
+	assert_true(ResourceLoader.exists(ch11_path), "chapter_11.tscn must exist for GhostButton test")
+	if ResourceLoader.exists(ch11_path):
+		var ch11: Node3D = (load(ch11_path) as PackedScene).instantiate() as Node3D
+		tree.root.add_child(ch11)
+		await tree.process_frame
+		hud.bind_chapter(ch11 as ChapterController)
+		await tree.process_frame
+
+		assert_true(bool(hud.call("has_ghost_controller")), "has_ghost_controller() must be true in chapter_11")
+		if ghost_btn != null:
+			assert_true(ghost_btn.visible, "GhostButton must be visible in chapter_11")
+			assert_true(ghost_btn.text.contains("T"), "GhostButton text must mention [T]")
+
+		var tgc: Node = ch11.find_child("TracingGhostController", true, false)
+		assert_not_null(tgc, "chapter_11 must contain TracingGhostController")
+		if tgc != null:
+			var ev_t := InputEventKey.new()
+			ev_t.keycode = KEY_T
+			ev_t.pressed = true
+			ev_t.echo = false
+
+			# 1. Start recording
+			hud._unhandled_key_input(ev_t)
+			await tree.process_frame
+			assert_true(bool(tgc.call("is_recording")), "First KEY_T must start recording")
+			if ghost_btn != null:
+				assert_true(ghost_btn.text.contains("Стоп") or ghost_btn.text.contains("Stop"), "GhostButton must show Stop while recording")
+
+			await tree.physics_frame
+			await tree.physics_frame
+
+			# 2. Stop & play
+			hud._unhandled_key_input(ev_t)
+			await tree.process_frame
+			assert_true(bool(tgc.call("is_playing")), "Second KEY_T must stop recording and start playback")
+			if ghost_btn != null:
+				assert_true(ghost_btn.text.contains("Стереть") or ghost_btn.text.contains("Clear"), "GhostButton must show Clear while playing")
+
+			# TopBarPanel fit check at 1280x720 and 844x390
+			var top_bar: Control = hud.find_child("TopBarPanel", true, false) as Control
+			if top_bar != null:
+				for vp_size: Vector2 in [Vector2(1280.0, 720.0), Vector2(844.0, 390.0)]:
+					hud.size = vp_size
+					hud.update_responsive_layout(vp_size)
+					await tree.process_frame
+					assert_true(top_bar.get_global_rect().end.x <= vp_size.x + 1.0, "TopBarPanel with GhostButton must fit width at %s" % str(vp_size))
+					assert_true(top_bar.get_global_rect().end.y <= vp_size.y + 1.0, "TopBarPanel with GhostButton must fit height at %s" % str(vp_size))
+
+			# 3. Clear
+			if hud.has_method("set_modal_blocking"):
+				hud.call("set_modal_blocking", true)
+				hud._unhandled_key_input(ev_t)
+				await tree.process_frame
+				assert_true(bool(tgc.call("is_playing")), "KEY_T must be ignored when modal_blocking=true")
+				hud.call("set_modal_blocking", false)
+			hud._unhandled_key_input(ev_t)
+			await tree.process_frame
+			assert_false(bool(tgc.call("is_playing")), "Third KEY_T must clear ghost")
+			assert_false(bool(tgc.call("has_recording")), "Third KEY_T must clear samples")
+			if ghost_btn != null:
+				assert_true(ghost_btn.text.contains("Запись") or ghost_btn.text.contains("Record"), "GhostButton must return to Record after clearing")
+
+		ch11.queue_free()
+		await tree.process_frame
+
+	hud.queue_free()
+	await tree.process_frame
+	await tree.physics_frame
+	PhysicsLaws.reset_to_defaults()
+
+
 func _test_game_hud_law_hotkeys(tree: SceneTree) -> void:
 	var packed_hud: PackedScene = load(GAME_HUD_SCENE_PATH) as PackedScene
 	var hud: Control = packed_hud.instantiate() as Control
@@ -433,6 +530,19 @@ func _test_game_hud_responsive_touch(tree: SceneTree) -> void:
 		hud.call("update_responsive_layout", Vector2(1280.0, 720.0))
 		assert_false(touch_controls.visible, "TouchControls must be hidden when touch_mode == 'off' on desktop (1280px)")
 
+	# Collapsed MarginCard height must respect maxf(44.0, get_combined_minimum_size().y)
+	var margin_card: Control = hud.find_child("MarginCard", true, false) as Control
+	var collapse_btn: Button = hud.find_child("CollapseButton", true, false) as Button
+	if margin_card != null and collapse_btn != null:
+		collapse_btn.emit_signal("pressed")
+		hud.call("update_responsive_layout", Vector2(1280.0, 720.0))
+		await tree.process_frame
+		var expected_min_h: float = maxf(44.0, margin_card.get_combined_minimum_size().y)
+		assert_true(
+			margin_card.size.y >= expected_min_h - 0.5,
+			"Collapsed MarginCard height (%.1f) must be >= max(44.0, combined_min=%.1f)" % [margin_card.size.y, expected_min_h]
+		)
+
 	hud.queue_free()
 	await tree.process_frame
 	_remove_file_if_exists(TEST_SAVE_PATH)
@@ -529,8 +639,8 @@ func _test_main_menu_cards(tree: SceneTree) -> void:
 		var card_ids: PackedStringArray = menu.call("get_card_ids")
 		assert_eq(
 			Array(card_ids),
-			["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "sandbox"],
-			"get_card_ids() must return chapter_1..8 and sandbox"
+			["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "chapter_9", "chapter_10", "chapter_11", "sandbox"],
+			"get_card_ids() must return chapter_1..11 and sandbox"
 		)
 
 	var expected_cards: Array[Dictionary] = [
@@ -542,6 +652,9 @@ func _test_main_menu_cards(tree: SceneTree) -> void:
 		{"id": "chapter_6", "node": "CardChapter6", "title_prefix": "§6."},
 		{"id": "chapter_7", "node": "CardChapter7", "title_prefix": "§7."},
 		{"id": "chapter_8", "node": "CardChapter8", "title_prefix": "§8."},
+		{"id": "chapter_9", "node": "CardChapter9", "title_prefix": "§9."},
+		{"id": "chapter_10", "node": "CardChapter10", "title_prefix": "§10."},
+		{"id": "chapter_11", "node": "CardChapter11", "title_prefix": "§11."},
 		{"id": "sandbox", "node": "CardSandbox", "title_prefix": "Черновик"},
 	]
 	var forbidden_glyphs: Array[String] = ["→", "←", "↑", "▾", "∝", "★", "☆", "•"]
@@ -594,8 +707,8 @@ func _test_main_menu_cards(tree: SceneTree) -> void:
 
 	assert_eq(
 		clicked_ids,
-		["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "sandbox"],
-		"Clicking all 9 MainMenu cards must emit chapter_selected for chapter_1..8 and sandbox"
+		["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "chapter_9", "chapter_10", "chapter_11", "sandbox"],
+		"Clicking all 12 MainMenu cards must emit chapter_selected for chapter_1..11 and sandbox"
 	)
 
 	# MusicButton and JournalButton + JournalPanel overlay
@@ -692,7 +805,7 @@ func _test_main_game_manager_flow(tree: SceneTree) -> void:
 	if gm_script != null:
 		var gm_consts: Dictionary = gm_script.get_script_constant_map()
 		var chapter_scenes: Dictionary = gm_consts.get("CHAPTER_SCENES", {}) as Dictionary
-		for cid: String in ["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "sandbox"]:
+		for cid: String in ["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "chapter_9", "chapter_10", "chapter_11", "daily_challenge", "sandbox"]:
 			assert_true(chapter_scenes.has(cid), "GameManager.CHAPTER_SCENES must include '%s'" % cid)
 		var next_map: Dictionary = gm_consts.get("NEXT_CHAPTER_MAP", {}) as Dictionary
 		assert_eq(str(next_map.get("chapter_1", "")), "chapter_2", "NEXT_CHAPTER_MAP chapter_1 -> chapter_2")
@@ -702,12 +815,15 @@ func _test_main_game_manager_flow(tree: SceneTree) -> void:
 		assert_eq(str(next_map.get("chapter_5", "")), "chapter_6", "NEXT_CHAPTER_MAP chapter_5 -> chapter_6")
 		assert_eq(str(next_map.get("chapter_6", "")), "chapter_7", "NEXT_CHAPTER_MAP chapter_6 -> chapter_7")
 		assert_eq(str(next_map.get("chapter_7", "")), "chapter_8", "NEXT_CHAPTER_MAP chapter_7 -> chapter_8")
-		assert_eq(str(next_map.get("chapter_8", "")), "sandbox", "NEXT_CHAPTER_MAP chapter_8 -> sandbox")
+		assert_eq(str(next_map.get("chapter_8", "")), "chapter_9", "NEXT_CHAPTER_MAP chapter_8 -> chapter_9")
+		assert_eq(str(next_map.get("chapter_9", "")), "chapter_10", "NEXT_CHAPTER_MAP chapter_9 -> chapter_10")
+		assert_eq(str(next_map.get("chapter_10", "")), "chapter_11", "NEXT_CHAPTER_MAP chapter_10 -> chapter_11")
+		assert_eq(str(next_map.get("chapter_11", "")), "sandbox", "NEXT_CHAPTER_MAP chapter_11 -> sandbox")
 
 	assert_true(bool(main_node.call("is_in_menu")), "Main must start in Main Menu (is_in_menu() == true)")
 
-	# Switch through all 9 playable chapters (chapter_1..chapter_8 + sandbox)
-	var playable_chapters: Array[String] = ["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "sandbox"]
+	# Switch through all 13 playable chapters (chapter_1..chapter_11 + daily_challenge + sandbox)
+	var playable_chapters: Array[String] = ["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "chapter_9", "chapter_10", "chapter_11", "daily_challenge", "sandbox"]
 	for cid: String in playable_chapters:
 		main_node.call("load_chapter", cid)
 		await tree.process_frame
@@ -718,14 +834,14 @@ func _test_main_game_manager_flow(tree: SceneTree) -> void:
 		if current_ch != null:
 			assert_eq(str(current_ch.get("chapter_id")), cid, "Loaded chapter_id must match '%s'" % cid)
 
-	# Verify ResultsModal next button labels, grade/switches/flawless display for chapter_3..8 and sandbox
+	# Verify ResultsModal next button labels, grade/switches/flawless display for chapter_3..10, chapter_11, and sandbox
 	var results_modal: Control = main_node.call("get_results_modal") as Control
 	assert_not_null(results_modal, "Main must provide get_results_modal()")
 	if results_modal != null:
 		var next_btn: Button = results_modal.find_child("NextButton", true, false) as Button
 		assert_not_null(next_btn, "ResultsModal must contain NextButton")
 		if next_btn != null:
-			for cid: String in ["chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7"]:
+			for cid: String in ["chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "chapter_9", "chapter_10"]:
 				results_modal.call("show_results", cid, cid, 20.0, 3, 20.0, 3, true)
 				assert_true(next_btn.visible, "ResultsModal NextButton must be visible for %s" % cid)
 				assert_eq(next_btn.text, "Следующая глава", "ResultsModal NextButton for %s must say 'Следующая глава'" % cid)
@@ -734,14 +850,19 @@ func _test_main_game_manager_flow(tree: SceneTree) -> void:
 				assert_true(modal_texts.contains("БЕЗ ОШИБОК!"), "ResultsModal must display 'БЕЗ ОШИБОК!' when flawless=true")
 				assert_true(modal_texts.contains("3"), "ResultsModal must display switches count")
 
-			results_modal.call("show_results", "chapter_8", "§8. Масштаб времени", 45.0, 2, 45.0, 5, false)
-			assert_true(next_btn.visible, "ResultsModal NextButton must be visible for chapter_8")
-			assert_eq(next_btn.text, "В «Черновик»", "ResultsModal NextButton for chapter_8 must say 'В «Черновик»'")
-			var ch8_texts: String = "\n".join(_collect_all_label_texts(results_modal))
-			assert_false(ch8_texts.contains("БЕЗ ОШИБОК!"), "ResultsModal must hide 'БЕЗ ОШИБОК!' when flawless=false")
+			results_modal.call("show_results", "chapter_11", "§11. Калька-Призрак", 45.0, 2, 45.0, 5, false)
+			assert_true(next_btn.visible, "ResultsModal NextButton must be visible for chapter_11")
+			assert_eq(next_btn.text, "В «Черновик»", "ResultsModal NextButton for chapter_11 must say 'В «Черновик»'")
+			var ch11_texts: String = "\n".join(_collect_all_label_texts(results_modal))
+			assert_false(ch11_texts.contains("БЕЗ ОШИБОК!"), "ResultsModal must hide 'БЕЗ ОШИБОК!' when flawless=false")
 
 			results_modal.call("show_results", "sandbox", "Черновик", 10.0, 3, 10.0)
 			assert_false(next_btn.visible, "ResultsModal NextButton must be hidden for sandbox")
+			results_modal.call("show_results", "daily_challenge", "Задача дня", 12.0, 3, 12.0, 2, true, "gold", [12.0, 15.5])
+			assert_false(next_btn.visible, "ResultsModal NextButton must be hidden for daily_challenge")
+			var daily_texts: String = "\n".join(_collect_all_label_texts(results_modal))
+			assert_true(daily_texts.contains("ЗОЛОТО"), "ResultsModal must display Gold rank for daily_challenge")
+			assert_true(daily_texts.contains("12.0"), "ResultsModal must display top times")
 			results_modal.call("hide_modal")
 
 	# Verify ChapterController tracks law switches & hazard deaths, and passes them via GameManager._on_chapter_completed
@@ -845,13 +966,71 @@ func _test_main_game_manager_flow(tree: SceneTree) -> void:
 	if results_modal != null:
 		assert_true(results_modal.visible, "ResultsModal must open when chapter_2 completes")
 
+	# Regression: while ResultsModal is open, GameHUD must block hotkeys (Tab/T/H/X/1) and GameManager Esc returns to menu
+	var hud_node: Control = main_node.call("get_hud") as Control
+	assert_not_null(hud_node, "GameManager must expose get_hud()")
+	if hud_node != null:
+		assert_true(hud_node.has_method("set_modal_blocking"), "GameHUD must define set_modal_blocking()")
+		assert_true(hud_node.has_method("is_gameplay_hotkeys_blocked"), "GameHUD must define is_gameplay_hotkeys_blocked()")
+		if hud_node.has_method("is_gameplay_hotkeys_blocked"):
+			assert_true(bool(hud_node.call("is_gameplay_hotkeys_blocked")), "GameHUD hotkeys must be blocked while ResultsModal is visible")
+	if ch2 != null and ch2.has_method("is_modal_blocking"):
+		assert_true(bool(ch2.call("is_modal_blocking")), "ChapterController must have modal_blocking=true while ResultsModal is visible")
+
 	main_node.call("restart_current_chapter")
 	await tree.process_frame
 	if results_modal != null:
 		assert_false(results_modal.visible, "restart_current_chapter() must hide ResultsModal")
+	if hud_node != null and hud_node.has_method("is_gameplay_hotkeys_blocked"):
+		assert_false(bool(hud_node.call("is_gameplay_hotkeys_blocked")), "GameHUD hotkeys must unblock after ResultsModal closes")
 	var restarted_ch2: Node = main_node.call("get_current_chapter")
 	assert_not_null(restarted_ch2, "restarted chapter_2 must be active")
+	if restarted_ch2 != null and restarted_ch2.has_method("is_modal_blocking"):
+		assert_false(bool(restarted_ch2.call("is_modal_blocking")), "Restarted chapter must have modal_blocking=false")
 	assert_eq(_count_destructible_blocks(restarted_ch2), initial_blocks, "restart_current_chapter() must restore all DestructibleBlock instances")
+
+	# Esc (ui_cancel) during gameplay returns cleanly to MainMenu
+	var ev_esc := InputEventAction.new()
+	ev_esc.action = "ui_cancel"
+	ev_esc.pressed = true
+	main_node._unhandled_input(ev_esc)
+	await tree.process_frame
+	await tree.physics_frame
+	assert_true(bool(main_node.call("is_in_menu")), "Pressing ui_cancel (Esc) during chapter must return to MainMenu")
+	assert_eq(main_node.call("get_current_chapter"), null, "Chapter must be unloaded after Esc return_to_menu")
+
+	# Load chapter_9, open ResultsModal -> test Tab/T/H/X/1 blocked by set_modal_blocking(true), then Esc closes modal & returns to menu
+	main_node.call("load_chapter", "chapter_9")
+	await tree.process_frame
+	if hud_node != null and hud_node.has_method("set_modal_blocking"):
+		hud_node.call("set_modal_blocking", true)
+		PhysicsLaws.gravity = 9.8
+		PhysicsLaws.clear_formula_hacks()
+		for kc: int in [KEY_1, KEY_H, KEY_X, KEY_TAB, KEY_T]:
+			var kev := InputEventKey.new()
+			kev.keycode = kc
+			kev.pressed = true
+			kev.echo = false
+			hud_node._input(kev)
+			hud_node._unhandled_key_input(kev)
+		await tree.process_frame
+		assert_approx(PhysicsLaws.gravity, 9.8, 0.01, "KEY_1 must be ignored when modal_blocking=true")
+		assert_false(PhysicsLaws.is_var_struck("mass_in_gravity"), "KEY_X must be ignored when modal_blocking=true")
+		assert_eq(str(hud_node.call("get_highlighted_law")), "", "KEY_H must be ignored when modal_blocking=true")
+		hud_node.call("set_modal_blocking", false)
+
+	var ch9_cur: Node = main_node.call("get_current_chapter")
+	if ch9_cur != null:
+		ch9_cur.emit_signal("chapter_completed", "chapter_9", 18.0, 3)
+		await tree.process_frame
+	if results_modal != null:
+		assert_true(results_modal.visible, "ResultsModal must be open for chapter_9 before Esc check")
+	main_node._unhandled_input(ev_esc)
+	await tree.process_frame
+	await tree.physics_frame
+	assert_true(bool(main_node.call("is_in_menu")), "Pressing Esc with ResultsModal open must return to MainMenu")
+	if results_modal != null:
+		assert_false(results_modal.visible, "ResultsModal must be hidden after Esc")
 
 	# Return to menu cleanly
 	main_node.call("return_to_menu")

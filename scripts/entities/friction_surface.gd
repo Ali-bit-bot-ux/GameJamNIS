@@ -49,7 +49,7 @@ func _on_laws_changed() -> void:
 
 
 func _sync_from_laws(wake_bodies: bool) -> void:
-	var mu: float = clampf(PhysicsLaws.friction, PhysicsLaws.MIN_FRICTION, PhysicsLaws.MAX_FRICTION)
+	var mu: float = clampf(PhysicsLaws.get_effective_friction(), PhysicsLaws.MIN_FRICTION, PhysicsLaws.MAX_FRICTION)
 	if physics_material_override != null:
 		physics_material_override.friction = mu
 

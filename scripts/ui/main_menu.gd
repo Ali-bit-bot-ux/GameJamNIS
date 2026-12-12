@@ -55,6 +55,24 @@ const CHAPTER_ENTRIES: Array[Dictionary] = [
 		"desc": "Законы: dt, g, e, m  |  Хроно-шлюзы и замедление времени",
 	},
 	{
+		"id": "chapter_9",
+		"node": "CardChapter9",
+		"title": "§9. Взлом Формул",
+		"desc": "Подмена переменных  |  Зачёркивание массы и трения",
+	},
+	{
+		"id": "chapter_10",
+		"node": "CardChapter10",
+		"title": "§10. Сгиб Страницы",
+		"desc": "3D-складка листа  |  Смыкание берегов и прямой лазер",
+	},
+	{
+		"id": "chapter_11",
+		"node": "CardChapter11",
+		"title": "§11. Калька-Призрак",
+		"desc": "Двойник-призрак  |  Кооператив на нефиксируемых весах",
+	},
+	{
 		"id": "sandbox",
 		"node": "CardSandbox",
 		"title": "Черновик (Свободная песочница)",
@@ -63,6 +81,7 @@ const CHAPTER_ENTRIES: Array[Dictionary] = [
 ]
 
 const JOURNAL_CHAPTER_IDS: Array[String] = [
+	"chapter_0",
 	"chapter_1",
 	"chapter_2",
 	"chapter_3",
@@ -71,6 +90,9 @@ const JOURNAL_CHAPTER_IDS: Array[String] = [
 	"chapter_6",
 	"chapter_7",
 	"chapter_8",
+	"chapter_9",
+	"chapter_10",
+	"chapter_11",
 ]
 
 @onready var _cover_panel: PanelContainer = $ScrollContainer/CenterMargin/CoverPanel
@@ -83,22 +105,53 @@ const JOURNAL_CHAPTER_IDS: Array[String] = [
 @onready var _vectors_btn: Button = $ScrollContainer/CenterMargin/CoverPanel/VBox/SettingsRow/VectorsButton
 @onready var _touch_btn: Button = $ScrollContainer/CenterMargin/CoverPanel/VBox/SettingsRow/TouchModeButton
 @onready var _journal_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/SettingsRow/JournalButton") as Button
+@onready var _settings_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/SettingsRow/SettingsButton") as Button
+@onready var _language_quick_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/SettingsRow/LanguageQuickButton") as Button
+@onready var _scroll_container: ScrollContainer = get_node_or_null("ScrollContainer") as ScrollContainer
+@onready var _journal_scroll: ScrollContainer = get_node_or_null("JournalOverlay/JournalCenter/JournalPanel/JournalVBox/JournalScroll") as ScrollContainer
+@onready var _settings_scroll: ScrollContainer = get_node_or_null("SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll") as ScrollContainer
+@onready var _prologue_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/PrologueRow/PrologueButton") as Button
+@onready var _daily_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/PrologueRow/DailyChallengeButton") as Button
 
 @onready var _journal_overlay: Control = get_node_or_null("JournalOverlay") as Control
 @onready var _journal_panel: PanelContainer = get_node_or_null("JournalOverlay/JournalCenter/JournalPanel") as PanelContainer
 @onready var _journal_title_label: Label = get_node_or_null("JournalOverlay/JournalCenter/JournalPanel/JournalVBox/JournalHeaderRow/JournalTitleLabel") as Label
 @onready var _journal_close_btn: Button = get_node_or_null("JournalOverlay/JournalCenter/JournalPanel/JournalVBox/JournalHeaderRow/JournalCloseButton") as Button
+@onready var _tab_grades_btn: Button = get_node_or_null("JournalOverlay/JournalCenter/JournalPanel/JournalVBox/JournalTabsRow/TabGradesButton") as Button
+@onready var _tab_achievements_btn: Button = get_node_or_null("JournalOverlay/JournalCenter/JournalPanel/JournalVBox/JournalTabsRow/TabAchievementsButton") as Button
 @onready var _journal_summary_label: Label = get_node_or_null("JournalOverlay/JournalCenter/JournalPanel/JournalVBox/JournalSummaryLabel") as Label
 @onready var _journal_rule: ColorRect = get_node_or_null("JournalOverlay/JournalCenter/JournalPanel/JournalVBox/JournalRule") as ColorRect
 @onready var _journal_rows: VBoxContainer = get_node_or_null("JournalOverlay/JournalCenter/JournalPanel/JournalVBox/JournalScroll/JournalRows") as VBoxContainer
 
+@onready var _settings_overlay: Control = get_node_or_null("SettingsOverlay") as Control
+@onready var _settings_panel: PanelContainer = get_node_or_null("SettingsOverlay/SettingsCenter/SettingsPanel") as PanelContainer
+@onready var _settings_title_label: Label = get_node_or_null("SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsHeaderRow/SettingsTitleLabel") as Label
+@onready var _settings_close_btn: Button = get_node_or_null("SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsHeaderRow/SettingsCloseButton") as Button
+@onready var _settings_rule: ColorRect = get_node_or_null("SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsRule") as ColorRect
+@onready var _music_vol_label: Label = get_node_or_null("SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll/SettingsBody/MusicVolRow/MusicVolLabel") as Label
+@onready var _music_vol_slider: HSlider = get_node_or_null("SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll/SettingsBody/MusicVolRow/MusicVolumeSlider") as HSlider
+@onready var _sfx_vol_label: Label = get_node_or_null("SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll/SettingsBody/SfxVolRow/SfxVolLabel") as Label
+@onready var _sfx_vol_slider: HSlider = get_node_or_null("SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll/SettingsBody/SfxVolRow/SfxVolumeSlider") as HSlider
+@onready var _large_font_btn: Button = get_node_or_null("SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll/SettingsBody/AccessibilityRow/LargeFontButton") as Button
+@onready var _colorblind_btn: Button = get_node_or_null("SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll/SettingsBody/AccessibilityRow/ColorblindButton") as Button
+@onready var _language_btn: Button = get_node_or_null("SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll/SettingsBody/AccessibilityRow/LanguageButton") as Button
+@onready var _reset_progress_btn: Button = get_node_or_null("SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll/SettingsBody/ResetRow/ResetProgressButton") as Button
+@onready var _reset_confirm_row: Control = get_node_or_null("SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll/SettingsBody/ResetConfirmRow") as Control
+@onready var _reset_confirm_label: Label = get_node_or_null("SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll/SettingsBody/ResetConfirmRow/ResetConfirmLabel") as Label
+@onready var _confirm_yes_btn: Button = get_node_or_null("SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll/SettingsBody/ResetConfirmRow/ConfirmResetYes") as Button
+@onready var _confirm_no_btn: Button = get_node_or_null("SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll/SettingsBody/ResetConfirmRow/ConfirmResetNo") as Button
+
 var _card_refs: Dictionary = {}
+var _syncing_settings_ui: bool = false
+var _journal_tab: String = "grades"
 
 
 func _ready() -> void:
+	_sync_large_font_from_save()
 	_apply_styles()
 	_wire_cards()
 	_wire_settings()
+	_setup_gamepad_focus()
 	refresh_from_save()
 
 	var save_mgr: Node = _get_save_manager()
@@ -106,8 +159,52 @@ func _ready() -> void:
 		if not save_mgr.is_connected("settings_changed", _on_save_settings_changed):
 			save_mgr.connect("settings_changed", _on_save_settings_changed)
 
+	var loc: Node = _get_localization()
+	if loc != null and loc.has_signal("language_changed"):
+		if not loc.is_connected("language_changed", _on_language_changed):
+			loc.connect("language_changed", _on_language_changed)
+
 	resized.connect(_update_grid_columns)
 	_update_grid_columns()
+	if is_visible_in_tree():
+		call_deferred("grab_initial_focus")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or event == null or not event.is_pressed() or event.is_echo():
+		return
+	if event.is_action_pressed("ui_cancel"):
+		var vp: Viewport = get_viewport()
+		if is_journal_open():
+			close_journal()
+			if vp != null:
+				vp.set_input_as_handled()
+		elif is_settings_open():
+			close_settings()
+			if vp != null:
+				vp.set_input_as_handled()
+
+
+## Moves focus to the primary control of the active menu layer for gamepad D-Pad navigation.
+func grab_initial_focus() -> void:
+	if not is_inside_tree() or not is_visible_in_tree():
+		return
+	if is_journal_open() and _journal_close_btn != null:
+		_journal_close_btn.grab_focus()
+		return
+	if is_settings_open() and _settings_close_btn != null:
+		_settings_close_btn.grab_focus()
+		return
+	if _prologue_btn != null and _prologue_btn.visible:
+		_prologue_btn.grab_focus()
+		return
+	for entry: Dictionary in CHAPTER_ENTRIES:
+		var cid: String = str(entry["id"])
+		var refs: Dictionary = _card_refs.get(cid, {}) as Dictionary
+		var open_btn: Button = refs.get("button") as Button
+		if open_btn != null and open_btn.visible:
+			open_btn.grab_focus()
+			return
 
 
 func _exit_tree() -> void:
@@ -115,6 +212,10 @@ func _exit_tree() -> void:
 	if save_mgr != null and save_mgr.has_signal("settings_changed"):
 		if save_mgr.is_connected("settings_changed", _on_save_settings_changed):
 			save_mgr.disconnect("settings_changed", _on_save_settings_changed)
+	var loc: Node = _get_localization()
+	if loc != null and loc.has_signal("language_changed"):
+		if loc.is_connected("language_changed", _on_language_changed):
+			loc.disconnect("language_changed", _on_language_changed)
 
 
 ## Returns all card IDs in Table of Contents order.
@@ -127,15 +228,31 @@ func get_card_ids() -> PackedStringArray:
 
 ## Opens the "Дневник оценок" overlay populated from SaveManager.
 func open_journal() -> void:
+	_journal_tab = "grades"
 	_refresh_journal()
 	if _journal_overlay != null:
 		_journal_overlay.visible = true
+	if is_visible_in_tree():
+		call_deferred("grab_initial_focus")
+
+
+## Switches the active Journal tab ("grades" or "achievements") and refreshes contents.
+func set_journal_tab(tab_name: String) -> void:
+	_journal_tab = "achievements" if tab_name == "achievements" else "grades"
+	_refresh_journal()
+
+
+## Returns the currently active Journal tab ("grades" or "achievements").
+func get_journal_tab() -> String:
+	return _journal_tab
 
 
 ## Closes the "Дневник оценок" overlay.
 func close_journal() -> void:
 	if _journal_overlay != null:
 		_journal_overlay.visible = false
+	if is_visible_in_tree():
+		call_deferred("grab_initial_focus")
 
 
 ## Returns true if the "Дневник оценок" overlay is currently visible.
@@ -143,15 +260,80 @@ func is_journal_open() -> bool:
 	return _journal_overlay != null and _journal_overlay.visible
 
 
-## Refreshes completion stamps, best times, stars, grades, journal, and settings toggles from SaveManager.
+## Opens the Settings overlay and syncs control values from SaveManager/AudioManager.
+func open_settings() -> void:
+	cancel_reset_progress()
+	refresh_from_save()
+	if _settings_overlay != null:
+		_settings_overlay.visible = true
+	if is_visible_in_tree():
+		call_deferred("grab_initial_focus")
+
+
+## Closes the Settings overlay and hides any pending reset confirmation.
+func close_settings() -> void:
+	cancel_reset_progress()
+	if _settings_overlay != null:
+		_settings_overlay.visible = false
+	if is_visible_in_tree():
+		call_deferred("grab_initial_focus")
+
+
+## Returns true if the Settings overlay is currently visible.
+func is_settings_open() -> bool:
+	return _settings_overlay != null and _settings_overlay.visible
+
+
+## Displays the progress reset confirmation row inside Settings.
+func request_reset_progress() -> void:
+	if _reset_confirm_row != null:
+		_reset_confirm_row.visible = true
+
+
+## Confirms full progress reset (preserving settings) and refreshes menu state.
+func confirm_reset_progress() -> void:
+	var save_mgr: Node = _get_save_manager()
+	if save_mgr != null and save_mgr.has_method("reset_all_progress"):
+		save_mgr.call("reset_all_progress")
+	if _reset_confirm_row != null:
+		_reset_confirm_row.visible = false
+	refresh_from_save()
+
+
+## Cancels the progress reset confirmation prompt.
+func cancel_reset_progress() -> void:
+	if _reset_confirm_row != null:
+		_reset_confirm_row.visible = false
+
+
+## Returns true if the progress reset confirmation prompt is currently visible.
+func is_reset_confirm_open() -> bool:
+	return _reset_confirm_row != null and _reset_confirm_row.visible
+
+
+## Refreshes completion stamps, best times, stars, grades, journal, prologue, and settings from SaveManager.
 func refresh_from_save() -> void:
 	var save_mgr: Node = _get_save_manager()
+
+	if _title_label != null:
+		_title_label.text = _tr("menu.title", "Формулы на полях")
+	if _subtitle_label != null:
+		_subtitle_label.text = _tr("menu.subtitle", "Учебник физики, в который играют")
 
 	for entry: Dictionary in CHAPTER_ENTRIES:
 		var cid: String = str(entry["id"])
 		var refs: Dictionary = _card_refs.get(cid, {}) as Dictionary
+		var title_lbl: Label = refs.get("title_label") as Label
+		var desc_lbl: Label = refs.get("desc_label") as Label
 		var status_lbl: Label = refs.get("status_label") as Label
 		var stamp_lbl: Label = refs.get("stamp_label") as Label
+		var open_btn: Button = refs.get("button") as Button
+		if title_lbl != null:
+			title_lbl.text = _tr("%s.title" % cid, str(entry["title"]))
+		if desc_lbl != null:
+			desc_lbl.text = _tr("%s.desc" % cid, str(entry["desc"]))
+		if open_btn != null:
+			open_btn.text = _tr("menu.open", "Открыть")
 		if status_lbl == null or stamp_lbl == null:
 			continue
 
@@ -168,33 +350,49 @@ func refresh_from_save() -> void:
 
 		if completed:
 			stamp_lbl.visible = true
-			stamp_lbl.text = "РЕШЕНО!"
+			stamp_lbl.text = _tr("menu.solved_stamp", "РЕШЕНО!")
 			if cid == "sandbox" or grade.is_empty():
-				status_lbl.text = "%s  |  Лучшее: %s" % [
+				status_lbl.text = "%s  |  %s: %s" % [
 					TextbookTheme.format_stars(stars),
-					TextbookTheme.format_time_short(best_time),
+					_tr("menu.best_prefix", "Лучшее"),
+					_format_time_localized(best_time),
 				]
 			else:
-				status_lbl.text = "%s  |  Оценка: %s  |  %s" % [
+				status_lbl.text = "%s  |  %s: %s  |  %s" % [
 					TextbookTheme.format_stars(stars),
+					_tr("menu.grade_prefix", "Оценка"),
 					grade,
-					TextbookTheme.format_time_short(best_time),
+					_format_time_localized(best_time),
 				]
 			TextbookTheme.style_label(status_lbl, 13, TextbookTheme.COLOR_INK_TEXT)
 		else:
 			stamp_lbl.visible = false
-			status_lbl.text = "Свободный опыт" if cid == "sandbox" else "Открыть параграф"
+			status_lbl.text = _tr("menu.free_exp", "Свободный опыт") if cid == "sandbox" else _tr("menu.open_chapter", "Открыть параграф")
 			TextbookTheme.style_label(status_lbl, 13, TextbookTheme.COLOR_INK_MUTED)
+
+	var prologue_done: bool = false
+	if save_mgr != null and save_mgr.has_method("is_chapter_completed"):
+		prologue_done = bool(save_mgr.call("is_chapter_completed", "chapter_0"))
+	_refresh_prologue_button(prologue_done)
+	_refresh_daily_button(save_mgr)
 
 	var muted: bool = false
 	var music_enabled: bool = true
 	var show_vectors: bool = true
 	var touch_mode: String = "auto"
+	var music_vol: float = 0.6
+	var sfx_vol: float = 0.9
+	var large_font: bool = false
+	var colorblind_mode: bool = false
 	if save_mgr != null and save_mgr.has_method("get_setting"):
 		muted = bool(save_mgr.call("get_setting", "muted", false))
 		music_enabled = bool(save_mgr.call("get_setting", "music_enabled", true))
 		show_vectors = bool(save_mgr.call("get_setting", "show_vectors", true))
 		touch_mode = str(save_mgr.call("get_setting", "touch_mode", "auto"))
+		music_vol = clampf(float(save_mgr.call("get_setting", "music_volume", 0.6)), 0.0, 1.0)
+		sfx_vol = clampf(float(save_mgr.call("get_setting", "sfx_volume", 0.9)), 0.0, 1.0)
+		large_font = bool(save_mgr.call("get_setting", "large_font", false))
+		colorblind_mode = bool(save_mgr.call("get_setting", "colorblind_mode", false))
 
 	var audio_mgr: Node = _get_audio_manager()
 	if audio_mgr != null:
@@ -202,20 +400,65 @@ func refresh_from_save() -> void:
 			muted = bool(audio_mgr.call("is_muted"))
 		if audio_mgr.has_method("is_music_enabled"):
 			music_enabled = bool(audio_mgr.call("is_music_enabled"))
+		if audio_mgr.has_method("get_music_volume"):
+			music_vol = float(audio_mgr.call("get_music_volume"))
+		if audio_mgr.has_method("get_sfx_volume"):
+			sfx_vol = float(audio_mgr.call("get_sfx_volume"))
 
 	if _mute_btn != null:
-		_mute_btn.text = "Звук: Выкл" if muted else "Звук: Вкл"
+		_mute_btn.text = _tr("menu.sound_off", "Звук: Выкл") if muted else _tr("menu.sound_on", "Звук: Вкл")
 	if _music_btn != null:
-		_music_btn.text = "Музыка: Вкл" if music_enabled else "Музыка: Выкл"
+		_music_btn.text = _tr("menu.music_on", "Музыка: Вкл") if music_enabled else _tr("menu.music_off", "Музыка: Выкл")
 	if _vectors_btn != null:
-		_vectors_btn.text = "Векторы сил: Вкл" if show_vectors else "Векторы сил: Выкл"
+		_vectors_btn.text = _tr("menu.vectors_on", "Векторы сил: Вкл") if show_vectors else _tr("menu.vectors_off", "Векторы сил: Выкл")
 	if _touch_btn != null:
-		var mode_ru: String = "Авто"
 		if touch_mode == "on":
-			mode_ru = "Вкл"
+			_touch_btn.text = _tr("menu.touch_on", "Тач-кнопки: Вкл")
 		elif touch_mode == "off":
-			mode_ru = "Выкл"
-		_touch_btn.text = "Тач-кнопки: %s" % mode_ru
+			_touch_btn.text = _tr("menu.touch_off", "Тач-кнопки: Выкл")
+		else:
+			_touch_btn.text = _tr("menu.touch_auto", "Тач-кнопки: Авто")
+	if _journal_btn != null:
+		_journal_btn.text = _tr("menu.journal", "Дневник")
+	if _settings_btn != null:
+		_settings_btn.text = _tr("menu.settings", "Настройки")
+	if _language_quick_btn != null:
+		var active_lang: String = _get_active_language()
+		_language_quick_btn.text = _tr("menu.lang_en", "Lang: EN") if active_lang == "en" else _tr("menu.lang_ru", "Язык: RU")
+	if _journal_title_label != null:
+		_journal_title_label.text = _tr("journal.title", "Дневник оценок")
+	if _journal_close_btn != null:
+		_journal_close_btn.text = _tr("menu.close", "Закрыть")
+
+	_syncing_settings_ui = true
+	if _music_vol_slider != null:
+		_music_vol_slider.set_value_no_signal(music_vol)
+	if _sfx_vol_slider != null:
+		_sfx_vol_slider.set_value_no_signal(sfx_vol)
+	_syncing_settings_ui = false
+
+	if _settings_title_label != null:
+		_settings_title_label.text = _tr("settings.title", "Настройки")
+	if _settings_close_btn != null:
+		_settings_close_btn.text = _tr("menu.close", "Закрыть")
+	if _music_vol_label != null:
+		_music_vol_label.text = _tr("settings.music_vol", "Громкость музыки")
+	if _sfx_vol_label != null:
+		_sfx_vol_label.text = _tr("settings.sfx_vol", "Громкость эффектов")
+	if _large_font_btn != null:
+		_large_font_btn.text = _tr("settings.large_font_on", "Крупный шрифт: Вкл") if large_font else _tr("settings.large_font_off", "Крупный шрифт: Выкл")
+	if _colorblind_btn != null:
+		_colorblind_btn.text = _tr("settings.colorblind_on", "Дальтонизм: Вкл") if colorblind_mode else _tr("settings.colorblind_off", "Дальтонизм: Выкл")
+	if _language_btn != null:
+		_language_btn.text = _tr("settings.language", "Язык: RU / EN")
+	if _reset_progress_btn != null:
+		_reset_progress_btn.text = _tr("settings.reset_progress", "Сбросить прогресс")
+	if _reset_confirm_label != null:
+		_reset_confirm_label.text = _tr("settings.reset_confirm", "Точно сбросить весь прогресс прохождения?")
+	if _confirm_yes_btn != null:
+		_confirm_yes_btn.text = _tr("settings.yes", "Да")
+	if _confirm_no_btn != null:
+		_confirm_no_btn.text = _tr("settings.no", "Нет")
 
 	_refresh_journal()
 
@@ -240,6 +483,10 @@ func _apply_styles() -> void:
 		TextbookTheme.style_paper_button(_touch_btn, 13, 12, 6)
 	if _journal_btn != null:
 		TextbookTheme.style_button(_journal_btn, 13, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 14, 6)
+	if _settings_btn != null:
+		TextbookTheme.style_paper_button(_settings_btn, 13, 12, 6)
+	if _language_quick_btn != null:
+		TextbookTheme.style_paper_button(_language_quick_btn, 13, 12, 6)
 
 	if _journal_panel != null:
 		TextbookTheme.style_panel(_journal_panel, true, 16, 12)
@@ -251,6 +498,34 @@ func _apply_styles() -> void:
 		_journal_rule.color = TextbookTheme.COLOR_RED_RULE
 	if _journal_close_btn != null:
 		TextbookTheme.style_paper_button(_journal_close_btn, 13, 12, 5)
+
+	if _settings_panel != null:
+		TextbookTheme.style_panel(_settings_panel, true, 16, 12)
+	if _settings_title_label != null:
+		TextbookTheme.style_label(_settings_title_label, 20, TextbookTheme.COLOR_INK_TEXT)
+	if _settings_rule != null:
+		_settings_rule.color = TextbookTheme.COLOR_RED_RULE
+	if _settings_close_btn != null:
+		TextbookTheme.style_paper_button(_settings_close_btn, 13, 12, 5)
+	if _music_vol_label != null:
+		TextbookTheme.style_label(_music_vol_label, 14, TextbookTheme.COLOR_INK_TEXT)
+	if _sfx_vol_label != null:
+		TextbookTheme.style_label(_sfx_vol_label, 14, TextbookTheme.COLOR_INK_TEXT)
+	if _music_vol_slider != null:
+		TextbookTheme.style_slider(_music_vol_slider)
+	if _sfx_vol_slider != null:
+		TextbookTheme.style_slider(_sfx_vol_slider)
+	for sbtn: Button in [_large_font_btn, _colorblind_btn, _language_btn]:
+		if sbtn != null:
+			TextbookTheme.style_paper_button(sbtn, 13, 12, 6)
+	if _reset_progress_btn != null:
+		TextbookTheme.style_button(_reset_progress_btn, 13, TextbookTheme.COLOR_PAPER_CREAM, TextbookTheme.COLOR_RED_RULE, 14, 6)
+	if _reset_confirm_label != null:
+		TextbookTheme.style_label(_reset_confirm_label, 13, TextbookTheme.COLOR_RED_RULE)
+	if _confirm_yes_btn != null:
+		TextbookTheme.style_button(_confirm_yes_btn, 13, TextbookTheme.COLOR_RED_RULE, TextbookTheme.COLOR_PAPER_CREAM, 14, 6)
+	if _confirm_no_btn != null:
+		TextbookTheme.style_paper_button(_confirm_no_btn, 13, 14, 6)
 
 
 func _wire_cards() -> void:
@@ -289,6 +564,8 @@ func _wire_cards() -> void:
 
 		_card_refs[cid] = {
 			"card": card,
+			"title_label": title_lbl,
+			"desc_label": desc_lbl,
 			"status_label": status_lbl,
 			"stamp_label": stamp_lbl,
 			"button": open_btn,
@@ -296,6 +573,14 @@ func _wire_cards() -> void:
 
 
 func _wire_settings() -> void:
+	if _prologue_btn != null and not _prologue_btn.pressed.is_connected(_on_prologue_pressed):
+		_prologue_btn.pressed.connect(_on_prologue_pressed)
+	if _daily_btn != null and not _daily_btn.pressed.is_connected(_on_daily_challenge_pressed):
+		_daily_btn.pressed.connect(_on_daily_challenge_pressed)
+	if _tab_grades_btn != null and not _tab_grades_btn.pressed.is_connected(_on_tab_grades_pressed):
+		_tab_grades_btn.pressed.connect(_on_tab_grades_pressed)
+	if _tab_achievements_btn != null and not _tab_achievements_btn.pressed.is_connected(_on_tab_achievements_pressed):
+		_tab_achievements_btn.pressed.connect(_on_tab_achievements_pressed)
 	if _mute_btn != null and not _mute_btn.pressed.is_connected(_on_mute_pressed):
 		_mute_btn.pressed.connect(_on_mute_pressed)
 	if _music_btn != null and not _music_btn.pressed.is_connected(_on_music_pressed):
@@ -308,6 +593,28 @@ func _wire_settings() -> void:
 		_journal_btn.pressed.connect(_on_journal_pressed)
 	if _journal_close_btn != null and not _journal_close_btn.pressed.is_connected(_on_journal_close_pressed):
 		_journal_close_btn.pressed.connect(_on_journal_close_pressed)
+	if _settings_btn != null and not _settings_btn.pressed.is_connected(_on_settings_pressed):
+		_settings_btn.pressed.connect(_on_settings_pressed)
+	if _settings_close_btn != null and not _settings_close_btn.pressed.is_connected(_on_settings_close_pressed):
+		_settings_close_btn.pressed.connect(_on_settings_close_pressed)
+	if _music_vol_slider != null and not _music_vol_slider.value_changed.is_connected(_on_music_volume_changed):
+		_music_vol_slider.value_changed.connect(_on_music_volume_changed)
+	if _sfx_vol_slider != null and not _sfx_vol_slider.value_changed.is_connected(_on_sfx_volume_changed):
+		_sfx_vol_slider.value_changed.connect(_on_sfx_volume_changed)
+	if _large_font_btn != null and not _large_font_btn.pressed.is_connected(_on_large_font_pressed):
+		_large_font_btn.pressed.connect(_on_large_font_pressed)
+	if _colorblind_btn != null and not _colorblind_btn.pressed.is_connected(_on_colorblind_pressed):
+		_colorblind_btn.pressed.connect(_on_colorblind_pressed)
+	if _language_btn != null and not _language_btn.pressed.is_connected(_on_language_pressed):
+		_language_btn.pressed.connect(_on_language_pressed)
+	if _language_quick_btn != null and not _language_quick_btn.pressed.is_connected(_on_language_pressed):
+		_language_quick_btn.pressed.connect(_on_language_pressed)
+	if _reset_progress_btn != null and not _reset_progress_btn.pressed.is_connected(_on_reset_progress_pressed):
+		_reset_progress_btn.pressed.connect(_on_reset_progress_pressed)
+	if _confirm_yes_btn != null and not _confirm_yes_btn.pressed.is_connected(_on_confirm_reset_yes_pressed):
+		_confirm_yes_btn.pressed.connect(_on_confirm_reset_yes_pressed)
+	if _confirm_no_btn != null and not _confirm_no_btn.pressed.is_connected(_on_confirm_reset_no_pressed):
+		_confirm_no_btn.pressed.connect(_on_confirm_reset_no_pressed)
 
 
 func _on_card_pressed(chapter_id: String) -> void:
@@ -357,6 +664,32 @@ func _on_journal_close_pressed() -> void:
 
 func _refresh_journal() -> void:
 	var save_mgr: Node = _get_save_manager()
+	var unlocked_count: int = 0
+	var total_ach: int = SaveManagerScript.ACHIEVEMENT_ORDER.size()
+	var ach_summary: Array = []
+	if save_mgr != null and save_mgr.has_method("get_achievements_summary"):
+		ach_summary = save_mgr.call("get_achievements_summary") as Array
+		for a_item: Variant in ach_summary:
+			if a_item is Dictionary and bool((a_item as Dictionary).get("unlocked", false)):
+				unlocked_count += 1
+
+	if _tab_grades_btn != null:
+		_tab_grades_btn.text = _tr("journal.tab_grades", "Оценки")
+		if _journal_tab == "grades":
+			TextbookTheme.style_button(_tab_grades_btn, 13, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 12, 5)
+		else:
+			TextbookTheme.style_paper_button(_tab_grades_btn, 13, 12, 5)
+	if _tab_achievements_btn != null:
+		_tab_achievements_btn.text = _tr("journal.tab_achievements", "Достижения (%d/14)") % unlocked_count
+		if _journal_tab == "achievements":
+			TextbookTheme.style_button(_tab_achievements_btn, 13, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 12, 5)
+		else:
+			TextbookTheme.style_paper_button(_tab_achievements_btn, 13, 12, 5)
+
+	if _journal_tab == "achievements":
+		_refresh_journal_achievements(ach_summary, unlocked_count, total_ach)
+		return
+
 	var summary: Dictionary = {
 		"completed_count": 0,
 		"total_count": JOURNAL_CHAPTER_IDS.size(),
@@ -378,7 +711,7 @@ func _refresh_journal() -> void:
 	var avg_text: String = "—" if completed_count == 0 else "%.1f" % avg_grade
 
 	if _journal_summary_label != null:
-		_journal_summary_label.text = "Пройдено: %d/%d  |  Звёзды: %d/%d  |  Без ошибок: %d  |  Средняя оценка: %s" % [
+		_journal_summary_label.text = _tr("journal.summary", "Пройдено: %d/%d  |  Звёзды: %d/%d  |  Без ошибок: %d  |  Средняя оценка: %s") % [
 			completed_count,
 			total_count,
 			total_stars,
@@ -391,11 +724,15 @@ func _refresh_journal() -> void:
 		return
 
 	for child: Node in _journal_rows.get_children():
+		_journal_rows.remove_child(child)
 		child.queue_free()
 
-	var title_by_id: Dictionary = {}
+	var title_by_id: Dictionary = {
+		"chapter_0": _tr("chapter_0.title", "§0. Как читать поля"),
+	}
 	for entry_meta: Dictionary in CHAPTER_ENTRIES:
-		title_by_id[str(entry_meta["id"])] = str(entry_meta["title"])
+		var entry_id: String = str(entry_meta["id"])
+		title_by_id[entry_id] = _tr("%s.title" % entry_id, str(entry_meta["title"]))
 
 	var entries: Array = summary.get("entries", []) as Array
 	for item_var: Variant in entries:
@@ -426,23 +763,82 @@ func _refresh_journal() -> void:
 
 		var time_lbl := Label.new()
 		time_lbl.custom_minimum_size.x = 68.0
-		time_lbl.text = TextbookTheme.format_time_short(best_time) if completed else "—"
+		time_lbl.text = _format_time_localized(best_time) if completed else "—"
 		TextbookTheme.style_label(time_lbl, 13, TextbookTheme.COLOR_INK_MUTED)
 		row.add_child(time_lbl)
 
 		var grade_lbl := Label.new()
 		grade_lbl.custom_minimum_size.x = 90.0
-		grade_lbl.text = ("Оценка: %s" % grade) if completed and not grade.is_empty() else "Оценка: —"
+		grade_lbl.text = (_tr("journal.grade_fmt", "Оценка: %s") % grade) if completed and not grade.is_empty() else (_tr("journal.grade_fmt", "Оценка: %s") % "—")
 		TextbookTheme.style_label(grade_lbl, 13, TextbookTheme.COLOR_RED_RULE if completed else TextbookTheme.COLOR_INK_MUTED)
 		row.add_child(grade_lbl)
 
 		var flawless_lbl := Label.new()
 		flawless_lbl.custom_minimum_size.x = 92.0
-		flawless_lbl.text = "Без ошибок" if (completed and flawless) else "—"
+		flawless_lbl.text = _tr("journal.flawless_yes", "Без ошибок") if (completed and flawless) else "—"
 		TextbookTheme.style_label(flawless_lbl, 12, Color("256b38") if (completed and flawless) else TextbookTheme.COLOR_INK_MUTED)
 		row.add_child(flawless_lbl)
 
 		_journal_rows.add_child(row)
+
+
+func _refresh_journal_achievements(ach_summary: Array, unlocked_count: int, total_ach: int) -> void:
+	if _journal_summary_label != null:
+		_journal_summary_label.text = _tr("journal.unlocked_ratio", "Открыто печатей: %d / %d") % [unlocked_count, total_ach]
+
+	if _journal_rows == null:
+		return
+
+	for child: Node in _journal_rows.get_children():
+		_journal_rows.remove_child(child)
+		child.queue_free()
+
+	for item_var: Variant in ach_summary:
+		if not (item_var is Dictionary):
+			continue
+		var item: Dictionary = item_var as Dictionary
+		var unlocked: bool = bool(item.get("unlocked", false))
+		var title_key: String = str(item.get("title_key", ""))
+		var desc_key: String = str(item.get("desc_key", ""))
+
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 10)
+
+		var badge_lbl := Label.new()
+		badge_lbl.custom_minimum_size.x = 100.0
+		badge_lbl.text = _tr("journal.ach_unlocked", "ПОЛУЧЕНО") if unlocked else _tr("journal.ach_locked", "Закрыто")
+		if unlocked:
+			badge_lbl.add_theme_stylebox_override("normal", TextbookTheme.make_stamp_style())
+			TextbookTheme.style_label(badge_lbl, 11, TextbookTheme.COLOR_RED_RULE)
+		else:
+			TextbookTheme.style_label(badge_lbl, 12, TextbookTheme.COLOR_INK_MUTED)
+		row.add_child(badge_lbl)
+
+		var title_lbl := Label.new()
+		title_lbl.custom_minimum_size.x = 175.0
+		title_lbl.text = _tr(title_key, title_key)
+		title_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		TextbookTheme.style_label(title_lbl, 13, TextbookTheme.COLOR_INK_TEXT if unlocked else TextbookTheme.COLOR_INK_MUTED)
+		row.add_child(title_lbl)
+
+		var desc_lbl := Label.new()
+		desc_lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		desc_lbl.text = _tr(desc_key, desc_key)
+		desc_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		TextbookTheme.style_label(desc_lbl, 12, TextbookTheme.COLOR_INK_MUTED)
+		row.add_child(desc_lbl)
+
+		_journal_rows.add_child(row)
+
+
+func _on_tab_grades_pressed() -> void:
+	_play_ui_click()
+	set_journal_tab("grades")
+
+
+func _on_tab_achievements_pressed() -> void:
+	_play_ui_click()
+	set_journal_tab("achievements")
 
 
 func _on_vectors_pressed() -> void:
@@ -470,8 +866,162 @@ func _on_touch_mode_pressed() -> void:
 	refresh_from_save()
 
 
-func _on_save_settings_changed(_key: String, _value: Variant) -> void:
+func _on_save_settings_changed(key: String, _value: Variant) -> void:
+	if key == "large_font":
+		_sync_large_font_from_save()
+		_reapply_all_styles()
+		_update_grid_columns()
 	refresh_from_save()
+
+
+func _on_language_changed(_lang: String) -> void:
+	refresh_from_save()
+
+
+func _on_prologue_pressed() -> void:
+	_play_ui_click()
+	chapter_selected.emit("chapter_0")
+
+
+func _on_daily_challenge_pressed() -> void:
+	_play_ui_click()
+	chapter_selected.emit("daily_challenge")
+
+
+func _on_settings_pressed() -> void:
+	_play_ui_click()
+	open_settings()
+
+
+func _on_settings_close_pressed() -> void:
+	_play_ui_click()
+	close_settings()
+
+
+func _on_music_volume_changed(val: float) -> void:
+	if _syncing_settings_ui:
+		return
+	var audio_mgr: Node = _get_audio_manager()
+	if audio_mgr != null and audio_mgr.has_method("set_music_volume"):
+		audio_mgr.call("set_music_volume", val)
+	else:
+		var save_mgr: Node = _get_save_manager()
+		if save_mgr != null and save_mgr.has_method("set_setting"):
+			save_mgr.call("set_setting", "music_volume", val)
+
+
+func _on_sfx_volume_changed(val: float) -> void:
+	if _syncing_settings_ui:
+		return
+	var audio_mgr: Node = _get_audio_manager()
+	if audio_mgr != null and audio_mgr.has_method("set_sfx_volume"):
+		audio_mgr.call("set_sfx_volume", val)
+	else:
+		var save_mgr: Node = _get_save_manager()
+		if save_mgr != null and save_mgr.has_method("set_setting"):
+			save_mgr.call("set_setting", "sfx_volume", val)
+
+
+func _on_large_font_pressed() -> void:
+	_play_ui_click()
+	var save_mgr: Node = _get_save_manager()
+	if save_mgr == null:
+		return
+	var current: bool = bool(save_mgr.call("get_setting", "large_font", false))
+	save_mgr.call("set_setting", "large_font", not current)
+
+
+func _on_colorblind_pressed() -> void:
+	_play_ui_click()
+	var save_mgr: Node = _get_save_manager()
+	if save_mgr == null:
+		return
+	var current: bool = bool(save_mgr.call("get_setting", "colorblind_mode", false))
+	save_mgr.call("set_setting", "colorblind_mode", not current)
+
+
+func _on_language_pressed() -> void:
+	_play_ui_click()
+	var loc: Node = _get_localization()
+	if loc != null and loc.has_method("get_language") and loc.has_method("set_language"):
+		var next_lang: String = "en" if str(loc.call("get_language")) == "ru" else "ru"
+		loc.call("set_language", next_lang)
+
+
+func _on_reset_progress_pressed() -> void:
+	_play_ui_click()
+	request_reset_progress()
+
+
+func _on_confirm_reset_yes_pressed() -> void:
+	_play_ui_click()
+	confirm_reset_progress()
+
+
+func _on_confirm_reset_no_pressed() -> void:
+	_play_ui_click()
+	cancel_reset_progress()
+
+
+func _refresh_prologue_button(completed: bool) -> void:
+	if _prologue_btn == null:
+		return
+	_prologue_btn.tooltip_text = _tr("chapter_0.title", "§0. Как читать поля")
+	if completed:
+		_prologue_btn.text = _tr("menu.prologue", "§0. Пролог")
+		TextbookTheme.style_paper_button(_prologue_btn, 13, 14, 6)
+	else:
+		_prologue_btn.text = _tr("menu.prologue_first", "§0. Пролог (начни здесь!)")
+		TextbookTheme.style_button(_prologue_btn, 13, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 14, 6)
+		var normal_box := TextbookTheme.make_button_style(TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_RED_RULE, 6, 14, 6)
+		normal_box.set_border_width_all(3)
+		var hover_box := TextbookTheme.make_button_style(TextbookTheme.COLOR_BRASS_HOVER, TextbookTheme.COLOR_RED_RULE, 6, 14, 6)
+		hover_box.set_border_width_all(3)
+		var press_box := TextbookTheme.make_button_style(TextbookTheme.COLOR_BRASS_PRESSED, TextbookTheme.COLOR_RED_RULE, 6, 14, 6)
+		press_box.set_border_width_all(3)
+		_prologue_btn.add_theme_stylebox_override("normal", normal_box)
+		_prologue_btn.add_theme_stylebox_override("hover", hover_box)
+		_prologue_btn.add_theme_stylebox_override("pressed", press_box)
+
+
+func _refresh_daily_button(save_mgr: Node) -> void:
+	if _daily_btn == null:
+		return
+	var base_label: String = _tr("menu.daily_challenge", "Задача дня")
+	var today_done: bool = false
+	var streak: int = 0
+	if save_mgr != null and save_mgr.has_method("get_daily_summary"):
+		var dsum: Dictionary = save_mgr.call("get_daily_summary") as Dictionary
+		today_done = bool(dsum.get("today_completed", false))
+		streak = int(dsum.get("streak", 0))
+	if today_done:
+		_daily_btn.text = "%s [OK | %d]" % [base_label, maxi(1, streak)]
+		TextbookTheme.style_paper_button(_daily_btn, 13, 14, 6)
+	else:
+		_daily_btn.text = base_label
+		TextbookTheme.style_button(_daily_btn, 13, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 14, 6)
+
+
+func _reapply_all_styles() -> void:
+	_apply_styles()
+	for cid: String in _card_refs.keys():
+		var refs: Dictionary = _card_refs[cid] as Dictionary
+		var card: PanelContainer = refs.get("card") as PanelContainer
+		var title_lbl: Label = refs.get("title_label") as Label
+		var desc_lbl: Label = refs.get("desc_label") as Label
+		var stamp_lbl: Label = refs.get("stamp_label") as Label
+		var open_btn: Button = refs.get("button") as Button
+		if card != null:
+			TextbookTheme.style_panel(card, true, 12, 9)
+		if title_lbl != null:
+			TextbookTheme.style_label(title_lbl, 15, TextbookTheme.COLOR_INK_TEXT)
+		if desc_lbl != null:
+			TextbookTheme.style_label(desc_lbl, 12, TextbookTheme.COLOR_INK_MUTED)
+		if stamp_lbl != null:
+			stamp_lbl.add_theme_stylebox_override("normal", TextbookTheme.make_stamp_style())
+			TextbookTheme.style_label(stamp_lbl, 11, TextbookTheme.COLOR_RED_RULE)
+		if open_btn != null:
+			TextbookTheme.style_button(open_btn, 13, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 12, 5)
 
 
 func _update_grid_columns() -> void:
@@ -486,6 +1036,36 @@ func _update_grid_columns() -> void:
 		var target_w: float = minf(680.0, maxf(300.0, size.x - 32.0))
 		var target_h: float = minf(340.0, maxf(240.0, size.y - 32.0))
 		_journal_panel.custom_minimum_size = Vector2(target_w, target_h)
+	if _settings_panel != null and size.x > 1.0 and size.y > 1.0:
+		var s_w: float = minf(560.0, maxf(300.0, size.x - 32.0))
+		var s_h: float = minf(330.0, maxf(220.0, size.y - 32.0))
+		_settings_panel.custom_minimum_size = Vector2(s_w, s_h)
+
+
+func _sync_large_font_from_save() -> void:
+	var save_mgr: Node = _get_save_manager()
+	if save_mgr != null and save_mgr.has_method("get_setting"):
+		TextbookTheme.set_large_font(bool(save_mgr.call("get_setting", "large_font", false)))
+
+
+func _format_time_localized(seconds: float) -> String:
+	var loc: Node = _get_localization()
+	if loc != null and loc.has_method("get_language") and str(loc.call("get_language")) == "en":
+		return "%.1f s" % maxf(0.0, seconds)
+	return TextbookTheme.format_time_short(seconds)
+
+
+func _tr(key: String, fallback: String) -> String:
+	var loc: Node = _get_localization()
+	if loc != null and loc.has_method("tr_key"):
+		return str(loc.call("tr_key", key, fallback))
+	return fallback
+
+
+func _get_localization() -> Node:
+	if not is_inside_tree() or get_tree() == null:
+		return null
+	return get_tree().root.get_node_or_null("Localization")
 
 
 func _get_save_manager() -> Node:
@@ -498,6 +1078,58 @@ func _get_audio_manager() -> Node:
 	if not is_inside_tree() or get_tree() == null:
 		return null
 	return get_tree().root.get_node_or_null("AudioManager")
+
+
+func _setup_gamepad_focus() -> void:
+	for scroll_ctrl: ScrollContainer in [_scroll_container, _journal_scroll, _settings_scroll]:
+		if scroll_ctrl != null:
+			scroll_ctrl.follow_focus = true
+
+	var focus_controls: Array[Control] = [
+		_prologue_btn,
+		_daily_btn,
+		_mute_btn,
+		_music_btn,
+		_vectors_btn,
+		_touch_btn,
+		_language_quick_btn,
+		_journal_btn,
+		_settings_btn,
+		_journal_close_btn,
+		_tab_grades_btn,
+		_tab_achievements_btn,
+		_settings_close_btn,
+		_music_vol_slider,
+		_sfx_vol_slider,
+		_large_font_btn,
+		_colorblind_btn,
+		_language_btn,
+		_reset_progress_btn,
+		_confirm_yes_btn,
+		_confirm_no_btn,
+	]
+	for ctrl: Control in focus_controls:
+		if ctrl != null:
+			ctrl.focus_mode = Control.FOCUS_ALL
+
+	for cid: String in _card_refs.keys():
+		var refs: Dictionary = _card_refs[cid] as Dictionary
+		var card: PanelContainer = refs.get("card") as PanelContainer
+		var open_btn: Button = refs.get("button") as Button
+		if card != null:
+			card.focus_mode = Control.FOCUS_NONE
+		if open_btn != null:
+			open_btn.focus_mode = Control.FOCUS_ALL
+
+
+func _get_active_language() -> String:
+	var loc: Node = _get_localization()
+	if loc != null and loc.has_method("get_language"):
+		return str(loc.call("get_language")).strip_edges().to_lower()
+	var save_mgr: Node = _get_save_manager()
+	if save_mgr != null and save_mgr.has_method("get_setting"):
+		return str(save_mgr.call("get_setting", "language", "ru")).strip_edges().to_lower()
+	return "ru"
 
 
 func _play_ui_click() -> void:

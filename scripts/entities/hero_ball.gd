@@ -88,6 +88,8 @@ func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
 	if absf(state.transform.origin.z) > 0.0001:
 		state.transform.origin.z = 0.0
 
+	gravity_scale = PhysicsLaws.get_effective_hero_gravity_scale(state.linear_velocity.x)
+
 	_grounded = _detect_grounded(state)
 	if _grounded:
 		_coyote_timer = COYOTE_TIME
@@ -157,9 +159,11 @@ func _on_laws_changed() -> void:
 
 
 func _sync_from_laws(wake_body: bool) -> void:
-	mass = PhysicsLaws.hero_mass
+	mass = PhysicsLaws.get_effective_hero_mass()
 	if physics_material_override != null:
 		PhysicsLaws.apply_to_physics_material(physics_material_override)
+		physics_material_override.friction = PhysicsLaws.get_effective_friction()
+	gravity_scale = PhysicsLaws.get_effective_hero_gravity_scale(linear_velocity.x)
 	if is_inside_tree():
 		PhysicsLaws.apply_to_world(get_world_3d())
 	if wake_body:
@@ -184,18 +188,23 @@ func _ensure_unique_accent_material() -> void:
 
 
 func _update_visuals_from_laws() -> void:
+	var eff_mass: float = PhysicsLaws.get_effective_hero_mass()
 	if _accent_ring != null:
-		var mass_scale: float = 1.0 + clampf((PhysicsLaws.hero_mass - PhysicsLaws.DEFAULT_HERO_MASS) * 0.025, -0.04, 0.22)
+		var mass_scale: float = 1.0 + clampf((eff_mass - PhysicsLaws.DEFAULT_HERO_MASS) * 0.025, -0.04, 0.22)
 		_accent_ring.scale = Vector3(mass_scale, mass_scale, mass_scale)
 
 	if _accent_material != null:
 		var b_val: float = PhysicsLaws.magnetic_field
+		var has_hack: bool = PhysicsLaws.formula_hack_enabled and (not PhysicsLaws.struck_vars.is_empty() or not PhysicsLaws.swapped_vars.is_empty())
 		if absf(b_val) >= PhysicsLaws.MAGNETIC_EPSILON:
 			if b_val > 0.0:
 				_accent_material.emission = Color(0.25, 0.82, 1.0, 1.0)
 			else:
 				_accent_material.emission = Color(1.0, 0.34, 0.38, 1.0)
 			_accent_material.emission_energy_multiplier = 0.75 + absf(b_val) * 0.9
+		elif has_hack:
+			_accent_material.emission = Color(0.95, 0.26, 0.24, 1.0)
+			_accent_material.emission_energy_multiplier = 0.9
 		elif PhysicsLaws.elasticity > 0.65:
 			_accent_material.emission = Color(0.45, 0.95, 0.55, 1.0)
 			_accent_material.emission_energy_multiplier = 0.75
@@ -234,7 +243,8 @@ func _apply_horizontal_control(state: PhysicsDirectBodyState3D) -> void:
 		return
 
 	var target_vx: float = move_axis * move_max_speed
-	var friction_scale: float = lerpf(0.24, 1.18, clampf(PhysicsLaws.friction, 0.0, 1.0)) if _grounded else air_control_factor
+	var eff_friction: float = PhysicsLaws.get_effective_friction()
+	var friction_scale: float = lerpf(0.24, 1.18, clampf(eff_friction, 0.0, 1.0)) if _grounded else air_control_factor
 	var control_limit: float = move_acceleration * friction_scale
 	var dv_x: float = target_vx - state.linear_velocity.x
 	if signf(move_axis) != signf(state.linear_velocity.x) or absf(state.linear_velocity.x) < absf(target_vx):
