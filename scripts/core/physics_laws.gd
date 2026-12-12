@@ -60,7 +60,7 @@ const CHAPTER_LAWS: Dictionary = {
 	"chapter_9": ["gravity", "hero_mass", "friction", "magnetic_field"],
 	"chapter_10": ["gravity", "mirror_angle", "hero_mass"],
 	"chapter_11": ["gravity", "hero_mass", "elasticity"],
-	"daily_challenge": ["gravity", "elasticity", "friction", "hero_mass", "wind_power"],
+	"daily_challenge": ["gravity", "elasticity", "friction", "hero_mass", "magnetic_field", "wind_power"],
 	"sandbox": ["gravity", "elasticity", "friction", "hero_mass", "magnetic_field", "fluid_density", "mirror_angle", "wind_power", "time_scale"],
 }
 
@@ -423,6 +423,11 @@ func get_formula_readout(
 	sample_speed: float = 4.0,
 	sample_normal: float = 19.6
 ) -> Dictionary:
+	var unit_n: String = _tr("unit.n", "Н")
+	var unit_mps: String = _tr("unit.mps", "м/с")
+	var unit_mps2: String = _tr("unit.mps2", "м/с²")
+	var unit_kg: String = _tr("unit.kg", "кг")
+	var unit_kgmps: String = _tr("unit.kgmps", "кг*м/с")
 	match law_name:
 		"gravity":
 			var m_eff: float = get_effective_hero_mass()
@@ -431,46 +436,47 @@ func get_formula_readout(
 				var fg_speed: float = m_eff * gravity * g_scale
 				return {
 					"symbol": "g",
-					"formula": "F_g = v · g (%.1f м/с, %.1f Н)" % [sample_speed, fg_speed],
+					"formula": "F_g = v · g (%.1f %s, %.1f %s)" % [sample_speed, unit_mps, fg_speed, unit_n],
 					"value_text": "%.1f" % gravity,
-					"unit": "м/с²",
+					"unit": unit_mps2,
 				}
 			if formula_hack_enabled and is_var_struck("mass_in_gravity"):
 				var g_scale: float = get_effective_hero_gravity_scale(sample_speed)
 				var fg_struck: float = m_eff * gravity * g_scale
 				return {
 					"symbol": "g",
-					"formula": "F_g = [X m] · g = %.1f Н" % fg_struck,
+					"formula": "F_g = [X m] · g = %.1f %s" % [fg_struck, unit_n],
 					"value_text": "%.1f" % gravity,
-					"unit": "м/с²",
+					"unit": unit_mps2,
 				}
 			var fg: float = m_eff * gravity
 			return {
 				"symbol": "g",
-				"formula": "F_g = m · g = %.1f · %.1f = %.1f Н" % [m_eff, gravity, fg],
+				"formula": "F_g = m · g = %.1f · %.1f = %.1f %s" % [m_eff, gravity, fg, unit_n],
 				"value_text": "%.1f" % gravity,
-				"unit": "м/с²",
+				"unit": unit_mps2,
 			}
 		"elasticity":
 			var v_after: float = -elasticity * sample_speed
 			return {
 				"symbol": "e",
-				"formula": "v' = -e · v = -%.2f · %.1f = %.2f м/с" % [elasticity, sample_speed, v_after],
+				"formula": "v' = -e · v = -%.2f · %.1f = %.2f %s" % [elasticity, sample_speed, v_after, unit_mps],
 				"value_text": "%.2f" % elasticity,
 				"unit": "",
 			}
 		"friction":
+			var fric_sym: String = _tr("formula.fric_sym", "F_тр")
 			if formula_hack_enabled and is_var_struck("friction_mu"):
 				return {
 					"symbol": "μ",
-					"formula": "F_тр = [X mu] · N = 0.0 Н",
+					"formula": "%s = [X mu] · N = 0.0 %s" % [fric_sym, unit_n],
 					"value_text": "0.00",
 					"unit": "",
 				}
 			var f_fric: float = friction * sample_normal
 			return {
 				"symbol": "μ",
-				"formula": "F_тр = μ · N = %.2f · %.1f = %.1f Н" % [friction, sample_normal, f_fric],
+				"formula": "%s = μ · N = %.2f · %.1f = %.1f %s" % [fric_sym, friction, sample_normal, f_fric, unit_n],
 				"value_text": "%.2f" % friction,
 				"unit": "",
 			}
@@ -480,54 +486,55 @@ func get_formula_readout(
 			if formula_hack_enabled and is_var_swapped("mass_uses_magnet"):
 				return {
 					"symbol": "m",
-					"formula": "m = |B| = %.1f кг (p = %.1f кг·м/с)" % [m_eff, momentum],
+					"formula": "m = |B| = %.1f %s (p = %.1f %s)" % [m_eff, unit_kg, momentum, unit_kgmps],
 					"value_text": "%.1f" % m_eff,
-					"unit": "кг",
+					"unit": unit_kg,
 				}
 			return {
 				"symbol": "m",
-				"formula": "p = m · v = %.1f · %.1f = %.1f кг·м/с" % [m_eff, sample_speed, momentum],
+				"formula": "p = m · v = %.1f · %.1f = %.1f %s" % [m_eff, sample_speed, momentum, unit_kgmps],
 				"value_text": "%.1f" % m_eff,
-				"unit": "кг",
+				"unit": unit_kg,
 			}
 		"magnetic_field":
-			var mode: String = "выкл"
+			var mode: String = _tr("formula.off", "выкл")
 			if magnetic_field > MAGNETIC_EPSILON:
-				mode = "притяжение"
+				mode = _tr("formula.attract", "притяжение")
 			elif magnetic_field < -MAGNETIC_EPSILON:
-				mode = "отталкивание"
+				mode = _tr("formula.repel", "отталкивание")
 			return {
 				"symbol": "B",
 				"formula": "F_B ~ B · q / r² (%+.2f, %s)" % [magnetic_field, mode],
 				"value_text": "%+.2f" % magnetic_field,
-				"unit": "Тл",
+				"unit": _tr("unit.tesla", "Тл"),
 			}
 		"fluid_density":
 			var fa: float = fluid_density * gravity * 1.0
 			return {
 				"symbol": "ρ",
-				"formula": "F_A = ρ · g · V = %.2f · %.1f · 1.0 = %.1f Н" % [fluid_density, gravity, fa],
+				"formula": "F_A = ρ · g · V = %.2f · %.1f · 1.0 = %.1f %s" % [fluid_density, gravity, fa, unit_n],
 				"value_text": "%.2f" % fluid_density,
-				"unit": "т/м³",
+				"unit": _tr("unit.density", "т/м³"),
 			}
 		"mirror_angle":
 			return {
 				"symbol": "θ",
-				"formula": "α = β, поворот зеркал θ = %+.1f°" % mirror_angle,
+				"formula": "α = β, %s θ = %+.1f°" % [_tr("formula.mirror_turn", "поворот зеркал"), mirror_angle],
 				"value_text": "%+.1f" % mirror_angle,
 				"unit": "°",
 			}
 		"wind_power":
 			return {
 				"symbol": "W",
-				"formula": "F_w = k · W · A = %+.1f · %.1f = %+.1f Н" % [wind_power, 1.0, wind_power * WIND_AREA_GAIN],
+				"formula": "F_w = k · W · A = %+.1f · %.1f = %+.1f %s" % [wind_power, 1.0, wind_power * WIND_AREA_GAIN, unit_n],
 				"value_text": "%+.1f" % wind_power,
-				"unit": "м/с",
+				"unit": unit_mps,
 			}
 		"time_scale":
+			var dt_sym: String = _tr("formula.dt_label", "dt")
 			return {
-				"symbol": "dt",
-				"formula": "t' = dt · t = %.2fx" % time_scale,
+				"symbol": dt_sym,
+				"formula": "t' = %s · t = %.2fx" % [dt_sym, time_scale],
 				"value_text": "%.2f" % time_scale,
 				"unit": "x",
 			}
@@ -558,6 +565,15 @@ func apply_to_physics_material(material: PhysicsMaterial) -> void:
 		return
 	material.bounce = elasticity
 	material.friction = friction
+
+
+func _tr(key: String, fallback: String) -> String:
+	var tree: SceneTree = get_tree() if is_inside_tree() else Engine.get_main_loop() as SceneTree
+	if tree != null and tree.root != null:
+		var loc: Node = tree.root.get_node_or_null("Localization")
+		if loc != null and loc.has_method("tr_key"):
+			return str(loc.call("tr_key", key, fallback))
+	return fallback
 
 
 func _clamp_finite(value: float, min_val: float, max_val: float, fallback: float) -> float:

@@ -115,12 +115,27 @@ func _process(delta: float) -> void:
 				_menu_camera_base_rot.z
 			)
 
-	if not _in_menu and InputMap.has_action("toggle_vectors") and Input.is_action_just_pressed("toggle_vectors"):
-		_toggle_vectors_global()
-	if not _in_menu and InputMap.has_action("restart_level") and Input.is_action_just_pressed("restart_level"):
-		restart_current_chapter()
+	if not _in_menu and not _is_results_modal_open():
+		if InputMap.has_action("toggle_vectors") and Input.is_action_just_pressed("toggle_vectors"):
+			_toggle_vectors_global()
+		if InputMap.has_action("restart_level") and Input.is_action_just_pressed("restart_level"):
+			restart_current_chapter()
 	if InputMap.has_action("gamepad_menu") and Input.is_action_just_pressed("gamepad_menu"):
 		handle_gamepad_menu_action()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event == null or not event.is_pressed() or event.is_echo():
+		return
+	if not _in_menu and event.is_action_pressed("ui_cancel"):
+		_play_ui_click()
+		if _results_modal != null and _results_modal.visible:
+			_results_modal.hide_modal()
+		_set_modal_blocking(false)
+		return_to_menu()
+		var vp: Viewport = get_viewport()
+		if vp != null:
+			vp.set_input_as_handled()
 
 
 ## Handles gamepad Start/Menu action: returns to Contents from a chapter or closes open menu modals.
@@ -183,6 +198,7 @@ func load_chapter(chapter_id: String) -> void:
 		_main_menu.visible = false
 	if _results_modal != null:
 		_results_modal.hide_modal()
+	_set_modal_blocking(false)
 	if _hud != null:
 		_hud.visible = true
 		_hud.bind_chapter(chapter_instance)
@@ -207,6 +223,7 @@ func return_to_menu() -> void:
 func restart_current_chapter() -> void:
 	if _results_modal != null:
 		_results_modal.hide_modal()
+	_set_modal_blocking(false)
 	if _current_chapter_id.is_empty():
 		return
 	load_chapter(_current_chapter_id)
@@ -302,6 +319,7 @@ func _show_menu_state() -> void:
 		_vector_overlay.set_vectors_enabled(false)
 	if _results_modal != null:
 		_results_modal.hide_modal()
+	_set_modal_blocking(false)
 	if _main_menu != null:
 		_main_menu.visible = true
 		_main_menu.refresh_from_save()
@@ -340,6 +358,8 @@ func _wire_ui_signals() -> void:
 			_results_modal.replay_requested.connect(restart_current_chapter)
 		if not _results_modal.menu_requested.is_connected(return_to_menu):
 			_results_modal.menu_requested.connect(return_to_menu)
+		if not _results_modal.visibility_changed.is_connected(_on_results_modal_visibility_changed):
+			_results_modal.visibility_changed.connect(_on_results_modal_visibility_changed)
 
 
 func _on_main_menu_chapter_selected(chapter_id: String) -> void:
@@ -406,6 +426,22 @@ func _on_chapter_completed(chapter_id: String, elapsed_time: float, stars: int) 
 
 	if _results_modal != null:
 		_results_modal.show_results(chapter_id, title, elapsed_time, stars, best_time, switches, flawless, time_rank, top_times)
+		_set_modal_blocking(true)
+
+
+func _on_results_modal_visibility_changed() -> void:
+	_set_modal_blocking(_is_results_modal_open())
+
+
+func _is_results_modal_open() -> bool:
+	return _results_modal != null and _results_modal.visible
+
+
+func _set_modal_blocking(blocked: bool) -> void:
+	if _hud != null:
+		_hud.set_modal_blocking(blocked)
+	if _current_chapter != null and is_instance_valid(_current_chapter):
+		_current_chapter.set_modal_blocking(blocked)
 
 
 func _on_results_next_requested() -> void:

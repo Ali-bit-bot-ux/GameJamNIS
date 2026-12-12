@@ -126,7 +126,7 @@
   - *Проверка:* `tests/test_presentation_and_gamepad.gd` и обновлённый `tests/test_ui_and_save.gd`.
 - [x] **Шаг 31 (`gamedesign-sound-integrator`):** Пересборка Web + чистый `build/margins-of-physics-web-itch.zip`, живой плейтест Этапа 7 в Playwright MCP (`1280x720` и `844x390` — 0 ошибок консоли, 0 tofu), съёмка скриншотов в `build/itch_media/` и оформление `ITCH_PAGE.md` + `README.md`.
   - *Проверка:* все скриншоты просмотрены через `read_file`, 0 консольных ошибок.
-- [ ] **Шаг 32 (`research` + `game-coder`):** Независимое код-ревью (`independent-review`) по `git diff main..HEAD` и `SPEC.md`, устранение всех подтверждённых Critical/Warning замечаний, повторный прогон тестов и перепаковка Web/ZIP.
+- [x] **Шаг 32 (`research` + `game-coder`):** Независимое код-ревью (`independent-review`) по `git diff main..HEAD` и `SPEC.md`, устранение всех подтверждённых Critical/Warning замечаний, повторный прогон тестов и перепаковка Web/ZIP.
   - *Проверка:* все тесты зелёные (`0 failed`), ZIP обновлён.
 - [ ] **Шаг 33 (`game-coder`):** Закрытие `PLAN.md` и `PROGRESS.md`, финальное слияние `feature/stage7-polish-and-depth` -> `main` и контрольный прогон всех автотестов на ветке `main`.
   - *Проверка:* 100% зелёные сьюты на `main`, чистый `git status`.

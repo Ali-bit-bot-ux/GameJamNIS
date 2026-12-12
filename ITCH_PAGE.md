@@ -60,3 +60,4 @@
    - `journal_achievements.png` — Gradebook & 14 Achievement stamps modal
    - `en_localization.png` — Full English localization of the Table of Contents
    - `mobile_844.png` — Mobile `844x390` adaptive touch HUD running Daily Challenge
+

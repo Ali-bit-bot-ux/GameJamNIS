@@ -263,6 +263,11 @@ func _test_main_menu_12_chapters_ru_en_and_layout(tree: SceneTree) -> void:
 	assert_not_null(journal_rows, "JournalOverlay must contain JournalRows")
 	if journal_rows != null:
 		assert_eq(journal_rows.get_child_count(), 12, "Journal grades tab must list all 12 chapters (chapter_0..chapter_11)")
+		# Immediate tab switch without waiting a frame must remove previous children immediately
+		menu.set_journal_tab("achievements")
+		assert_eq(journal_rows.get_child_count(), 14, "Switching Journal tab to achievements must immediately yield 14 rows without stale queued children")
+		menu.set_journal_tab("grades")
+		assert_eq(journal_rows.get_child_count(), 12, "Switching Journal tab back to grades must immediately yield 12 rows")
 	var journal_panel: Control = menu.find_child("JournalPanel", true, false) as Control
 	if journal_panel != null:
 		var j_txt: String = "\n".join(_collect_visible_labels(journal_panel))

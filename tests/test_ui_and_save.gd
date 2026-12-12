@@ -380,6 +380,12 @@ func _test_game_hud_ghost_button_and_t_hotkey(tree: SceneTree) -> void:
 					assert_true(top_bar.get_global_rect().end.y <= vp_size.y + 1.0, "TopBarPanel with GhostButton must fit height at %s" % str(vp_size))
 
 			# 3. Clear
+			if hud.has_method("set_modal_blocking"):
+				hud.call("set_modal_blocking", true)
+				hud._unhandled_key_input(ev_t)
+				await tree.process_frame
+				assert_true(bool(tgc.call("is_playing")), "KEY_T must be ignored when modal_blocking=true")
+				hud.call("set_modal_blocking", false)
 			hud._unhandled_key_input(ev_t)
 			await tree.process_frame
 			assert_false(bool(tgc.call("is_playing")), "Third KEY_T must clear ghost")
@@ -523,6 +529,19 @@ func _test_game_hud_responsive_touch(tree: SceneTree) -> void:
 		save_mgr.call("set_setting", "touch_mode", "off")
 		hud.call("update_responsive_layout", Vector2(1280.0, 720.0))
 		assert_false(touch_controls.visible, "TouchControls must be hidden when touch_mode == 'off' on desktop (1280px)")
+
+	# Collapsed MarginCard height must respect maxf(44.0, get_combined_minimum_size().y)
+	var margin_card: Control = hud.find_child("MarginCard", true, false) as Control
+	var collapse_btn: Button = hud.find_child("CollapseButton", true, false) as Button
+	if margin_card != null and collapse_btn != null:
+		collapse_btn.emit_signal("pressed")
+		hud.call("update_responsive_layout", Vector2(1280.0, 720.0))
+		await tree.process_frame
+		var expected_min_h: float = maxf(44.0, margin_card.get_combined_minimum_size().y)
+		assert_true(
+			margin_card.size.y >= expected_min_h - 0.5,
+			"Collapsed MarginCard height (%.1f) must be >= max(44.0, combined_min=%.1f)" % [margin_card.size.y, expected_min_h]
+		)
 
 	hud.queue_free()
 	await tree.process_frame
@@ -947,13 +966,71 @@ func _test_main_game_manager_flow(tree: SceneTree) -> void:
 	if results_modal != null:
 		assert_true(results_modal.visible, "ResultsModal must open when chapter_2 completes")
 
+	# Regression: while ResultsModal is open, GameHUD must block hotkeys (Tab/T/H/X/1) and GameManager Esc returns to menu
+	var hud_node: Control = main_node.call("get_hud") as Control
+	assert_not_null(hud_node, "GameManager must expose get_hud()")
+	if hud_node != null:
+		assert_true(hud_node.has_method("set_modal_blocking"), "GameHUD must define set_modal_blocking()")
+		assert_true(hud_node.has_method("is_gameplay_hotkeys_blocked"), "GameHUD must define is_gameplay_hotkeys_blocked()")
+		if hud_node.has_method("is_gameplay_hotkeys_blocked"):
+			assert_true(bool(hud_node.call("is_gameplay_hotkeys_blocked")), "GameHUD hotkeys must be blocked while ResultsModal is visible")
+	if ch2 != null and ch2.has_method("is_modal_blocking"):
+		assert_true(bool(ch2.call("is_modal_blocking")), "ChapterController must have modal_blocking=true while ResultsModal is visible")
+
 	main_node.call("restart_current_chapter")
 	await tree.process_frame
 	if results_modal != null:
 		assert_false(results_modal.visible, "restart_current_chapter() must hide ResultsModal")
+	if hud_node != null and hud_node.has_method("is_gameplay_hotkeys_blocked"):
+		assert_false(bool(hud_node.call("is_gameplay_hotkeys_blocked")), "GameHUD hotkeys must unblock after ResultsModal closes")
 	var restarted_ch2: Node = main_node.call("get_current_chapter")
 	assert_not_null(restarted_ch2, "restarted chapter_2 must be active")
+	if restarted_ch2 != null and restarted_ch2.has_method("is_modal_blocking"):
+		assert_false(bool(restarted_ch2.call("is_modal_blocking")), "Restarted chapter must have modal_blocking=false")
 	assert_eq(_count_destructible_blocks(restarted_ch2), initial_blocks, "restart_current_chapter() must restore all DestructibleBlock instances")
+
+	# Esc (ui_cancel) during gameplay returns cleanly to MainMenu
+	var ev_esc := InputEventAction.new()
+	ev_esc.action = "ui_cancel"
+	ev_esc.pressed = true
+	main_node._unhandled_input(ev_esc)
+	await tree.process_frame
+	await tree.physics_frame
+	assert_true(bool(main_node.call("is_in_menu")), "Pressing ui_cancel (Esc) during chapter must return to MainMenu")
+	assert_eq(main_node.call("get_current_chapter"), null, "Chapter must be unloaded after Esc return_to_menu")
+
+	# Load chapter_9, open ResultsModal -> test Tab/T/H/X/1 blocked by set_modal_blocking(true), then Esc closes modal & returns to menu
+	main_node.call("load_chapter", "chapter_9")
+	await tree.process_frame
+	if hud_node != null and hud_node.has_method("set_modal_blocking"):
+		hud_node.call("set_modal_blocking", true)
+		PhysicsLaws.gravity = 9.8
+		PhysicsLaws.clear_formula_hacks()
+		for kc: int in [KEY_1, KEY_H, KEY_X, KEY_TAB, KEY_T]:
+			var kev := InputEventKey.new()
+			kev.keycode = kc
+			kev.pressed = true
+			kev.echo = false
+			hud_node._input(kev)
+			hud_node._unhandled_key_input(kev)
+		await tree.process_frame
+		assert_approx(PhysicsLaws.gravity, 9.8, 0.01, "KEY_1 must be ignored when modal_blocking=true")
+		assert_false(PhysicsLaws.is_var_struck("mass_in_gravity"), "KEY_X must be ignored when modal_blocking=true")
+		assert_eq(str(hud_node.call("get_highlighted_law")), "", "KEY_H must be ignored when modal_blocking=true")
+		hud_node.call("set_modal_blocking", false)
+
+	var ch9_cur: Node = main_node.call("get_current_chapter")
+	if ch9_cur != null:
+		ch9_cur.emit_signal("chapter_completed", "chapter_9", 18.0, 3)
+		await tree.process_frame
+	if results_modal != null:
+		assert_true(results_modal.visible, "ResultsModal must be open for chapter_9 before Esc check")
+	main_node._unhandled_input(ev_esc)
+	await tree.process_frame
+	await tree.physics_frame
+	assert_true(bool(main_node.call("is_in_menu")), "Pressing Esc with ResultsModal open must return to MainMenu")
+	if results_modal != null:
+		assert_false(results_modal.visible, "ResultsModal must be hidden after Esc")
 
 	# Return to menu cleanly
 	main_node.call("return_to_menu")

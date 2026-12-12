@@ -17,6 +17,7 @@ const RIGHT_PAGE_MARGIN: float = 0.20
 @export var fold_center_x: float = 0.0
 @export var fold_half_width: float = 3.2
 @export var fold_duration: float = 0.34
+@export var deck_top_y: float = 1.8
 @export var center_node_path: NodePath = NodePath("../FoldCenter")
 @export var right_node_path: NodePath = NodePath("../FoldRight")
 
@@ -300,15 +301,15 @@ func _update_crease_visual() -> void:
 		var tilt: float = acos(cos_a)
 		var z_pop: float = 0.35 * sin(_fold_alpha * PI)
 		var peak_x: float = -fold_half_width * _fold_alpha
-		var peak_y: float = 1.8 + fold_half_width * sin(tilt)
+		var peak_y: float = deck_top_y + fold_half_width * sin(tilt)
 
 		if _left_leaf_pivot != null:
 			_left_leaf_pivot.visible = true
-			_left_leaf_pivot.position = Vector3(-fold_half_width, 1.8, z_pop)
+			_left_leaf_pivot.position = Vector3(-fold_half_width, deck_top_y, z_pop)
 			_left_leaf_pivot.rotation = Vector3(0.0, 0.0, tilt)
 		if _right_leaf_pivot != null:
 			_right_leaf_pivot.visible = true
-			_right_leaf_pivot.position = Vector3(fold_half_width * (1.0 - 2.0 * _fold_alpha), 1.8, z_pop)
+			_right_leaf_pivot.position = Vector3(fold_half_width * (1.0 - 2.0 * _fold_alpha), deck_top_y, z_pop)
 			_right_leaf_pivot.rotation = Vector3(0.0, 0.0, -tilt)
 		if _crease_red_strip != null:
 			_crease_red_strip.visible = true
@@ -322,7 +323,7 @@ func _update_crease_visual() -> void:
 			_right_leaf_pivot.visible = false
 		if _crease_red_strip != null:
 			_crease_red_strip.visible = true
-			_crease_red_strip.position = Vector3(-fold_half_width, 1.79, 0.0)
+			_crease_red_strip.position = Vector3(-fold_half_width, deck_top_y - 0.01, 0.0)
 		if _backdrop_crease_strip != null:
 			_backdrop_crease_strip.visible = true
 			_backdrop_crease_strip.position = Vector3(-fold_half_width, 5.8, -1.10)

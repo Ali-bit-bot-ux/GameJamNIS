@@ -59,6 +59,7 @@ var _was_fast_chrono: bool = false
 var _prev_hack_count: int = 0
 var _fold_ctrl_ref: Node = null
 var _ghost_ctrl_ref: Node = null
+var _modal_blocking: bool = false
 
 
 func _ready() -> void:
@@ -123,12 +124,13 @@ func _process(delta: float) -> void:
 	_update_camera(delta)
 	_update_margin_note(false)
 
-	if InputMap.has_action("reset_laws") and Input.is_action_just_pressed("reset_laws"):
-		PhysicsLaws.reset_to_defaults()
-		PhysicsLaws.configure_for_chapter(chapter_id)
-	if InputMap.has_action("restart_level") and Input.is_action_just_pressed("restart_level"):
-		if get_tree() != null and get_tree().current_scene == self:
-			restart_chapter()
+	if not _modal_blocking:
+		if InputMap.has_action("reset_laws") and Input.is_action_just_pressed("reset_laws"):
+			PhysicsLaws.reset_to_defaults()
+			PhysicsLaws.configure_for_chapter(chapter_id)
+		if InputMap.has_action("restart_level") and Input.is_action_just_pressed("restart_level"):
+			if get_tree() != null and get_tree().current_scene == self:
+				restart_chapter()
 
 
 ## Virtual restart hook: reloads current scene when running standalone, or resets state in-place.
@@ -166,10 +168,25 @@ func restart_chapter() -> void:
 		ghost_ctrl = _find_node_by_method(self, "clear_ghost")
 	if ghost_ctrl != null and is_instance_valid(ghost_ctrl) and ghost_ctrl.has_method("clear_ghost"):
 		ghost_ctrl.call("clear_ghost")
+	var fold_ctrl: Node = find_child("PaperFoldController", true, false)
+	if fold_ctrl == null:
+		fold_ctrl = _find_node_by_method(self, "set_folded")
+	if fold_ctrl != null and is_instance_valid(fold_ctrl) and fold_ctrl.has_method("set_folded"):
+		fold_ctrl.call("set_folded", false, true)
 	if _hero != null:
 		_hero.set_checkpoint(_hero_start_pos)
 		_hero.respawn_at_checkpoint()
 	_update_margin_note(true)
+
+
+## Sets whether an overlay modal (e.g. ResultsModal) blocks chapter-level hotkeys.
+func set_modal_blocking(blocked: bool) -> void:
+	_modal_blocking = blocked
+
+
+## Returns true while chapter-level hotkeys are blocked by an open modal.
+func is_modal_blocking() -> bool:
+	return _modal_blocking
 
 
 func _find_node_by_method(root: Node, method_name: String) -> Node:

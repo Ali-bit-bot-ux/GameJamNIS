@@ -67,6 +67,10 @@ func _test_paper_fold_controller_mechanics(tree: SceneTree) -> void:
 
 	assert_true(controller.has_signal("fold_state_changed"), "PaperFoldController must define fold_state_changed")
 	assert_true(controller.has_signal("fold_blocked"), "PaperFoldController must define fold_blocked")
+	var top_y_var: Variant = controller.get("deck_top_y")
+	assert_not_null(top_y_var, "PaperFoldController must expose deck_top_y")
+	if top_y_var != null:
+		assert_approx(float(top_y_var), 1.8, 0.001, "PaperFoldController must expose deck_top_y == 1.8")
 	assert_false(bool(controller.call("is_folded")), "PaperFoldController must start unfolded (is_folded() == false)")
 	assert_approx(float(controller.call("get_fold_alpha")), 0.0, 0.001, "Initial fold alpha must be 0.0")
 
@@ -208,6 +212,32 @@ func _test_hud_fold_button_and_tab_hotkey(tree: SceneTree) -> void:
 					await tree.process_frame
 					assert_true(top_bar.get_global_rect().end.x <= vp_size.x + 1.0, "TopBarPanel with FoldButton must fit width at %s" % str(vp_size))
 					assert_true(top_bar.get_global_rect().end.y <= vp_size.y + 1.0, "TopBarPanel with FoldButton must fit height at %s" % str(vp_size))
+
+			# Test KEY_TAB via _input while a HUD button holds GUI focus!
+			assert_true(bool(pfc.call("set_folded", false, true)), "Reset fold before _input focus test")
+			var menu_btn: Button = hud.find_child("MenuButton", true, false) as Button
+			if menu_btn != null:
+				menu_btn.grab_focus()
+				await tree.process_frame
+				assert_true(menu_btn.has_focus(), "MenuButton must hold GUI focus before KEY_TAB _input check")
+			hud._input(ev_tab)
+			await tree.process_frame
+			assert_true(bool(pfc.call("is_folded")), "KEY_TAB in GameHUD._input must fold page even while HUD button has GUI focus")
+
+			# While modal blocking is enabled, KEY_TAB must not toggle fold
+			if hud.has_method("set_modal_blocking"):
+				hud.call("set_modal_blocking", true)
+				hud._input(ev_tab)
+				hud._unhandled_key_input(ev_tab)
+				await tree.process_frame
+				assert_true(bool(pfc.call("is_folded")), "KEY_TAB must be ignored when modal_blocking=true")
+				hud.call("set_modal_blocking", false)
+
+			# ChapterController.restart_chapter() must unfold PaperFoldController
+			ch10.call("restart_chapter")
+			await tree.process_frame
+			await tree.physics_frame
+			assert_false(bool(pfc.call("is_folded")), "ChapterController.restart_chapter() must unfold PaperFoldController")
 
 			# Unfold, move HeroBall inside fold zone, verify blocked toast
 			assert_true(bool(pfc.call("set_folded", false, true)), "Unfold before blocked toast check")

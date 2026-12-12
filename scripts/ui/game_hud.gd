@@ -242,6 +242,7 @@ var _hack_cycle_idx: int = 0
 var _trigger_nudge_cooldown: float = 0.0
 var _updating_layout: bool = false
 var _last_layout_size: Vector2 = Vector2.ZERO
+var _modal_blocking: bool = false
 
 
 func _ready() -> void:
@@ -332,8 +333,31 @@ func _process(delta: float) -> void:
 		_process_gamepad_triggers(delta)
 
 
+func _input(event: InputEvent) -> void:
+	if not visible or is_gameplay_hotkeys_blocked() or not (event is InputEventKey):
+		return
+	var key_event: InputEventKey = event as InputEventKey
+	if not key_event.pressed or key_event.echo:
+		return
+	if key_event.ctrl_pressed or key_event.alt_pressed or key_event.meta_pressed:
+		return
+	if key_event.keycode != KEY_TAB or not has_fold_controller():
+		return
+
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		var focus_owner: Control = vp.gui_get_focus_owner()
+		if focus_owner is LineEdit or focus_owner is TextEdit:
+			return
+
+	_fold_controller.toggle_fold()
+	_play_ui_click()
+	if vp != null:
+		vp.set_input_as_handled()
+
+
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible:
+	if not visible or is_gameplay_hotkeys_blocked():
 		return
 
 	if _handle_gamepad_input(event):
@@ -372,7 +396,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not visible or not (event is InputEventKey):
+	if not visible or is_gameplay_hotkeys_blocked() or not (event is InputEventKey):
 		return
 	var key_event: InputEventKey = event as InputEventKey
 	if not key_event.pressed or key_event.echo:
@@ -473,6 +497,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 ## Binds the HUD to a ChapterController or SandboxController (or null to clear).
 func bind_chapter(controller: ChapterController) -> void:
+	if controller == null:
+		_modal_blocking = false
 	_unbind_chapter_signals()
 	_chapter = controller
 	_sandbox = controller as SandboxController if controller is SandboxController else null
@@ -561,6 +587,16 @@ func bind_chapter(controller: ChapterController) -> void:
 ## Returns true when the currently bound chapter includes a PaperFoldController.
 func has_fold_controller() -> bool:
 	return _fold_controller != null and is_instance_valid(_fold_controller)
+
+
+## Sets whether an overlay modal (such as ResultsModal) blocks HUD gameplay hotkeys.
+func set_modal_blocking(blocked: bool) -> void:
+	_modal_blocking = blocked
+
+
+## Returns true while HUD gameplay hotkeys (1-9, H, X, Tab, T) are blocked by a modal.
+func is_gameplay_hotkeys_blocked() -> bool:
+	return _modal_blocking
 
 
 ## Returns true when the currently bound chapter includes a TracingGhostController.
@@ -813,7 +849,8 @@ func update_responsive_layout(viewport_size: Vector2) -> void:
 		_margin_card.offset_right = -12.0
 		_margin_card.offset_top = top_offset
 		if _formulas_collapsed:
-			_margin_card.offset_bottom = minf(height - 8.0, top_offset + 44.0)
+			var collapsed_h: float = maxf(44.0, _margin_card.get_combined_minimum_size().y)
+			_margin_card.offset_bottom = minf(height - 8.0, top_offset + collapsed_h)
 		else:
 			var bottom_reserve: float = 104.0 if (_touch_controls != null and _touch_controls.visible) else 24.0
 			if _sandbox_bar != null and _sandbox_bar.visible:
@@ -992,6 +1029,7 @@ func _build_law_rows() -> void:
 		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		TextbookTheme.style_slider(slider)
 		slider.value_changed.connect(_on_law_slider_changed.bind(law_name))
+		_wire_mouse_focus_release(slider)
 		row.add_child(slider)
 
 		var presets_row := HBoxContainer.new()
@@ -1007,6 +1045,7 @@ func _build_law_rows() -> void:
 				pbtn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 				TextbookTheme.style_paper_button(pbtn, 12, 6, 3)
 				pbtn.pressed.connect(_on_preset_pressed.bind(law_name, float(pdict["value"])))
+				_wire_mouse_focus_release(pbtn)
 				presets_row.add_child(pbtn)
 				preset_entries.append({
 					"btn": pbtn,
@@ -1044,6 +1083,7 @@ func _build_sandbox_buttons() -> void:
 		TextbookTheme.style_paper_button(btn, 12, 8, 4)
 		if not btn.pressed.is_connected(_on_catalog_btn_pressed):
 			btn.pressed.connect(_on_catalog_btn_pressed.bind(item_id))
+		_wire_mouse_focus_release(btn)
 		if existing == null:
 			_sandbox_items_row.add_child(btn)
 			_sandbox_items_row.move_child(btn, insert_idx)
@@ -1070,6 +1110,8 @@ func _wire_top_bar() -> void:
 		_ghost_btn.pressed.connect(_on_ghost_pressed)
 	if _collapse_btn != null and not _collapse_btn.pressed.is_connected(_on_collapse_pressed):
 		_collapse_btn.pressed.connect(_on_collapse_pressed)
+	for btn: Button in [_menu_btn, _vectors_btn, _mute_btn, _reset_laws_btn, _restart_btn, _hint_btn, _fold_btn, _ghost_btn, _collapse_btn]:
+		_wire_mouse_focus_release(btn)
 
 
 func _wire_sandbox_bar() -> void:
@@ -1083,6 +1125,8 @@ func _wire_sandbox_bar() -> void:
 		_save_bp_btn.pressed.connect(_on_save_blueprint_pressed)
 	if _load_bp_btn != null and not _load_bp_btn.pressed.is_connected(_on_load_blueprint_pressed):
 		_load_bp_btn.pressed.connect(_on_load_blueprint_pressed)
+	for btn: Button in [_pause_btn, _clear_btn, _preset_btn, _save_bp_btn, _load_bp_btn]:
+		_wire_mouse_focus_release(btn)
 
 
 func _wire_touch_controls() -> void:
@@ -1581,6 +1625,7 @@ func _on_save_settings_changed(key: String, _value: Variant) -> void:
 func _on_language_changed(_lang: String) -> void:
 	_refresh_localized_texts()
 	_refresh_settings_buttons()
+	_sync_sliders_from_laws()
 	update_responsive_layout(_get_effective_layout_size())
 
 
@@ -1744,6 +1789,7 @@ func _build_formula_hack_section() -> void:
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		btn.custom_minimum_size = Vector2(0.0, 30.0)
 		btn.pressed.connect(_on_hack_button_pressed.bind(hkey, htype))
+		_wire_mouse_focus_release(btn)
 		grid.add_child(btn)
 		_hack_buttons[hkey] = btn
 
@@ -1972,3 +2018,18 @@ func _process_gamepad_triggers(delta: float) -> void:
 	var step_val: float = maxf(0.02, float(spec.get("step", 0.1)))
 	nudge_law_value(law_id, signf(net_trigger) * step_val)
 	_trigger_nudge_cooldown = 0.07
+
+
+func _wire_mouse_focus_release(ctrl: Control) -> void:
+	if ctrl == null:
+		return
+	var cb: Callable = _on_hud_control_gui_input.bind(ctrl)
+	if not ctrl.gui_input.is_connected(cb):
+		ctrl.gui_input.connect(cb)
+
+
+func _on_hud_control_gui_input(event: InputEvent, ctrl: Control) -> void:
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if not mb.pressed and ctrl != null and is_instance_valid(ctrl) and ctrl.has_focus():
+			ctrl.release_focus()

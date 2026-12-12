@@ -267,7 +267,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.9, 0.03, 0)
 collision_layer = 1
 collision_mask = 0
 script = ExtResource("10")
-surface_friction = 0.98
 
 [node name="SurfaceMesh" type="MeshInstance3D" parent="Zone3/SandpaperStrip3"]
 mesh = SubResource("BoxMesh_sandpaper3")

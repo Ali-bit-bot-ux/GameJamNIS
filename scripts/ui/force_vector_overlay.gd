@@ -22,6 +22,7 @@ const MARKER_SHAPES: Dictionary = {
 	"Fg": "triangle",
 	"v": "circle",
 	"Fтр": "square",
+	"Ff": "square",
 	"FB": "diamond",
 	"FA": "hexagon",
 	"Fw": "star",
@@ -39,6 +40,7 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_connect_save_manager()
+	_connect_localization()
 	_sync_colorblind_from_save()
 
 
@@ -48,6 +50,10 @@ func _exit_tree() -> void:
 	if save_mgr != null and save_mgr.has_signal("settings_changed"):
 		if save_mgr.is_connected("settings_changed", _on_save_settings_changed):
 			save_mgr.disconnect("settings_changed", _on_save_settings_changed)
+	var loc: Node = _get_localization()
+	if loc != null and loc.has_signal("language_changed"):
+		if loc.is_connected("language_changed", _on_language_changed):
+			loc.disconnect("language_changed", _on_language_changed)
 
 
 func _process(_delta: float) -> void:
@@ -133,7 +139,7 @@ func compute_active_vectors() -> Array[Dictionary]:
 		var f_fric := Vector3(-signf(vel.x) * f_fric_mag, 0.0, 0.0)
 		result.append({
 			"id": "Fтр",
-			"label": "Fтр",
+			"label": _tr("vector.friction", "Fтр"),
 			"force_world": f_fric,
 			"color": COLOR_FRIC,
 			"scale": 0.14,
@@ -397,3 +403,27 @@ func _get_save_manager() -> Node:
 	if not is_inside_tree() or get_tree() == null:
 		return null
 	return get_tree().root.get_node_or_null("SaveManager")
+
+
+func _get_localization() -> Node:
+	if not is_inside_tree() or get_tree() == null:
+		return null
+	return get_tree().root.get_node_or_null("Localization")
+
+
+func _connect_localization() -> void:
+	var loc: Node = _get_localization()
+	if loc != null and loc.has_signal("language_changed"):
+		if not loc.is_connected("language_changed", _on_language_changed):
+			loc.connect("language_changed", _on_language_changed)
+
+
+func _on_language_changed(_lang: String) -> void:
+	queue_redraw()
+
+
+func _tr(key: String, fallback: String) -> String:
+	var loc: Node = _get_localization()
+	if loc != null and loc.has_method("tr_key"):
+		return str(loc.call("tr_key", key, fallback))
+	return fallback

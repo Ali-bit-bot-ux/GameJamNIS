@@ -14,6 +14,7 @@ func run_tests(tree: SceneTree) -> void:
 	await _test_physics_laws_formula_hacker(tree)
 	await _test_hero_mass_in_gravity_and_break_gate(tree)
 	await _test_hero_gravity_uses_speed_and_magnet_and_friction(tree)
+	await _test_friction_surface_and_block_react_to_struck_mu(tree)
 	await _test_hud_formula_hack_section_and_layouts(tree)
 
 
@@ -236,6 +237,59 @@ func _test_hero_gravity_uses_speed_and_magnet_and_friction(tree: SceneTree) -> v
 		assert_approx(hero.physics_material_override.friction, 0.0, 0.001, "With friction_mu struck, HeroBall friction must be 0.0")
 
 	arena.queue_free()
+	await tree.process_frame
+	await tree.physics_frame
+	PhysicsLaws.reset_to_defaults()
+
+
+func _test_friction_surface_and_block_react_to_struck_mu(tree: SceneTree) -> void:
+	if not ResourceLoader.exists(CHAPTER_9_SCENE_PATH):
+		return
+	var ch9: Node3D = (load(CHAPTER_9_SCENE_PATH) as PackedScene).instantiate() as Node3D
+	tree.root.add_child(ch9)
+	await tree.process_frame
+
+	var strip: FrictionSurface = ch9.get_node_or_null("Zone3/SandpaperStrip3") as FrictionSurface
+	var block: DestructibleBlock = ch9.get_node_or_null("Zone3/DestructibleBlock3") as DestructibleBlock
+	assert_not_null(strip, "Chapter 9 must contain Zone3/SandpaperStrip3 as FrictionSurface")
+	assert_not_null(block, "Chapter 9 must contain Zone3/DestructibleBlock3 as DestructibleBlock")
+
+	# Verify chapter_9.tscn text no longer contains invalid property 'surface_friction ='
+	var tscn_txt: String = FileAccess.get_file_as_string(CHAPTER_9_SCENE_PATH)
+	assert_false(tscn_txt.contains("surface_friction"), "chapter_9.tscn must not contain nonexistent property surface_friction")
+
+	PhysicsLaws.friction = 0.95
+	await tree.process_frame
+	if strip != null and strip.physics_material_override != null:
+		assert_approx(strip.physics_material_override.friction, 0.95, 0.01, "FrictionSurface must match PhysicsLaws.friction=0.95 before [X mu]")
+	if block != null and block.physics_material_override != null:
+		assert_approx(block.physics_material_override.friction, 0.95, 0.01, "DestructibleBlock must match PhysicsLaws.friction=0.95 before [X mu]")
+
+	PhysicsLaws.toggle_strike_var("friction_mu")
+	await tree.process_frame
+	if strip != null:
+		assert_not_null(strip.physics_material_override, "FrictionSurface must have physics_material_override")
+		if strip.physics_material_override != null:
+			assert_approx(strip.physics_material_override.friction, 0.0, 0.001, "FrictionSurface friction must drop to 0.0 when [X mu] is active")
+		var surf_mesh: MeshInstance3D = strip.get_node_or_null("SurfaceMesh") as MeshInstance3D
+		if surf_mesh != null:
+			var mat: StandardMaterial3D = surf_mesh.get_surface_override_material(0) as StandardMaterial3D
+			assert_not_null(mat, "FrictionSurface SurfaceMesh must have StandardMaterial3D override")
+			if mat != null:
+				assert_approx(mat.roughness, FrictionSurface.ICY_ROUGHNESS, 0.01, "FrictionSurface must switch roughness to ICY_ROUGHNESS under [X mu]")
+				assert_approx(mat.albedo_color.b, FrictionSurface.ICY_TINT.b, 0.02, "FrictionSurface must switch albedo_color to ICY_TINT under [X mu]")
+	if block != null and block.physics_material_override != null:
+		assert_approx(block.physics_material_override.friction, 0.0, 0.001, "DestructibleBlock friction must drop to 0.0 when [X mu] is active")
+
+	PhysicsLaws.toggle_strike_var("friction_mu")
+	await tree.process_frame
+	if strip != null and strip.physics_material_override != null:
+		assert_approx(strip.physics_material_override.friction, 0.95, 0.01, "FrictionSurface friction must restore to 0.95 after clearing [X mu]")
+	if block != null and block.physics_material_override != null:
+		assert_approx(block.physics_material_override.friction, 0.95, 0.01, "DestructibleBlock friction must restore to 0.95 after clearing [X mu]")
+
+	DestructibleBlock.clear_all_debris()
+	ch9.queue_free()
 	await tree.process_frame
 	await tree.physics_frame
 	PhysicsLaws.reset_to_defaults()

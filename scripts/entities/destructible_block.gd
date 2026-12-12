@@ -201,5 +201,5 @@ func _on_laws_changed() -> void:
 
 func _sync_from_laws() -> void:
 	if physics_material_override != null:
-		physics_material_override.friction = PhysicsLaws.friction
+		physics_material_override.friction = PhysicsLaws.get_effective_friction()
 		physics_material_override.bounce = PhysicsLaws.elasticity * 0.35

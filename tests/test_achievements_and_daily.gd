@@ -257,8 +257,12 @@ func _test_daily_challenge_scene_determinism(tree: SceneTree) -> void:
 	)
 	assert_eq(
 		Array(PhysicsLaws.CHAPTER_LAWS.get("daily_challenge", [])),
-		["gravity", "elasticity", "friction", "hero_mass", "wind_power"],
+		["gravity", "elasticity", "friction", "hero_mass", "magnetic_field", "wind_power"],
 		"daily_challenge laws mismatch"
+	)
+	assert_true(
+		Array(PhysicsLaws.CHAPTER_LAWS.get("daily_challenge", [])).has("magnetic_field"),
+		"daily_challenge laws must include 'magnetic_field' for variant 2 MagnetCoil + SteelBall"
 	)
 
 	var gm_script: GDScript = load("res://scripts/core/game_manager.gd") as GDScript

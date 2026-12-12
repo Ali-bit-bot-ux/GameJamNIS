@@ -54,7 +54,7 @@ func get_daily_seed_info() -> Dictionary:
 	var date_val: String = _resolve_date_str()
 	if _active_date_str != date_val:
 		_compute_seed_params(date_val)
-	var raw_laws: Array = PhysicsLaws.CHAPTER_LAWS.get("daily_challenge", ["gravity", "elasticity", "friction", "hero_mass", "wind_power"]) as Array
+	var raw_laws: Array = PhysicsLaws.CHAPTER_LAWS.get("daily_challenge", ["gravity", "elasticity", "friction", "hero_mass", "magnetic_field", "wind_power"]) as Array
 	var laws_copy: Array[String] = []
 	for item: Variant in raw_laws:
 		laws_copy.append(str(item))

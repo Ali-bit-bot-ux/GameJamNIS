@@ -724,6 +724,7 @@ func _refresh_journal() -> void:
 		return
 
 	for child: Node in _journal_rows.get_children():
+		_journal_rows.remove_child(child)
 		child.queue_free()
 
 	var title_by_id: Dictionary = {
@@ -789,6 +790,7 @@ func _refresh_journal_achievements(ach_summary: Array, unlocked_count: int, tota
 		return
 
 	for child: Node in _journal_rows.get_children():
+		_journal_rows.remove_child(child)
 		child.queue_free()
 
 	for item_var: Variant in ach_summary:
