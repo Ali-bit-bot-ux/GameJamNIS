@@ -128,5 +128,5 @@
   - *Проверка:* все скриншоты просмотрены через `read_file`, 0 консольных ошибок.
 - [x] **Шаг 32 (`research` + `game-coder`):** Независимое код-ревью (`independent-review`) по `git diff main..HEAD` и `SPEC.md`, устранение всех подтверждённых Critical/Warning замечаний, повторный прогон тестов и перепаковка Web/ZIP.
   - *Проверка:* все тесты зелёные (`0 failed`), ZIP обновлён.
-- [ ] **Шаг 33 (`game-coder`):** Закрытие `PLAN.md` и `PROGRESS.md`, финальное слияние `feature/stage7-polish-and-depth` -> `main` и контрольный прогон всех автотестов на ветке `main`.
+- [x] **Шаг 33 (`game-coder`):** Закрытие `PLAN.md` и `PROGRESS.md`, финальное слияние `feature/stage7-polish-and-depth` -> `main` и контрольный прогон всех автотестов на ветке `main`.
   - *Проверка:* 100% зелёные сьюты на `main`, чистый `git status`.
