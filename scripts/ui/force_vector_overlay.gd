@@ -34,6 +34,13 @@ var _chapter: ChapterController = null
 var _hero: HeroBall = null
 var _camera: Camera3D = null
 var _coils: Array[MagnetCoil] = []
+var _dirty: bool = true
+var _last_hero_pos: Vector3 = Vector3(999999.0, 999999.0, 999999.0)
+var _last_hero_vel: Vector3 = Vector3(999999.0, 999999.0, 999999.0)
+var _last_hero_grounded: bool = false
+var _last_hero_buoy: Vector3 = Vector3(999999.0, 999999.0, 999999.0)
+var _last_hero_wind: Vector3 = Vector3(999999.0, 999999.0, 999999.0)
+var _last_cam_pos: Vector3 = Vector3(999999.0, 999999.0, 999999.0)
 
 
 func _ready() -> void:
@@ -41,11 +48,15 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_connect_save_manager()
 	_connect_localization()
+	if not PhysicsLaws.laws_changed.is_connected(_on_laws_changed):
+		PhysicsLaws.laws_changed.connect(_on_laws_changed)
 	_sync_colorblind_from_save()
 
 
 func _exit_tree() -> void:
 	_disconnect_sandbox_signals()
+	if PhysicsLaws.laws_changed.is_connected(_on_laws_changed):
+		PhysicsLaws.laws_changed.disconnect(_on_laws_changed)
 	var save_mgr: Node = _get_save_manager()
 	if save_mgr != null and save_mgr.has_signal("settings_changed"):
 		if save_mgr.is_connected("settings_changed", _on_save_settings_changed):
@@ -57,7 +68,42 @@ func _exit_tree() -> void:
 
 
 func _process(_delta: float) -> void:
-	if _enabled and visible and _hero != null and is_instance_valid(_hero):
+	if not _enabled or not visible or _hero == null or not is_instance_valid(_hero):
+		return
+	if _has_visual_state_changed():
+		_dirty = false
+		queue_redraw()
+
+
+func _has_visual_state_changed() -> bool:
+	var h_pos: Vector3 = _hero.global_position
+	var h_vel: Vector3 = _hero.linear_velocity
+	var h_ground: bool = _hero.is_grounded()
+	var h_buoy: Vector3 = _hero.current_buoyancy_force
+	var h_wind: Vector3 = _hero.current_wind_force
+	var cam_pos: Vector3 = _camera.global_position if (_camera != null and is_instance_valid(_camera)) else Vector3.ZERO
+	if (
+		_dirty
+		or h_pos.distance_squared_to(_last_hero_pos) > 0.000001
+		or h_vel.distance_squared_to(_last_hero_vel) > 0.000001
+		or h_ground != _last_hero_grounded
+		or h_buoy.distance_squared_to(_last_hero_buoy) > 0.000001
+		or h_wind.distance_squared_to(_last_hero_wind) > 0.000001
+		or cam_pos.distance_squared_to(_last_cam_pos) > 0.000001
+	):
+		_last_hero_pos = h_pos
+		_last_hero_vel = h_vel
+		_last_hero_grounded = h_ground
+		_last_hero_buoy = h_buoy
+		_last_hero_wind = h_wind
+		_last_cam_pos = cam_pos
+		return true
+	return false
+
+
+func _on_laws_changed() -> void:
+	_dirty = true
+	if _enabled and visible:
 		queue_redraw()
 
 
@@ -80,6 +126,7 @@ func bind_chapter(controller: ChapterController) -> void:
 			if not sb.sheet_cleared.is_connected(_on_sandbox_sheet_cleared):
 				sb.sheet_cleared.connect(_on_sandbox_sheet_cleared)
 
+	_dirty = true
 	queue_redraw()
 
 
@@ -87,6 +134,7 @@ func bind_chapter(controller: ChapterController) -> void:
 func set_vectors_enabled(enabled: bool) -> void:
 	_enabled = enabled
 	visible = enabled
+	_dirty = true
 	queue_redraw()
 
 
@@ -396,6 +444,7 @@ func _sync_colorblind_from_save() -> void:
 func _on_save_settings_changed(key: String, value: Variant) -> void:
 	if key == "colorblind_mode":
 		_colorblind_mode = bool(value)
+		_dirty = true
 		queue_redraw()
 
 
@@ -419,6 +468,7 @@ func _connect_localization() -> void:
 
 
 func _on_language_changed(_lang: String) -> void:
+	_dirty = true
 	queue_redraw()
 
 

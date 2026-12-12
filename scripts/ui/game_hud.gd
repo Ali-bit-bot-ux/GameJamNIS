@@ -243,6 +243,11 @@ var _trigger_nudge_cooldown: float = 0.0
 var _updating_layout: bool = false
 var _last_layout_size: Vector2 = Vector2.ZERO
 var _modal_blocking: bool = false
+var _last_timer_second: int = -1
+var _hack_section_style: StyleBoxFlat = null
+var _hack_btn_active_styles: Dictionary = {}
+var _hack_btn_inactive_styles: Dictionary = {}
+var _hack_btn_last_active: Dictionary = {}
 
 
 func _ready() -> void:
@@ -305,7 +310,11 @@ func _exit_tree() -> void:
 
 func _process(delta: float) -> void:
 	if _chapter != null and is_instance_valid(_chapter) and _timer_label != null:
-		_timer_label.text = TextbookTheme.format_time_mm_ss(_chapter.get_elapsed_time())
+		var elapsed: float = _chapter.get_elapsed_time()
+		var whole_sec: int = int(floorf(maxf(0.0, elapsed)))
+		if whole_sec != _last_timer_second:
+			_last_timer_second = whole_sec
+			_timer_label.text = TextbookTheme.format_time_mm_ss(elapsed)
 
 	if _oob_timer > 0.0:
 		_oob_timer = maxf(0.0, _oob_timer - delta)
@@ -529,6 +538,7 @@ func bind_chapter(controller: ChapterController) -> void:
 	if _achievement_toast != null:
 		_achievement_toast.visible = false
 	_achievement_timer = 0.0
+	_last_timer_second = -1
 	_clear_hint_highlight(false)
 
 	if _chapter != null and is_instance_valid(_chapter):
@@ -537,7 +547,9 @@ func bind_chapter(controller: ChapterController) -> void:
 			_chapter_title_label.text = _resolve_chapter_title(_chapter.chapter_id, fallback_title)
 		if _timer_label != null:
 			_timer_label.visible = (_sandbox == null)
-			_timer_label.text = TextbookTheme.format_time_mm_ss(_chapter.get_elapsed_time())
+			var elapsed: float = _chapter.get_elapsed_time()
+			_last_timer_second = int(floorf(maxf(0.0, elapsed)))
+			_timer_label.text = TextbookTheme.format_time_mm_ss(elapsed)
 		_update_margin_note_text(_chapter.get_active_margin_note())
 
 		if not _chapter.margin_note_changed.is_connected(_on_margin_note_changed):
@@ -900,6 +912,10 @@ func update_responsive_layout(viewport_size: Vector2) -> void:
 
 
 func _apply_styles() -> void:
+	_hack_section_style = null
+	_hack_btn_active_styles.clear()
+	_hack_btn_inactive_styles.clear()
+	_hack_btn_last_active.clear()
 	if _top_bar_panel != null:
 		TextbookTheme.style_panel(_top_bar_panel, false, 10, 6)
 	if _chapter_title_label != null:
@@ -999,6 +1015,7 @@ func _build_law_rows() -> void:
 	_law_formula_labels.clear()
 	_law_preset_buttons.clear()
 	_hack_buttons.clear()
+	_hack_btn_last_active.clear()
 	_formula_hack_section = null
 	_hack_header_label = null
 
@@ -1841,10 +1858,9 @@ func _refresh_formula_hack_texts() -> void:
 			btn.text = _tr(str(spec["loc_key"]), str(spec["fallback"]))
 
 
-func _refresh_formula_hack_ui() -> void:
-	if _formula_hack_section != null:
-		_formula_hack_section.visible = PhysicsLaws.formula_hack_enabled
-		var sec_style := TextbookTheme.make_paper_panel_style(
+func _ensure_formula_hack_style_cache() -> void:
+	if _hack_section_style == null:
+		_hack_section_style = TextbookTheme.make_paper_panel_style(
 			Color(0.99, 0.94, 0.91, 0.95),
 			TextbookTheme.COLOR_RED_RULE,
 			2,
@@ -1852,9 +1868,30 @@ func _refresh_formula_hack_ui() -> void:
 			8,
 			6
 		)
-		_formula_hack_section.add_theme_stylebox_override("panel", sec_style)
-	if _hack_header_label != null:
-		TextbookTheme.style_label(_hack_header_label, 13, TextbookTheme.COLOR_RED_RULE)
+	if _hack_btn_active_styles.is_empty():
+		_hack_btn_active_styles = {
+			"normal": TextbookTheme.make_button_style(TextbookTheme.COLOR_RED_RULE, TextbookTheme.COLOR_BRASS_BTN, 6, 6, 4),
+			"hover": TextbookTheme.make_button_style(TextbookTheme.COLOR_RED_RULE.lightened(0.08), TextbookTheme.COLOR_BRASS_BTN, 6, 6, 4),
+			"pressed": TextbookTheme.make_button_style(TextbookTheme.COLOR_RED_RULE.darkened(0.1), TextbookTheme.COLOR_BRASS_BTN, 6, 6, 4),
+			"focus": TextbookTheme.make_button_style(TextbookTheme.COLOR_RED_RULE.lightened(0.08), TextbookTheme.COLOR_INK_BORDER, 6, 6, 4),
+		}
+	if _hack_btn_inactive_styles.is_empty():
+		_hack_btn_inactive_styles = {
+			"normal": TextbookTheme.make_button_style(TextbookTheme.COLOR_PAPER_CREAM, TextbookTheme.COLOR_INK_BORDER, 6, 6, 4),
+			"hover": TextbookTheme.make_button_style(TextbookTheme.COLOR_PAPER_HOVER, TextbookTheme.COLOR_INK_BORDER, 6, 6, 4),
+			"pressed": TextbookTheme.make_button_style(TextbookTheme.COLOR_PAPER_PRESSED, TextbookTheme.COLOR_INK_BORDER, 6, 6, 4),
+			"focus": TextbookTheme.make_button_style(TextbookTheme.COLOR_PAPER_HOVER, TextbookTheme.COLOR_RED_RULE, 6, 6, 4),
+		}
+
+
+func _refresh_formula_hack_ui() -> void:
+	_ensure_formula_hack_style_cache()
+	if _formula_hack_section != null:
+		_formula_hack_section.visible = PhysicsLaws.formula_hack_enabled
+		if _hack_section_style != null and _formula_hack_section.get_theme_stylebox("panel") != _hack_section_style:
+			_formula_hack_section.add_theme_stylebox_override("panel", _hack_section_style)
+			if _hack_header_label != null:
+				TextbookTheme.style_label(_hack_header_label, 13, TextbookTheme.COLOR_RED_RULE)
 	for spec: Dictionary in FORMULA_HACK_SPECS:
 		var hkey: String = str(spec["key"])
 		var htype: String = str(spec["type"])
@@ -1862,18 +1899,20 @@ func _refresh_formula_hack_ui() -> void:
 		if btn == null:
 			continue
 		var is_active: bool = PhysicsLaws.is_var_struck(hkey) if htype == "strike" else PhysicsLaws.is_var_swapped(hkey)
-		if is_active:
-			btn.add_theme_stylebox_override("normal", TextbookTheme.make_button_style(TextbookTheme.COLOR_RED_RULE, TextbookTheme.COLOR_BRASS_BTN, 6, 6, 4))
-			btn.add_theme_stylebox_override("hover", TextbookTheme.make_button_style(TextbookTheme.COLOR_RED_RULE.lightened(0.08), TextbookTheme.COLOR_BRASS_BTN, 6, 6, 4))
-			btn.add_theme_stylebox_override("pressed", TextbookTheme.make_button_style(TextbookTheme.COLOR_RED_RULE.darkened(0.1), TextbookTheme.COLOR_BRASS_BTN, 6, 6, 4))
-			btn.add_theme_stylebox_override("focus", TextbookTheme.make_button_style(TextbookTheme.COLOR_RED_RULE.lightened(0.08), TextbookTheme.COLOR_INK_BORDER, 6, 6, 4))
-			btn.add_theme_color_override("font_color", TextbookTheme.COLOR_PAPER_CREAM)
-			btn.add_theme_color_override("font_hover_color", TextbookTheme.COLOR_PAPER_CREAM)
-			btn.add_theme_color_override("font_pressed_color", TextbookTheme.COLOR_PAPER_CREAM)
-			btn.add_theme_color_override("font_focus_color", TextbookTheme.COLOR_PAPER_CREAM)
-			btn.add_theme_font_size_override("font_size", TextbookTheme.scaled_font(11))
-		else:
-			TextbookTheme.style_paper_button(btn, 11, 6, 4)
+		if _hack_btn_last_active.has(hkey) and bool(_hack_btn_last_active[hkey]) == is_active:
+			continue
+		_hack_btn_last_active[hkey] = is_active
+		var style_map: Dictionary = _hack_btn_active_styles if is_active else _hack_btn_inactive_styles
+		var txt_col: Color = TextbookTheme.COLOR_PAPER_CREAM if is_active else TextbookTheme.COLOR_INK_TEXT
+		btn.add_theme_stylebox_override("normal", style_map["normal"] as StyleBox)
+		btn.add_theme_stylebox_override("hover", style_map["hover"] as StyleBox)
+		btn.add_theme_stylebox_override("pressed", style_map["pressed"] as StyleBox)
+		btn.add_theme_stylebox_override("focus", style_map["focus"] as StyleBox)
+		btn.add_theme_color_override("font_color", txt_col)
+		btn.add_theme_color_override("font_hover_color", txt_col)
+		btn.add_theme_color_override("font_pressed_color", txt_col)
+		btn.add_theme_color_override("font_focus_color", txt_col)
+		btn.add_theme_font_size_override("font_size", TextbookTheme.scaled_font(11))
 
 
 func _resolve_chapter_title(chapter_id: String, fallback: String) -> String:

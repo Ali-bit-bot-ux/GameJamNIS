@@ -4,7 +4,7 @@ extends Area3D
 ## 2.5D aerodynamic wind/thermal vent applying PhysicsLaws.compute_wind_force and
 ## velocity damping to RigidBody3D bodies inside its stream.
 
-const GUST_INTERVAL_SEC: float = 0.34
+const GUST_INTERVAL_SEC: float = 0.55
 
 @export var flow_direction: Vector2 = Vector2(0.0, 1.0)
 @export var vent_area: float = 1.25

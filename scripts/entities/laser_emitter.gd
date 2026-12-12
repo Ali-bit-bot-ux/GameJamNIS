@@ -5,7 +5,7 @@ extends StaticBody3D
 
 const LASER_MAT_PATH: String = "res://resources/materials/mat_laser_ruby.tres"
 const RAY_COLLISION_MASK: int = 13 # 1 (World) | 4 (DynamicProps) | 8 (Destructible); ignores Hero (Layer 2)
-const SPARK_COOLDOWN_SEC: float = 0.25
+const SPARK_COOLDOWN_SEC: float = 0.40
 const OpticMirrorScript := preload("res://scripts/entities/optic_mirror.gd")
 const PhotoSensorGateScript := preload("res://scripts/entities/photo_sensor_gate.gd")
 
@@ -17,8 +17,11 @@ const PhotoSensorGateScript := preload("res://scripts/entities/photo_sensor_gate
 
 var _beam_points: PackedVector3Array = PackedVector3Array()
 var _beam_segments: Array[MeshInstance3D] = []
+var _shared_beam_mesh: BoxMesh = null
 var _laser_material: Material = null
 var _last_spark_sec: float = -999.0
+var _cached_vfx_manager: Node = null
+var _vfx_lookup_done: bool = false
 
 @onready var _beam_container: Node3D = get_node_or_null("BeamContainer") as Node3D
 
@@ -129,12 +132,16 @@ func _emit_laser_sparks(positions: Array[Vector3]) -> void:
 
 
 func _find_vfx_manager() -> Node:
+	if _vfx_lookup_done:
+		return _cached_vfx_manager if (_cached_vfx_manager != null and is_instance_valid(_cached_vfx_manager)) else null
+	_vfx_lookup_done = true
 	var node: Node = get_parent()
 	while node != null:
 		if node.has_method("get_vfx_manager"):
 			var vfx: Variant = node.call("get_vfx_manager")
 			if vfx is Node and is_instance_valid(vfx):
-				return vfx as Node
+				_cached_vfx_manager = vfx as Node
+				return _cached_vfx_manager
 		node = node.get_parent()
 	return null
 
@@ -169,13 +176,16 @@ func _sync_beam_meshes() -> void:
 	if _beam_container == null:
 		return
 
+	if _shared_beam_mesh == null:
+		_shared_beam_mesh = BoxMesh.new()
+		_shared_beam_mesh.size = Vector3(1.0, beam_thickness, beam_thickness)
+
 	var seg_count: int = maxi(0, _beam_points.size() - 1)
 	while _beam_segments.size() < seg_count:
 		var seg := MeshInstance3D.new()
 		seg.name = "BeamSeg_%d" % _beam_segments.size()
-		var box := BoxMesh.new()
-		box.size = Vector3(1.0, beam_thickness, beam_thickness)
-		seg.mesh = box
+		seg.mesh = _shared_beam_mesh
+		seg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if _laser_material != null:
 			seg.material_override = _laser_material
 		_beam_container.add_child(seg)
@@ -196,5 +206,4 @@ func _sync_beam_meshes() -> void:
 		seg.visible = true
 		seg.position = (lp0 + lp1) * 0.5
 		seg.rotation = Vector3(0.0, 0.0, atan2(delta.y, delta.x))
-		if seg.mesh is BoxMesh:
-			(seg.mesh as BoxMesh).size = Vector3(seg_len, beam_thickness, beam_thickness)
+		seg.scale = Vector3(seg_len, 1.0, 1.0)

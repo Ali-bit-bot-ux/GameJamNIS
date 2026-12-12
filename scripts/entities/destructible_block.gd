@@ -11,6 +11,8 @@ const CRATE_MAT_PATH: String = "res://resources/materials/mat_crate_wood.tres"
 
 static var _active_debris: Array[RigidBody3D] = []
 static var _cached_crate_mat: Material = null
+static var _cached_debris_shape: BoxShape3D = null
+static var _cached_debris_mesh: BoxMesh = null
 
 @export var break_impulse_threshold: float = 14.0
 @export var debris_count: int = 6
@@ -122,6 +124,12 @@ func _spawn_debris() -> void:
 		return
 
 	var crate_mat: Material = _get_crate_material()
+	if _cached_debris_shape == null:
+		_cached_debris_shape = BoxShape3D.new()
+		_cached_debris_shape.size = Vector3(0.28, 0.28, 0.28)
+	if _cached_debris_mesh == null:
+		_cached_debris_mesh = BoxMesh.new()
+		_cached_debris_mesh.size = Vector3(0.28, 0.28, 0.28)
 	var count: int = maxi(0, debris_count)
 	var origin: Vector3 = Vector3(global_position.x, global_position.y, 0.0)
 
@@ -138,15 +146,12 @@ func _spawn_debris() -> void:
 		chunk.axis_lock_angular_y = true
 
 		var col := CollisionShape3D.new()
-		var box_shape := BoxShape3D.new()
-		box_shape.size = Vector3(0.28, 0.28, 0.28)
-		col.shape = box_shape
+		col.shape = _cached_debris_shape
 		chunk.add_child(col)
 
 		var mesh_inst := MeshInstance3D.new()
-		var box_mesh := BoxMesh.new()
-		box_mesh.size = Vector3(0.28, 0.28, 0.28)
-		mesh_inst.mesh = box_mesh
+		mesh_inst.mesh = _cached_debris_mesh
+		mesh_inst.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if crate_mat != null:
 			mesh_inst.material_override = crate_mat
 		chunk.add_child(mesh_inst)

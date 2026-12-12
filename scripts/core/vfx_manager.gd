@@ -6,11 +6,14 @@ extends Node3D
 
 const AUTO_FREE_PADDING: float = 0.25
 const Z_PLANE_OFFSET: float = 0.14
+const MAX_ACTIVE_PARTICLES: int = 16
+const AMBIENT_PARTICLE_CAP: int = 10
 
 var _wood_box_mesh: BoxMesh = null
 var _confetti_box_mesh: BoxMesh = null
 var _dust_sphere_mesh: SphereMesh = null
 var _spark_sphere_mesh: SphereMesh = null
+var _gradient_cache: Dictionary = {}
 
 
 func _ready() -> void:
@@ -190,6 +193,8 @@ func spawn_water_splash(pos: Vector3) -> CPUParticles3D:
 
 ## Spawns ruby-gold optical sparks when a LaserEmitter beam strikes a mirror or sensor.
 func spawn_laser_spark(pos: Vector3) -> CPUParticles3D:
+	if _count_active_particles() >= AMBIENT_PARTICLE_CAP:
+		return null
 	_ensure_meshes()
 	var p := _create_base_particles(
 		"VFX_LaserSpark",
@@ -217,6 +222,8 @@ func spawn_laser_spark(pos: Vector3) -> CPUParticles3D:
 
 ## Spawns soft mint-white directional wind gust puffs inside a ThermalVent stream.
 func spawn_wind_gust(pos: Vector3, dir: Vector2 = Vector2(0.0, 1.0)) -> CPUParticles3D:
+	if _count_active_particles() >= AMBIENT_PARTICLE_CAP:
+		return null
 	_ensure_meshes()
 	var dir_n: Vector2 = dir.normalized() if dir.is_finite() and dir.length_squared() > 0.0001 else Vector2(0.0, 1.0)
 	var p := _create_base_particles(
@@ -250,12 +257,14 @@ func _create_base_particles(
 	count: int,
 	duration: float
 ) -> CPUParticles3D:
+	_enforce_particle_cap()
 	var p := CPUParticles3D.new()
 	p.name = node_name
 	p.one_shot = true
 	p.amount = maxi(1, count)
 	p.lifetime = maxf(0.1, duration)
 	p.mesh = particle_mesh
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	p.emission_sphere_radius = 0.14
 	p.damping_min = 0.4
@@ -320,15 +329,44 @@ func _make_particle_material(unshaded: bool) -> StandardMaterial3D:
 
 
 func _make_fade_gradient(start_col: Color, end_col: Color) -> Gradient:
+	var cache_key: String = "2:%s:%s" % [start_col.to_html(true), end_col.to_html(true)]
+	if _gradient_cache.has(cache_key):
+		return _gradient_cache[cache_key] as Gradient
 	var grad := Gradient.new()
 	grad.set_color(0, start_col)
 	grad.set_color(1, end_col)
+	_gradient_cache[cache_key] = grad
 	return grad
 
 
 func _make_three_stop_gradient(c0: Color, c1: Color, c2: Color) -> Gradient:
+	var cache_key: String = "3:%s:%s:%s" % [c0.to_html(true), c1.to_html(true), c2.to_html(true)]
+	if _gradient_cache.has(cache_key):
+		return _gradient_cache[cache_key] as Gradient
 	var grad := Gradient.new()
 	grad.set_color(0, c0)
 	grad.set_color(1, c2)
 	grad.add_point(0.48, c1)
+	_gradient_cache[cache_key] = grad
 	return grad
+
+
+func _count_active_particles() -> int:
+	var active: int = 0
+	for child: Node in get_children():
+		if child is CPUParticles3D and not child.is_queued_for_deletion():
+			active += 1
+	return active
+
+
+func _enforce_particle_cap() -> void:
+	while _count_active_particles() >= MAX_ACTIVE_PARTICLES:
+		var removed: bool = false
+		for child: Node in get_children():
+			if child is CPUParticles3D and not child.is_queued_for_deletion():
+				remove_child(child)
+				child.queue_free()
+				removed = true
+				break
+		if not removed:
+			break

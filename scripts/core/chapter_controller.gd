@@ -319,6 +319,10 @@ func _discover_scene_nodes(node: Node) -> void:
 		_goal = node as GoalFlag
 	if _camera == null and node is Camera3D:
 		_camera = node as Camera3D
+	if node is DirectionalLight3D:
+		var dir_light: DirectionalLight3D = node as DirectionalLight3D
+		dir_light.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		dir_light.directional_shadow_max_distance = 45.0
 	if node is CheckpointPin:
 		_checkpoints.append(node as CheckpointPin)
 	if node is DestructibleBlock:

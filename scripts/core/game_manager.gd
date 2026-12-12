@@ -65,6 +65,10 @@ var _menu_camera_base_rot: Vector3 = Vector3(-0.314159, 0.0, 0.0)
 
 
 func _ready() -> void:
+	var menu_lamp: DirectionalLight3D = get_node_or_null("MenuBackdrop3D/DeskLamp") as DirectionalLight3D
+	if menu_lamp != null:
+		menu_lamp.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+		menu_lamp.directional_shadow_max_distance = 45.0
 	_wire_ui_signals()
 	if _menu_hero != null:
 		_menu_hero_base_pos = _menu_hero.position
