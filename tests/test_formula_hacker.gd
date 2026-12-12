@@ -322,49 +322,62 @@ func _test_hud_formula_hack_section_and_layouts(tree: SceneTree) -> void:
 	ch1.queue_free()
 	await tree.process_frame
 
-	# Visible in chapter_9 if scene exists
+	# Visible in chapter_9 if scene exists (hosted in 1280x720 SubViewport so real Viewport.push_input routes clicks cleanly)
 	if ResourceLoader.exists(CHAPTER_9_SCENE_PATH):
+		var sv := SubViewport.new()
+		sv.size = Vector2i(1280, 720)
+		sv.gui_disable_input = false
+		tree.root.add_child(sv)
 		var ch9: Node3D = (load(CHAPTER_9_SCENE_PATH) as PackedScene).instantiate() as Node3D
-		tree.root.add_child(ch9)
+		sv.add_child(ch9)
+		var sv_hud: GameHUD = (load(GAME_HUD_SCENE_PATH) as PackedScene).instantiate() as GameHUD
+		sv.add_child(sv_hud)
 		await tree.process_frame
-		hud.bind_chapter(ch9 as ChapterController)
+		sv_hud.size = Vector2(1280.0, 720.0)
+		sv_hud.bind_chapter(ch9 as ChapterController)
+		sv_hud.update_responsive_layout(Vector2(1280.0, 720.0))
+		await tree.process_frame
 		await tree.process_frame
 
-		if hack_section != null:
-			assert_true(hack_section.visible, "FormulaHackSection must be visible in chapter_9")
+		var sv_hack_section: Control = sv_hud.find_child("FormulaHackSection", true, false) as Control
+		if sv_hack_section != null:
+			assert_true(sv_hack_section.visible, "FormulaHackSection must be visible in chapter_9")
+			assert_eq(sv_hack_section.get_index(), 0, "FormulaHackSection must sit at top (index 0) of LawsContainer without scrolling")
 		var btn_keys: Array[String] = ["mass_in_gravity", "gravity_uses_speed", "mass_uses_magnet", "friction_mu"]
 		for hk: String in btn_keys:
-			var hbtn: Button = hud.find_child("HackBtn_%s" % hk, true, false) as Button
+			var hbtn: Button = sv_hud.find_child("HackBtn_%s" % hk, true, false) as Button
 			assert_not_null(hbtn, "FormulaHackSection must contain button HackBtn_%s" % hk)
 			if hbtn != null:
 				assert_false(hbtn.text.is_empty(), "HackBtn_%s must have non-empty text" % hk)
 				for bad: String in FORBIDDEN_GLYPHS:
 					assert_false(hbtn.text.contains(bad), "HackBtn_%s text must not contain '%s'" % [hk, bad])
-				hbtn.pressed.emit()
-				await tree.process_frame
+				await _simulate_real_mouse_click(tree, sv, hbtn)
 		assert_true(PhysicsLaws.is_var_struck("mass_in_gravity"), "Clicking HackBtn_mass_in_gravity must strike mass_in_gravity")
 		assert_true(PhysicsLaws.is_var_swapped("gravity_uses_speed"), "Clicking HackBtn_gravity_uses_speed must swap gravity_uses_speed")
 		assert_true(PhysicsLaws.is_var_swapped("mass_uses_magnet"), "Clicking HackBtn_mass_uses_magnet must swap mass_uses_magnet")
 		assert_true(PhysicsLaws.is_var_struck("friction_mu"), "Clicking HackBtn_friction_mu must strike friction_mu")
 
 		# KEY_X toggles mass_in_gravity off in chapter_9
-		hud._unhandled_key_input(key_x)
+		sv_hud._unhandled_key_input(key_x)
 		await tree.process_frame
 		assert_false(PhysicsLaws.is_var_struck("mass_in_gravity"), "KEY_X in chapter_9 must toggle mass_in_gravity")
 
 		# Check MarginCard stays inside viewport on 1280x720 and 844x390
-		var margin_card: Control = hud.find_child("MarginCard", true, false) as Control
+		var margin_card: Control = sv_hud.find_child("MarginCard", true, false) as Control
 		assert_not_null(margin_card, "HUD must contain MarginCard")
 		if margin_card != null:
 			for vp_size: Vector2 in [Vector2(1280.0, 720.0), Vector2(844.0, 390.0)]:
-				hud.size = vp_size
-				hud.update_responsive_layout(vp_size)
+				sv.size = Vector2i(int(vp_size.x), int(vp_size.y))
+				sv_hud.size = vp_size
+				sv_hud.update_responsive_layout(vp_size)
 				await tree.process_frame
 				var rect: Rect2 = margin_card.get_global_rect()
 				assert_true(rect.position.x >= 0.0 and rect.end.x <= vp_size.x + 1.0, "MarginCard horizontal bounds must fit %s (rect=%s)" % [str(vp_size), str(rect)])
 				assert_true(rect.position.y >= 0.0 and rect.end.y <= vp_size.y + 1.0, "MarginCard vertical bounds must fit %s (rect=%s)" % [str(vp_size), str(rect)])
 
+		sv_hud.queue_free()
 		ch9.queue_free()
+		sv.queue_free()
 		await tree.process_frame
 
 	# Check MarginCard in sandbox with all 9 laws + FormulaHackSection on 1280x720 and 844x390
@@ -391,3 +404,28 @@ func _test_hud_formula_hack_section_and_layouts(tree: SceneTree) -> void:
 	await tree.process_frame
 	await tree.physics_frame
 	PhysicsLaws.reset_to_defaults()
+
+
+func _simulate_real_mouse_click(tree: SceneTree, vp: SubViewport, btn: Button) -> void:
+	var center: Vector2 = btn.get_global_rect().get_center()
+	var motion := InputEventMouseMotion.new()
+	motion.position = center
+	motion.global_position = center
+	vp.push_input(motion)
+	await tree.process_frame
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.button_mask = MOUSE_BUTTON_MASK_LEFT
+	down.pressed = true
+	down.position = center
+	down.global_position = center
+	vp.push_input(down)
+	await tree.process_frame
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.pressed = false
+	up.position = center
+	up.global_position = center
+	vp.push_input(up)
+	await tree.process_frame
+	await tree.process_frame

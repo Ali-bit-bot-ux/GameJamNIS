@@ -19,6 +19,7 @@ func run_tests(tree: SceneTree) -> void:
 	await _test_game_hud_laws_and_sandbox(tree)
 	await _test_game_hud_ghost_button_and_t_hotkey(tree)
 	await _test_game_hud_law_hotkeys(tree)
+	await _test_game_hud_preset_clicks_physical_keys_and_note_banner(tree)
 	await _test_game_hud_responsive_touch(tree)
 	await _test_force_vector_overlay(tree)
 	await _test_main_menu_cards(tree)
@@ -494,6 +495,128 @@ func _test_game_hud_law_hotkeys(tree: SceneTree) -> void:
 	await tree.process_frame
 	await tree.physics_frame
 	PhysicsLaws.reset_to_defaults()
+
+
+func _test_game_hud_preset_clicks_physical_keys_and_note_banner(tree: SceneTree) -> void:
+	var ch9_packed: PackedScene = load("res://scenes/chapters/chapter_9.tscn") as PackedScene
+	var hud_packed: PackedScene = load(GAME_HUD_SCENE_PATH) as PackedScene
+	assert_not_null(ch9_packed, "chapter_9.tscn must load for preset click test")
+	assert_not_null(hud_packed, "game_hud.tscn must load for preset click test")
+	if ch9_packed == null or hud_packed == null:
+		return
+
+	var sv := SubViewport.new()
+	sv.size = Vector2i(1280, 720)
+	sv.gui_disable_input = false
+	tree.root.add_child(sv)
+
+	var ch9: ChapterController = ch9_packed.instantiate() as ChapterController
+	var hud: GameHUD = hud_packed.instantiate() as GameHUD
+	sv.add_child(ch9)
+	sv.add_child(hud)
+	await tree.process_frame
+
+	hud.size = Vector2(1280.0, 720.0)
+	hud.bind_chapter(ch9)
+	hud.update_responsive_layout(Vector2(1280.0, 720.0))
+	await tree.process_frame
+	await tree.process_frame
+
+	# MarginNoteBanner must stay compact vertically and wide horizontally
+	var note_banner: Control = hud.find_child("MarginNoteBanner", true, false) as Control
+	assert_not_null(note_banner, "HUD must contain MarginNoteBanner")
+	if note_banner != null:
+		assert_true(note_banner.visible, "MarginNoteBanner must be visible in chapter_9")
+		assert_true(note_banner.size.x >= 400.0, "MarginNoteBanner width (%.1f) must be >= 400px" % note_banner.size.x)
+		assert_true(note_banner.size.y <= 140.0, "MarginNoteBanner height (%.1f) must be <= 140px" % note_banner.size.y)
+
+	# Real mouse press + release on Mass presets ("Ядро" and "Лёгкий") must update PhysicsLaws AND HSlider
+	var mass_row: Control = hud.find_child("Row_hero_mass", true, false) as Control
+	var laws_scroll: ScrollContainer = hud.find_child("LawsScroll", true, false) as ScrollContainer
+	var mass_slider: HSlider = _find_first_slider(mass_row)
+	var core_btn: Button = _find_button_with_text(mass_row, "Ядро")
+	var light_btn: Button = _find_button_with_text(mass_row, "Лёгкий")
+	assert_not_null(mass_slider, "Row_hero_mass must contain an HSlider")
+	assert_not_null(core_btn, "Row_hero_mass must contain 'Ядро' preset button")
+	assert_not_null(light_btn, "Row_hero_mass must contain 'Лёгкий' preset button")
+
+	if core_btn != null and mass_slider != null:
+		if laws_scroll != null:
+			laws_scroll.ensure_control_visible(core_btn)
+			await tree.process_frame
+		await _push_mouse_click(tree, sv, core_btn)
+		assert_approx(PhysicsLaws.hero_mass, 8.0, 0.05, "Real mouse click on 'Ядро' must set PhysicsLaws.hero_mass = 8.0")
+		assert_approx(mass_slider.value, 8.0, 0.05, "HSlider value must move to 8.0 after clicking 'Ядро'")
+		assert_false(core_btn.has_focus(), "'Ядро' button must release focus after click")
+
+	if light_btn != null and mass_slider != null:
+		if laws_scroll != null:
+			laws_scroll.ensure_control_visible(light_btn)
+			await tree.process_frame
+		await _push_mouse_click(tree, sv, light_btn)
+		assert_approx(PhysicsLaws.hero_mass, 0.75, 0.05, "Real mouse click on 'Лёгкий' must set PhysicsLaws.hero_mass = 0.75")
+		assert_approx(mass_slider.value, 0.75, 0.05, "HSlider value must move to 0.75 after clicking 'Лёгкий'")
+
+	# Non-Latin layout hotkeys (keycode=KEY_NONE, physical_keycode=KEY_H / KEY_4) must trigger cleanly
+	var key_4 := InputEventKey.new()
+	key_4.keycode = KEY_NONE
+	key_4.physical_keycode = KEY_4
+	key_4.pressed = true
+	hud._unhandled_key_input(key_4)
+	await tree.process_frame
+	assert_approx(PhysicsLaws.hero_mass, 9.0, 0.05, "Physical KEY_4 with KEY_NONE logical keycode must toggle hero_mass")
+
+	var key_h := InputEventKey.new()
+	key_h.keycode = KEY_NONE
+	key_h.physical_keycode = KEY_H
+	key_h.pressed = true
+	hud._unhandled_key_input(key_h)
+	await tree.process_frame
+	assert_false(hud.get_highlighted_law().is_empty(), "Physical KEY_H with KEY_NONE logical keycode must highlight active hint law")
+
+	hud.queue_free()
+	ch9.queue_free()
+	sv.queue_free()
+	await tree.process_frame
+	await tree.physics_frame
+	PhysicsLaws.reset_to_defaults()
+
+
+func _find_button_with_text(root: Node, needle: String) -> Button:
+	if root == null:
+		return null
+	if root is Button and (root as Button).text.contains(needle):
+		return root as Button
+	for child: Node in root.get_children():
+		var found: Button = _find_button_with_text(child, needle)
+		if found != null:
+			return found
+	return null
+
+
+func _push_mouse_click(tree: SceneTree, vp: SubViewport, btn: Button) -> void:
+	var center: Vector2 = btn.get_global_rect().get_center()
+	var motion := InputEventMouseMotion.new()
+	motion.position = center
+	motion.global_position = center
+	vp.push_input(motion)
+	await tree.process_frame
+	var down := InputEventMouseButton.new()
+	down.button_index = MOUSE_BUTTON_LEFT
+	down.button_mask = MOUSE_BUTTON_MASK_LEFT
+	down.pressed = true
+	down.position = center
+	down.global_position = center
+	vp.push_input(down)
+	await tree.process_frame
+	var up := InputEventMouseButton.new()
+	up.button_index = MOUSE_BUTTON_LEFT
+	up.pressed = false
+	up.position = center
+	up.global_position = center
+	vp.push_input(up)
+	await tree.process_frame
+	await tree.process_frame
 
 
 func _test_game_hud_responsive_touch(tree: SceneTree) -> void:

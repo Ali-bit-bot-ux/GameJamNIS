@@ -341,7 +341,7 @@ func _input(event: InputEvent) -> void:
 		return
 	if key_event.ctrl_pressed or key_event.alt_pressed or key_event.meta_pressed:
 		return
-	if key_event.keycode != KEY_TAB or not has_fold_controller():
+	if _effective_keycode(key_event) != KEY_TAB or not has_fold_controller():
 		return
 
 	var vp: Viewport = get_viewport()
@@ -354,6 +354,13 @@ func _input(event: InputEvent) -> void:
 	_play_ui_click()
 	if vp != null:
 		vp.set_input_as_handled()
+
+
+## Layout-independent key code: physical key when available (works with RU layout), else logical keycode.
+func _effective_keycode(key_event: InputEventKey) -> Key:
+	if key_event.physical_keycode != KEY_NONE:
+		return key_event.physical_keycode
+	return key_event.keycode
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -411,7 +418,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			return
 
 	var handled: bool = false
-	match key_event.keycode:
+	match _effective_keycode(key_event):
 		KEY_1, KEY_KP_1:
 			if PhysicsLaws.is_law_active("gravity"):
 				PhysicsLaws.gravity = 9.8 if PhysicsLaws.gravity < 0.0 else -10.0
@@ -888,6 +895,7 @@ func update_responsive_layout(viewport_size: Vector2) -> void:
 		_note_banner.offset_right = note_right
 		var note_h: float = maxf(40.0, _note_banner.get_combined_minimum_size().y)
 		_note_banner.offset_bottom = minf(height - 12.0, top_offset + note_h)
+		call_deferred("_refit_note_banner")
 	_updating_layout = was_updating
 
 
@@ -1273,6 +1281,20 @@ func _update_margin_note_text(note_text: String) -> void:
 		_note_label.text = note_text
 	if _note_banner != null:
 		_note_banner.visible = not note_text.is_empty()
+		call_deferred("_refit_note_banner")
+
+
+func _refit_note_banner() -> void:
+	if _note_banner == null or not is_instance_valid(_note_banner):
+		return
+	_note_banner.offset_bottom = _note_banner.offset_top + 40.0
+	if is_inside_tree():
+		await get_tree().process_frame
+		if _note_banner == null or not is_instance_valid(_note_banner):
+			return
+	var vh: float = _last_layout_size.y if _last_layout_size.y > 1.0 else 720.0
+	var note_h: float = maxf(40.0, _note_banner.get_combined_minimum_size().y)
+	_note_banner.offset_bottom = minf(vh - 12.0, _note_banner.offset_top + note_h)
 
 
 func _unbind_chapter_signals() -> void:
@@ -1794,6 +1816,7 @@ func _build_formula_hack_section() -> void:
 		_hack_buttons[hkey] = btn
 
 	_laws_container.add_child(section)
+	_laws_container.move_child(section, 0)
 	_formula_hack_section = section
 	_hack_header_label = header
 
@@ -2032,4 +2055,6 @@ func _on_hud_control_gui_input(event: InputEvent, ctrl: Control) -> void:
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if not mb.pressed and ctrl != null and is_instance_valid(ctrl) and ctrl.has_focus():
-			ctrl.release_focus()
+			# Must be deferred: releasing focus inside gui_input cancels BaseButton's
+			# pending press (FOCUS_EXIT) so `pressed` would never fire.
+			ctrl.call_deferred("release_focus")
