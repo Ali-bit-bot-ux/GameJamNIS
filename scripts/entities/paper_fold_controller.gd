@@ -392,7 +392,7 @@ func _play_fold_feedback() -> void:
 	if DisplayServer.get_name() != "headless":
 		var audio_mgr: Node = get_tree().root.get_node_or_null("AudioManager")
 		if audio_mgr != null and audio_mgr.has_method("play_sfx"):
-			audio_mgr.call("play_sfx", "page_turn")
+			audio_mgr.call("play_sfx", "paper_fold")
 
 	var vfx_mgr: Node = _find_vfx_manager()
 	if vfx_mgr != null and vfx_mgr.has_method("spawn_dust_puff"):

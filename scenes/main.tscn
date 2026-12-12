@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://scripts/core/game_manager.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/prefabs/book_spread.tscn" id="2"]
@@ -7,6 +7,8 @@
 [ext_resource type="PackedScene" path="res://scenes/ui/main_menu.tscn" id="5"]
 [ext_resource type="PackedScene" path="res://scenes/ui/game_hud.tscn" id="6"]
 [ext_resource type="PackedScene" path="res://scenes/ui/results_modal.tscn" id="7"]
+[ext_resource type="Material" path="res://resources/materials/mat_paper_lined.tres" id="8"]
+[ext_resource type="Material" path="res://resources/materials/mat_flag_red.tres" id="9"]
 
 [sub_resource type="Environment" id="Environment_menu"]
 background_mode = 1
@@ -14,6 +16,24 @@ background_color = Color(0.843137, 0.776471, 0.670588, 1)
 ambient_light_source = 2
 ambient_light_color = Color(0.909804, 0.862745, 0.784314, 1)
 ambient_light_energy = 0.42
+
+[sub_resource type="BoxMesh" id="BoxMesh_page_turn_sheet"]
+size = Vector3(9.6, 10.6, 0.03)
+
+[sub_resource type="BoxMesh" id="BoxMesh_page_turn_red_line"]
+size = Vector3(0.08, 10.62, 0.038)
+
+[sub_resource type="Gradient" id="Gradient_vignette"]
+offsets = PackedFloat32Array(0, 0.58, 0.86, 1)
+colors = PackedColorArray(0.28, 0.2, 0.13, 0, 0.28, 0.2, 0.13, 0, 0.26, 0.18, 0.12, 0.14, 0.2, 0.13, 0.08, 0.34)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_vignette"]
+gradient = SubResource("Gradient_vignette")
+width = 256
+height = 256
+fill = 1
+fill_from = Vector2(0.5, 0.5)
+fill_to = Vector2(1, 1)
 
 [node name="Main" type="Node"]
 script = ExtResource("1")
@@ -42,10 +62,37 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.45, 0)
 freeze = true
 freeze_mode = 1
 
+[node name="PageTurnSheet3D" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 2)
+visible = false
+
+[node name="SheetMesh" type="MeshInstance3D" parent="PageTurnSheet3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.8, 0, 0)
+mesh = SubResource("BoxMesh_page_turn_sheet")
+surface_material_override/0 = ExtResource("8")
+
+[node name="RedMarginLine" type="MeshInstance3D" parent="PageTurnSheet3D"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.1, 0, 0)
+mesh = SubResource("BoxMesh_page_turn_red_line")
+surface_material_override/0 = ExtResource("9")
+
 [node name="ChapterHost" type="Node3D" parent="."]
 
 [node name="UILayer" type="CanvasLayer" parent="."]
 layer = 10
+
+[node name="VignetteOverlay" type="TextureRect" parent="UILayer"]
+z_index = -1
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("GradientTexture2D_vignette")
+expand_mode = 1
+stretch_mode = 0
 
 [node name="ForceVectorOverlay" type="Control" parent="UILayer"]
 visible = false

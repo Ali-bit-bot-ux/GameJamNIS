@@ -9,6 +9,7 @@ const PLAYER_POOL_SIZE: int = 8
 
 const SOUND_NAMES: Array[String] = [
 	"page_turn",
+	"paper_fold",
 	"impact_wood",
 	"shatter",
 	"bounce_rubber",
@@ -17,16 +18,19 @@ const SOUND_NAMES: Array[String] = [
 	"magnet_pulse",
 	"victory",
 	"ui_click",
+	"slider_tick",
 	"out_of_bounds",
 	"water_splash",
 ]
 
 const SOUND_COOLDOWNS: Dictionary = {
+	"paper_fold": 0.14,
 	"impact_wood": 0.05,
 	"bounce_rubber": 0.06,
 	"shatter": 0.04,
 	"magnet_pulse": 0.16,
 	"ui_click": 0.03,
+	"slider_tick": 0.04,
 	"water_splash": 0.10,
 }
 
@@ -355,6 +359,7 @@ func _get_save_manager() -> Node:
 
 func _synthesize_all_clips() -> void:
 	_streams["page_turn"] = _synth_page_turn()
+	_streams["paper_fold"] = _synth_paper_fold()
 	_streams["impact_wood"] = _synth_impact_wood()
 	_streams["shatter"] = _synth_shatter()
 	_streams["bounce_rubber"] = _synth_bounce_rubber()
@@ -363,6 +368,7 @@ func _synthesize_all_clips() -> void:
 	_streams["magnet_pulse"] = _synth_magnet_pulse()
 	_streams["victory"] = _synth_victory()
 	_streams["ui_click"] = _synth_ui_click()
+	_streams["slider_tick"] = _synth_slider_tick()
 	_streams["out_of_bounds"] = _synth_out_of_bounds()
 	_streams["water_splash"] = _synth_water_splash()
 
@@ -402,6 +408,37 @@ func _synth_page_turn() -> AudioStreamWAV:
 		var flutter: float = 0.8 + 0.2 * sin(TAU * 28.0 * t)
 		var env: float = pow(sin(u * PI), 0.75) * exp(-1.6 * u)
 		buf[i] = band * env * flutter * 1.15
+	return _samples_to_wav(buf)
+
+
+func _synth_paper_fold() -> AudioStreamWAV:
+	var dur: float = 0.22
+	var n: int = int(dur * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var lp: float = 0.0
+	var hp_prev: float = 0.0
+	var phase_pop: float = 0.0
+	for i: int in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var u: float = t / dur
+		var white: float = _rng.randf_range(-1.0, 1.0)
+		var cutoff: float = lerpf(0.16, 0.56, sin(u * PI))
+		lp = lerpf(lp, white, cutoff)
+		var crisp_band: float = (lp - hp_prev * 0.62) + (white - lp) * 0.24
+		hp_prev = lp
+		var crinkle: float = 0.72 + 0.28 * sin(TAU * 46.0 * t)
+		var rustle_env: float = pow(sin(u * PI), 0.65) * exp(-1.25 * u)
+
+		var pop_wave: float = 0.0
+		var dt_pop: float = t - 0.072
+		if dt_pop >= 0.0:
+			var pop_freq: float = lerpf(265.0, 112.0, clampf(dt_pop / 0.06, 0.0, 1.0))
+			phase_pop += TAU * pop_freq / float(MIX_RATE)
+			var pop_env: float = minf(1.0, dt_pop / 0.004) * exp(-dt_pop * 46.0)
+			pop_wave = sin(phase_pop) * pop_env * 0.48 + (white - lp) * exp(-dt_pop * 85.0) * 0.34
+
+		buf[i] = crisp_band * rustle_env * crinkle * 0.92 + pop_wave
 	return _samples_to_wav(buf)
 
 
@@ -557,6 +594,31 @@ func _synth_ui_click() -> AudioStreamWAV:
 		phase += TAU * freq / float(MIX_RATE)
 		var env: float = minf(1.0, t / 0.002) * exp(-t * 68.0)
 		buf[i] = sin(phase) * env * 0.52
+	return _samples_to_wav(buf)
+
+
+func _synth_slider_tick() -> AudioStreamWAV:
+	var dur: float = 0.04
+	var n: int = int(dur * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var p_wood: float = 0.0
+	var p_edge: float = 0.0
+	var lp: float = 0.0
+	for i: int in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var u: float = t / dur
+		var freq_wood: float = 340.0 + 620.0 * exp(-t * 140.0)
+		p_wood += TAU * freq_wood / float(MIX_RATE)
+		p_edge += TAU * 1720.0 / float(MIX_RATE)
+		var attack: float = minf(1.0, t / 0.0012)
+		var tail: float = 1.0 - pow(u, 4.0)
+		var wood_tap: float = sin(p_wood) * exp(-t * 105.0) * 0.56
+		var edge_click: float = sin(p_edge) * exp(-t * 165.0) * 0.24
+		var white: float = _rng.randf_range(-1.0, 1.0)
+		lp = lerpf(lp, white, 0.35)
+		var transient: float = (white - lp) * exp(-t * 150.0) * 0.30
+		buf[i] = (wood_tap + edge_click + transient) * attack * tail
 	return _samples_to_wav(buf)
 
 

@@ -55,6 +55,24 @@ const CHAPTER_ENTRIES: Array[Dictionary] = [
 		"desc": "Законы: dt, g, e, m  |  Хроно-шлюзы и замедление времени",
 	},
 	{
+		"id": "chapter_9",
+		"node": "CardChapter9",
+		"title": "§9. Взлом Формул",
+		"desc": "Подмена переменных  |  Зачёркивание массы и трения",
+	},
+	{
+		"id": "chapter_10",
+		"node": "CardChapter10",
+		"title": "§10. Сгиб Страницы",
+		"desc": "3D-складка листа  |  Смыкание берегов и прямой лазер",
+	},
+	{
+		"id": "chapter_11",
+		"node": "CardChapter11",
+		"title": "§11. Калька-Призрак",
+		"desc": "Двойник-призрак  |  Кооператив на нефиксируемых весах",
+	},
+	{
 		"id": "sandbox",
 		"node": "CardSandbox",
 		"title": "Черновик (Свободная песочница)",
@@ -63,6 +81,7 @@ const CHAPTER_ENTRIES: Array[Dictionary] = [
 ]
 
 const JOURNAL_CHAPTER_IDS: Array[String] = [
+	"chapter_0",
 	"chapter_1",
 	"chapter_2",
 	"chapter_3",
@@ -71,6 +90,9 @@ const JOURNAL_CHAPTER_IDS: Array[String] = [
 	"chapter_6",
 	"chapter_7",
 	"chapter_8",
+	"chapter_9",
+	"chapter_10",
+	"chapter_11",
 ]
 
 @onready var _cover_panel: PanelContainer = $ScrollContainer/CenterMargin/CoverPanel
@@ -84,6 +106,10 @@ const JOURNAL_CHAPTER_IDS: Array[String] = [
 @onready var _touch_btn: Button = $ScrollContainer/CenterMargin/CoverPanel/VBox/SettingsRow/TouchModeButton
 @onready var _journal_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/SettingsRow/JournalButton") as Button
 @onready var _settings_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/SettingsRow/SettingsButton") as Button
+@onready var _language_quick_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/SettingsRow/LanguageQuickButton") as Button
+@onready var _scroll_container: ScrollContainer = get_node_or_null("ScrollContainer") as ScrollContainer
+@onready var _journal_scroll: ScrollContainer = get_node_or_null("JournalOverlay/JournalCenter/JournalPanel/JournalVBox/JournalScroll") as ScrollContainer
+@onready var _settings_scroll: ScrollContainer = get_node_or_null("SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll") as ScrollContainer
 @onready var _prologue_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/PrologueRow/PrologueButton") as Button
 @onready var _daily_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/PrologueRow/DailyChallengeButton") as Button
 
@@ -125,6 +151,7 @@ func _ready() -> void:
 	_apply_styles()
 	_wire_cards()
 	_wire_settings()
+	_setup_gamepad_focus()
 	refresh_from_save()
 
 	var save_mgr: Node = _get_save_manager()
@@ -139,6 +166,45 @@ func _ready() -> void:
 
 	resized.connect(_update_grid_columns)
 	_update_grid_columns()
+	if is_visible_in_tree():
+		call_deferred("grab_initial_focus")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible or event == null or not event.is_pressed() or event.is_echo():
+		return
+	if event.is_action_pressed("ui_cancel"):
+		var vp: Viewport = get_viewport()
+		if is_journal_open():
+			close_journal()
+			if vp != null:
+				vp.set_input_as_handled()
+		elif is_settings_open():
+			close_settings()
+			if vp != null:
+				vp.set_input_as_handled()
+
+
+## Moves focus to the primary control of the active menu layer for gamepad D-Pad navigation.
+func grab_initial_focus() -> void:
+	if not is_inside_tree() or not is_visible_in_tree():
+		return
+	if is_journal_open() and _journal_close_btn != null:
+		_journal_close_btn.grab_focus()
+		return
+	if is_settings_open() and _settings_close_btn != null:
+		_settings_close_btn.grab_focus()
+		return
+	if _prologue_btn != null and _prologue_btn.visible:
+		_prologue_btn.grab_focus()
+		return
+	for entry: Dictionary in CHAPTER_ENTRIES:
+		var cid: String = str(entry["id"])
+		var refs: Dictionary = _card_refs.get(cid, {}) as Dictionary
+		var open_btn: Button = refs.get("button") as Button
+		if open_btn != null and open_btn.visible:
+			open_btn.grab_focus()
+			return
 
 
 func _exit_tree() -> void:
@@ -166,6 +232,8 @@ func open_journal() -> void:
 	_refresh_journal()
 	if _journal_overlay != null:
 		_journal_overlay.visible = true
+	if is_visible_in_tree():
+		call_deferred("grab_initial_focus")
 
 
 ## Switches the active Journal tab ("grades" or "achievements") and refreshes contents.
@@ -183,6 +251,8 @@ func get_journal_tab() -> String:
 func close_journal() -> void:
 	if _journal_overlay != null:
 		_journal_overlay.visible = false
+	if is_visible_in_tree():
+		call_deferred("grab_initial_focus")
 
 
 ## Returns true if the "Дневник оценок" overlay is currently visible.
@@ -196,6 +266,8 @@ func open_settings() -> void:
 	refresh_from_save()
 	if _settings_overlay != null:
 		_settings_overlay.visible = true
+	if is_visible_in_tree():
+		call_deferred("grab_initial_focus")
 
 
 ## Closes the Settings overlay and hides any pending reset confirmation.
@@ -203,6 +275,8 @@ func close_settings() -> void:
 	cancel_reset_progress()
 	if _settings_overlay != null:
 		_settings_overlay.visible = false
+	if is_visible_in_tree():
+		call_deferred("grab_initial_focus")
 
 
 ## Returns true if the Settings overlay is currently visible.
@@ -348,6 +422,9 @@ func refresh_from_save() -> void:
 		_journal_btn.text = _tr("menu.journal", "Дневник")
 	if _settings_btn != null:
 		_settings_btn.text = _tr("menu.settings", "Настройки")
+	if _language_quick_btn != null:
+		var active_lang: String = _get_active_language()
+		_language_quick_btn.text = _tr("menu.lang_en", "Lang: EN") if active_lang == "en" else _tr("menu.lang_ru", "Язык: RU")
 	if _journal_title_label != null:
 		_journal_title_label.text = _tr("journal.title", "Дневник оценок")
 	if _journal_close_btn != null:
@@ -408,6 +485,8 @@ func _apply_styles() -> void:
 		TextbookTheme.style_button(_journal_btn, 13, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 14, 6)
 	if _settings_btn != null:
 		TextbookTheme.style_paper_button(_settings_btn, 13, 12, 6)
+	if _language_quick_btn != null:
+		TextbookTheme.style_paper_button(_language_quick_btn, 13, 12, 6)
 
 	if _journal_panel != null:
 		TextbookTheme.style_panel(_journal_panel, true, 16, 12)
@@ -528,6 +607,8 @@ func _wire_settings() -> void:
 		_colorblind_btn.pressed.connect(_on_colorblind_pressed)
 	if _language_btn != null and not _language_btn.pressed.is_connected(_on_language_pressed):
 		_language_btn.pressed.connect(_on_language_pressed)
+	if _language_quick_btn != null and not _language_quick_btn.pressed.is_connected(_on_language_pressed):
+		_language_quick_btn.pressed.connect(_on_language_pressed)
 	if _reset_progress_btn != null and not _reset_progress_btn.pressed.is_connected(_on_reset_progress_pressed):
 		_reset_progress_btn.pressed.connect(_on_reset_progress_pressed)
 	if _confirm_yes_btn != null and not _confirm_yes_btn.pressed.is_connected(_on_confirm_reset_yes_pressed):
@@ -645,7 +726,9 @@ func _refresh_journal() -> void:
 	for child: Node in _journal_rows.get_children():
 		child.queue_free()
 
-	var title_by_id: Dictionary = {}
+	var title_by_id: Dictionary = {
+		"chapter_0": _tr("chapter_0.title", "§0. Как читать поля"),
+	}
 	for entry_meta: Dictionary in CHAPTER_ENTRIES:
 		var entry_id: String = str(entry_meta["id"])
 		title_by_id[entry_id] = _tr("%s.title" % entry_id, str(entry_meta["title"]))
@@ -881,6 +964,7 @@ func _on_confirm_reset_no_pressed() -> void:
 func _refresh_prologue_button(completed: bool) -> void:
 	if _prologue_btn == null:
 		return
+	_prologue_btn.tooltip_text = _tr("chapter_0.title", "§0. Как читать поля")
 	if completed:
 		_prologue_btn.text = _tr("menu.prologue", "§0. Пролог")
 		TextbookTheme.style_paper_button(_prologue_btn, 13, 14, 6)
@@ -992,6 +1076,58 @@ func _get_audio_manager() -> Node:
 	if not is_inside_tree() or get_tree() == null:
 		return null
 	return get_tree().root.get_node_or_null("AudioManager")
+
+
+func _setup_gamepad_focus() -> void:
+	for scroll_ctrl: ScrollContainer in [_scroll_container, _journal_scroll, _settings_scroll]:
+		if scroll_ctrl != null:
+			scroll_ctrl.follow_focus = true
+
+	var focus_controls: Array[Control] = [
+		_prologue_btn,
+		_daily_btn,
+		_mute_btn,
+		_music_btn,
+		_vectors_btn,
+		_touch_btn,
+		_language_quick_btn,
+		_journal_btn,
+		_settings_btn,
+		_journal_close_btn,
+		_tab_grades_btn,
+		_tab_achievements_btn,
+		_settings_close_btn,
+		_music_vol_slider,
+		_sfx_vol_slider,
+		_large_font_btn,
+		_colorblind_btn,
+		_language_btn,
+		_reset_progress_btn,
+		_confirm_yes_btn,
+		_confirm_no_btn,
+	]
+	for ctrl: Control in focus_controls:
+		if ctrl != null:
+			ctrl.focus_mode = Control.FOCUS_ALL
+
+	for cid: String in _card_refs.keys():
+		var refs: Dictionary = _card_refs[cid] as Dictionary
+		var card: PanelContainer = refs.get("card") as PanelContainer
+		var open_btn: Button = refs.get("button") as Button
+		if card != null:
+			card.focus_mode = Control.FOCUS_NONE
+		if open_btn != null:
+			open_btn.focus_mode = Control.FOCUS_ALL
+
+
+func _get_active_language() -> String:
+	var loc: Node = _get_localization()
+	if loc != null and loc.has_method("get_language"):
+		return str(loc.call("get_language")).strip_edges().to_lower()
+	var save_mgr: Node = _get_save_manager()
+	if save_mgr != null and save_mgr.has_method("get_setting"):
+		return str(save_mgr.call("get_setting", "language", "ru")).strip_edges().to_lower()
+	return "ru"
 
 
 func _play_ui_click() -> void:

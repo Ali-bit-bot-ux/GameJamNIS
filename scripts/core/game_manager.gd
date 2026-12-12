@@ -36,13 +36,15 @@ const NEXT_CHAPTER_MAP: Dictionary = {
 	"chapter_11": "sandbox",
 }
 
-const PAGE_TURN_DURATION: float = 0.26
+const PAGE_TURN_DURATION: float = 0.34
 
 @onready var _menu_backdrop: Node3D = $MenuBackdrop3D
 @onready var _menu_camera: Camera3D = $MenuBackdrop3D/MenuCamera
 @onready var _menu_hero: Node3D = $MenuBackdrop3D/MenuHeroBall
+@onready var _page_turn_sheet: Node3D = get_node_or_null("PageTurnSheet3D") as Node3D
 @onready var _chapter_host: Node3D = $ChapterHost
 
+@onready var _vignette_overlay: TextureRect = get_node_or_null("UILayer/VignetteOverlay") as TextureRect
 @onready var _vector_overlay: ForceVectorOverlay = $UILayer/ForceVectorOverlay
 @onready var _main_menu: MainMenuUI = $UILayer/MainMenu
 @onready var _hud: GameHUD = $UILayer/GameHUD
@@ -53,14 +55,32 @@ var _current_chapter: ChapterController = null
 var _current_chapter_id: String = ""
 var _in_menu: bool = true
 var _page_turn_tween: Tween = null
+var _page_turn_3d_tween: Tween = null
+var _page_turning: bool = false
+var _page_turn_base_pitch: float = 0.0
+var _menu_time: float = 0.0
+var _menu_hero_base_pos: Vector3 = Vector3(0.0, 0.45, 0.0)
+var _menu_camera_base_pos: Vector3 = Vector3(0.0, 5.4, 16.5)
+var _menu_camera_base_rot: Vector3 = Vector3(-0.314159, 0.0, 0.0)
 
 
 func _ready() -> void:
 	_wire_ui_signals()
-	if _menu_hero is RigidBody3D:
-		var rb: RigidBody3D = _menu_hero as RigidBody3D
-		rb.freeze = true
-		rb.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	if _menu_hero != null:
+		_menu_hero_base_pos = _menu_hero.position
+		if _menu_hero is RigidBody3D:
+			var rb: RigidBody3D = _menu_hero as RigidBody3D
+			rb.freeze = true
+			rb.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	if _menu_camera != null:
+		_menu_camera_base_pos = _menu_camera.position
+		_menu_camera_base_rot = _menu_camera.rotation
+	if _page_turn_sheet != null:
+		_page_turn_sheet.visible = false
+		_page_turn_sheet.rotation = Vector3.ZERO
+	if _vignette_overlay != null:
+		_vignette_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_vignette_overlay.z_index = -1
 
 	_show_menu_state()
 
@@ -73,13 +93,52 @@ func _exit_tree() -> void:
 
 
 func _process(delta: float) -> void:
-	if _in_menu and _menu_hero != null and is_instance_valid(_menu_hero):
-		_menu_hero.rotate_y(delta * 0.65)
+	if _in_menu:
+		_menu_time += delta
+		if _menu_hero != null and is_instance_valid(_menu_hero):
+			_menu_hero.rotate_y(delta * 0.65)
+			_menu_hero.position = Vector3(
+				_menu_hero_base_pos.x + sin(_menu_time * 0.95) * 1.45,
+				_menu_hero_base_pos.y + absf(sin(_menu_time * 2.1)) * 0.85,
+				_menu_hero_base_pos.z + cos(_menu_time * 1.05) * 0.22
+			)
+			_menu_hero.rotation.z = sin(_menu_time * 1.35) * 0.14
+		if _menu_camera != null and is_instance_valid(_menu_camera):
+			_menu_camera.position = Vector3(
+				_menu_camera_base_pos.x + sin(_menu_time * 0.38) * 0.26,
+				_menu_camera_base_pos.y + sin(_menu_time * 0.55) * 0.12,
+				_menu_camera_base_pos.z + cos(_menu_time * 0.32) * 0.16
+			)
+			_menu_camera.rotation = Vector3(
+				_menu_camera_base_rot.x,
+				_menu_camera_base_rot.y + sin(_menu_time * 0.38) * -0.012,
+				_menu_camera_base_rot.z
+			)
 
 	if not _in_menu and InputMap.has_action("toggle_vectors") and Input.is_action_just_pressed("toggle_vectors"):
 		_toggle_vectors_global()
 	if not _in_menu and InputMap.has_action("restart_level") and Input.is_action_just_pressed("restart_level"):
 		restart_current_chapter()
+	if InputMap.has_action("gamepad_menu") and Input.is_action_just_pressed("gamepad_menu"):
+		handle_gamepad_menu_action()
+
+
+## Handles gamepad Start/Menu action: returns to Contents from a chapter or closes open menu modals.
+func handle_gamepad_menu_action() -> void:
+	_play_ui_click()
+	if _in_menu:
+		if _main_menu != null:
+			if _main_menu.is_journal_open():
+				_main_menu.close_journal()
+			elif _main_menu.is_settings_open():
+				_main_menu.close_settings()
+			elif _main_menu.has_method("grab_initial_focus"):
+				_main_menu.call("grab_initial_focus")
+		return
+
+	if _results_modal != null and _results_modal.visible:
+		_results_modal.hide_modal()
+	return_to_menu()
 
 
 ## Instantiates and activates the requested chapter or sandbox scene.
@@ -185,6 +244,50 @@ func get_vector_overlay() -> ForceVectorOverlay:
 	return _vector_overlay
 
 
+## Returns true while a 3D page-turn transition is actively animating.
+func is_page_turning() -> bool:
+	return _page_turning
+
+
+## Returns the 3D turning page node (PageTurnSheet3D), or null if unavailable.
+func get_page_turn_sheet() -> Node3D:
+	if _page_turn_sheet != null and is_instance_valid(_page_turn_sheet):
+		return _page_turn_sheet
+	return null
+
+
+## Plays the 3D right-to-left page flip animation around the book spine.
+func play_page_turn_3d() -> void:
+	if _page_turn_sheet == null or not is_instance_valid(_page_turn_sheet) or not is_inside_tree():
+		return
+	_kill_page_turn_3d_tween()
+
+	var cam: Camera3D = null
+	if get_viewport() != null:
+		cam = get_viewport().get_camera_3d()
+
+	if cam != null and is_instance_valid(cam):
+		var forward: Vector3 = -cam.global_transform.basis.z
+		_page_turn_sheet.global_position = cam.global_position + forward * 14.0
+		_page_turn_base_pitch = cam.global_rotation.x
+	else:
+		_page_turn_sheet.position = Vector3(0.0, 5.0, 2.0)
+		_page_turn_base_pitch = 0.0
+
+	_page_turning = true
+	_page_turn_sheet.visible = true
+	_apply_page_turn_3d_progress(0.0)
+
+	_page_turn_3d_tween = create_tween()
+	_page_turn_3d_tween.tween_method(
+		_apply_page_turn_3d_progress,
+		0.0,
+		1.0,
+		PAGE_TURN_DURATION
+	).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	_page_turn_3d_tween.tween_callback(_finish_page_turn_3d)
+
+
 func _show_menu_state() -> void:
 	_in_menu = true
 	if _menu_backdrop != null:
@@ -202,6 +305,8 @@ func _show_menu_state() -> void:
 	if _main_menu != null:
 		_main_menu.visible = true
 		_main_menu.refresh_from_save()
+		if _main_menu.has_method("grab_initial_focus"):
+			_main_menu.call_deferred("grab_initial_focus")
 
 
 func _unload_current_chapter() -> void:
@@ -316,15 +421,34 @@ func _play_page_turn_transition() -> void:
 	var audio_mgr: Node = _get_audio_manager()
 	if audio_mgr != null and audio_mgr.has_method("play_sfx"):
 		audio_mgr.call("play_sfx", "page_turn")
-	if _page_turn_overlay == null or not is_inside_tree():
+	if not is_inside_tree():
 		return
 	_kill_page_turn_tween()
+	play_page_turn_3d()
+	if _page_turn_overlay == null:
+		return
 	_page_turn_overlay.visible = true
 	_page_turn_overlay.color = TextbookTheme.COLOR_PAPER_CREAM
-	_page_turn_overlay.modulate = Color(1.0, 1.0, 1.0, 0.92)
+	_page_turn_overlay.modulate = Color(1.0, 1.0, 1.0, 0.48)
 	_page_turn_tween = create_tween()
 	_page_turn_tween.tween_property(_page_turn_overlay, "modulate:a", 0.0, PAGE_TURN_DURATION).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_page_turn_tween.tween_callback(_hide_page_turn_overlay)
+
+
+func _apply_page_turn_3d_progress(progress: float) -> void:
+	if _page_turn_sheet == null or not is_instance_valid(_page_turn_sheet):
+		return
+	var u: float = clampf(progress, 0.0, 1.0)
+	var angle_y: float = lerpf(0.0, -PI, u)
+	var arc_z: float = sin(u * PI) * 0.14
+	_page_turn_sheet.rotation = Vector3(_page_turn_base_pitch, angle_y, arc_z)
+
+
+func _finish_page_turn_3d() -> void:
+	_page_turning = false
+	if _page_turn_sheet != null and is_instance_valid(_page_turn_sheet):
+		_page_turn_sheet.visible = false
+		_page_turn_sheet.rotation = Vector3.ZERO
 
 
 func _hide_page_turn_overlay() -> void:
@@ -332,10 +456,19 @@ func _hide_page_turn_overlay() -> void:
 		_page_turn_overlay.visible = false
 
 
+func _kill_page_turn_3d_tween() -> void:
+	if _page_turn_3d_tween != null and _page_turn_3d_tween.is_valid():
+		_page_turn_3d_tween.kill()
+	_page_turn_3d_tween = null
+	_finish_page_turn_3d()
+
+
 func _kill_page_turn_tween() -> void:
 	if _page_turn_tween != null and _page_turn_tween.is_valid():
 		_page_turn_tween.kill()
 	_page_turn_tween = null
+	_hide_page_turn_overlay()
+	_kill_page_turn_3d_tween()
 
 
 func _get_show_vectors_setting() -> bool:

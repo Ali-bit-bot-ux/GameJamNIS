@@ -172,6 +172,8 @@ func stop_recording_and_play(auto_play: bool = true) -> bool:
 
 	if auto_play:
 		return _start_playback()
+	if _hero != null and is_instance_valid(_hero):
+		_play_feedback(_hero.global_position, 0.65)
 	return true
 
 
@@ -389,7 +391,7 @@ func _play_feedback(world_pos: Vector3, scale_factor: float) -> void:
 		return
 	var audio_mgr: Node = get_tree().root.get_node_or_null("AudioManager")
 	if audio_mgr != null and audio_mgr.has_method("play_sfx"):
-		audio_mgr.call("play_sfx", "page_turn")
+		audio_mgr.call("play_sfx", "paper_fold")
 	var vfx_mgr: Node = _find_vfx_manager()
 	if vfx_mgr != null and vfx_mgr.has_method("spawn_dust_puff"):
 		vfx_mgr.call("spawn_dust_puff", world_pos, scale_factor)

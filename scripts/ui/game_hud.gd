@@ -236,6 +236,10 @@ var _right_held: bool = false
 var _controls_hint: PanelContainer = null
 var _controls_hint_label: Label = null
 var _preset_cycle_idx: int = 0
+var _selected_gamepad_law: String = ""
+var _gamepad_preset_indices: Dictionary = {}
+var _hack_cycle_idx: int = 0
+var _trigger_nudge_cooldown: float = 0.0
 var _updating_layout: bool = false
 var _last_layout_size: Vector2 = Vector2.ZERO
 
@@ -324,9 +328,21 @@ func _process(delta: float) -> void:
 		if _hint_timer <= 0.0:
 			_clear_hint_highlight(true)
 
+	if visible and _chapter != null and is_instance_valid(_chapter):
+		_process_gamepad_triggers(delta)
+
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible or _sandbox == null or not is_instance_valid(_sandbox):
+	if not visible:
+		return
+
+	if _handle_gamepad_input(event):
+		var vp: Viewport = get_viewport()
+		if vp != null:
+			vp.set_input_as_handled()
+		return
+
+	if _sandbox == null or not is_instance_valid(_sandbox):
 		return
 
 	var pointer_pos: Vector2 = Vector2.ZERO
@@ -463,6 +479,10 @@ func bind_chapter(controller: ChapterController) -> void:
 	_hero = controller.get_hero() if controller != null and is_instance_valid(controller) else null
 	_left_held = false
 	_right_held = false
+	_selected_gamepad_law = ""
+	_gamepad_preset_indices.clear()
+	_hack_cycle_idx = 0
+	_trigger_nudge_cooldown = 0.0
 	_push_touch_move()
 
 	if _oob_toast != null:
@@ -580,6 +600,107 @@ func trigger_hint() -> void:
 	_update_margin_note_text(hint_text)
 	_refresh_law_row_highlights()
 	update_responsive_layout(_get_effective_layout_size())
+
+
+## Alias for trigger_hint(), toggling the contextual hint banner and law highlight.
+func toggle_hint() -> void:
+	trigger_hint()
+
+
+## Selects an active law for gamepad preset cycling and trigger nudging.
+func select_gamepad_law(law_id: String) -> bool:
+	if law_id.is_empty() or not PhysicsLaws.is_law_active(law_id):
+		return false
+	_selected_gamepad_law = law_id
+	return true
+
+
+## Returns the currently targeted active law ID for gamepad preset/slider control.
+func get_selected_gamepad_law() -> String:
+	return _resolve_gamepad_law_id()
+
+
+## Cycles presets of the selected (or first) active law forward or backward and plays slider_tick.
+func cycle_active_law_preset(direction: int = 1) -> bool:
+	var law_id: String = _resolve_gamepad_law_id()
+	var spec: Dictionary = _find_law_spec(law_id)
+	if spec.is_empty():
+		return false
+	var presets: Array = spec.get("presets", []) as Array
+	if presets.is_empty():
+		return false
+
+	var cur_val: float = float(PhysicsLaws.get(law_id))
+	var step_tol: float = maxf(0.05, float(spec.get("step", 0.1)) * 0.6)
+	var step_dir: int = 1 if direction >= 0 else -1
+	var matched_preset: bool = false
+	var cur_idx: int = -1 if step_dir > 0 else 0
+	for i: int in range(presets.size()):
+		var pdict: Dictionary = presets[i] as Dictionary
+		if absf(float(pdict.get("value", 0.0)) - cur_val) <= step_tol:
+			cur_idx = i
+			matched_preset = true
+			break
+	if not matched_preset and _gamepad_preset_indices.has(law_id):
+		cur_idx = int(_gamepad_preset_indices[law_id])
+
+	var next_idx: int = posmod(cur_idx + step_dir, presets.size())
+	var next_val: float = float((presets[next_idx] as Dictionary).get("value", cur_val))
+	_selected_gamepad_law = law_id
+	_gamepad_preset_indices[law_id] = next_idx
+	PhysicsLaws.set(law_id, next_val)
+	_play_slider_tick()
+	return true
+
+
+## Nudges an active physics law slider value by delta (clamped to spec bounds) and plays slider_tick.
+func nudge_law_value(law_id: String, delta: float) -> bool:
+	var target_law: String = law_id if not law_id.is_empty() else _resolve_gamepad_law_id()
+	if target_law.is_empty() or not PhysicsLaws.is_law_active(target_law):
+		return false
+	var spec: Dictionary = _find_law_spec(target_law)
+	if spec.is_empty():
+		return false
+	var min_v: float = float(spec.get("min", 0.0))
+	var max_v: float = float(spec.get("max", 1.0))
+	var cur_v: float = float(PhysicsLaws.get(target_law))
+	var next_v: float = clampf(cur_v + delta, min_v, max_v)
+	_selected_gamepad_law = target_law
+	PhysicsLaws.set(target_law, next_v)
+	_play_slider_tick()
+	return true
+
+
+## Triggers the bound chapter's special mechanic (PaperFold / TracingGhost / Sandbox focus / FormulaHack).
+func trigger_chapter_special_action() -> String:
+	if _fold_controller != null and is_instance_valid(_fold_controller):
+		_fold_controller.toggle_fold()
+		_play_ui_click()
+		return "paper_fold"
+	if _ghost_controller != null and is_instance_valid(_ghost_controller):
+		_ghost_controller.toggle_ghost()
+		_play_ui_click()
+		return "tracing_ghost"
+	if _sandbox != null and is_instance_valid(_sandbox):
+		var target_btn: Button = _catalog_buttons.get(_sandbox.selected_item_id, null) as Button
+		if target_btn == null and not _catalog_buttons.is_empty():
+			target_btn = _catalog_buttons.values()[0] as Button
+		if target_btn != null and target_btn.visible:
+			target_btn.grab_focus()
+		_play_ui_click()
+		return "sandbox_focus"
+	if PhysicsLaws.formula_hack_enabled and not FORMULA_HACK_SPECS.is_empty():
+		var spec: Dictionary = FORMULA_HACK_SPECS[_hack_cycle_idx % FORMULA_HACK_SPECS.size()]
+		_hack_cycle_idx = (_hack_cycle_idx + 1) % FORMULA_HACK_SPECS.size()
+		var hkey: String = str(spec["key"])
+		var htype: String = str(spec["type"])
+		if htype == "strike":
+			PhysicsLaws.toggle_strike_var(hkey)
+		else:
+			PhysicsLaws.toggle_swap_var(hkey)
+		_play_ui_click()
+		return "formula_hack"
+	return ""
 
 
 ## Returns the TouchControls container node.
@@ -1167,6 +1288,8 @@ func _is_point_over_blocking_ui(screen_pos: Vector2) -> bool:
 func _on_law_slider_changed(new_val: float, law_name: String) -> void:
 	if _syncing_ui:
 		return
+	_selected_gamepad_law = law_name
+	_play_slider_tick()
 	PhysicsLaws.set(law_name, new_val)
 	var lbl: Label = _law_formula_labels.get(law_name, null) as Label
 	if lbl != null:
@@ -1175,7 +1298,8 @@ func _on_law_slider_changed(new_val: float, law_name: String) -> void:
 
 
 func _on_preset_pressed(law_name: String, val: float) -> void:
-	_play_ui_click()
+	_selected_gamepad_law = law_name
+	_play_slider_tick()
 	PhysicsLaws.set(law_name, val)
 
 
@@ -1782,3 +1906,69 @@ func _play_ui_click() -> void:
 	var audio_mgr: Node = _get_audio_manager()
 	if audio_mgr != null and audio_mgr.has_method("play_sfx"):
 		audio_mgr.call("play_sfx", "ui_click")
+
+
+func _play_slider_tick() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var audio_mgr: Node = _get_audio_manager()
+	if audio_mgr != null and audio_mgr.has_method("play_sfx"):
+		audio_mgr.call("play_sfx", "slider_tick")
+
+
+func _resolve_gamepad_law_id() -> String:
+	if not _selected_gamepad_law.is_empty() and PhysicsLaws.is_law_active(_selected_gamepad_law):
+		return _selected_gamepad_law
+	if not _highlighted_law.is_empty() and PhysicsLaws.is_law_active(_highlighted_law):
+		return _highlighted_law
+	if PhysicsLaws.active_laws.is_empty():
+		return ""
+	return str(PhysicsLaws.active_laws[0])
+
+
+func _find_law_spec(law_id: String) -> Dictionary:
+	if law_id.is_empty():
+		return {}
+	for spec: Dictionary in LAW_SPECS:
+		if str(spec.get("name", "")) == law_id:
+			return spec
+	return {}
+
+
+func _handle_gamepad_input(event: InputEvent) -> bool:
+	if event == null or not event.is_pressed() or event.is_echo():
+		return false
+	if InputMap.has_action("gamepad_next_preset") and event.is_action_pressed("gamepad_next_preset"):
+		return cycle_active_law_preset(1)
+	if InputMap.has_action("gamepad_prev_preset") and event.is_action_pressed("gamepad_prev_preset"):
+		return cycle_active_law_preset(-1)
+	if InputMap.has_action("gamepad_action") and event.is_action_pressed("gamepad_action"):
+		return not trigger_chapter_special_action().is_empty()
+	if InputMap.has_action("gamepad_hint") and event.is_action_pressed("gamepad_hint"):
+		toggle_hint()
+		_play_ui_click()
+		return true
+	return false
+
+
+func _process_gamepad_triggers(delta: float) -> void:
+	if _trigger_nudge_cooldown > 0.0:
+		_trigger_nudge_cooldown = maxf(0.0, _trigger_nudge_cooldown - delta)
+	var pads: Array[int] = Input.get_connected_joypads()
+	if pads.is_empty():
+		return
+	var net_trigger: float = 0.0
+	for pad_id: int in pads:
+		var rt: float = Input.get_joy_axis(pad_id, JOY_AXIS_TRIGGER_RIGHT)
+		var lt: float = Input.get_joy_axis(pad_id, JOY_AXIS_TRIGGER_LEFT)
+		if absf(rt - lt) > absf(net_trigger):
+			net_trigger = rt - lt
+	if absf(net_trigger) <= 0.25 or _trigger_nudge_cooldown > 0.0:
+		return
+	var law_id: String = _resolve_gamepad_law_id()
+	var spec: Dictionary = _find_law_spec(law_id)
+	if spec.is_empty():
+		return
+	var step_val: float = maxf(0.02, float(spec.get("step", 0.1)))
+	nudge_law_value(law_id, signf(net_trigger) * step_val)
+	_trigger_nudge_cooldown = 0.07

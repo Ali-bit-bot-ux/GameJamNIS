@@ -87,16 +87,16 @@ func _test_save_manager(tree: SceneTree) -> void:
 
 	save_mgr.call("record_chapter_result", "chapter_2", 28.0, 2, 5, false)
 	if save_mgr.has_method("get_journal_summary"):
-		var ch_list: Array[String] = ["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8"]
+		var ch_list: Array[String] = ["chapter_0", "chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "chapter_9", "chapter_10", "chapter_11"]
 		var summary: Dictionary = save_mgr.call("get_journal_summary", ch_list)
 		assert_eq(int(summary.get("completed_count", -1)), 2, "Journal summary completed_count must be 2")
-		assert_eq(int(summary.get("total_count", -1)), 8, "Journal summary total_count must be 8")
+		assert_eq(int(summary.get("total_count", -1)), 12, "Journal summary total_count must be 12")
 		assert_eq(int(summary.get("total_stars", -1)), 5, "Journal summary total_stars must be 5 (3 + 2)")
-		assert_eq(int(summary.get("max_stars", -1)), 24, "Journal summary max_stars must be 24")
+		assert_eq(int(summary.get("max_stars", -1)), 36, "Journal summary max_stars must be 36")
 		assert_eq(int(summary.get("flawless_count", -1)), 1, "Journal summary flawless_count must be 1")
 		assert_approx(float(summary.get("average_grade", 0.0)), 4.5, 0.01, "Journal summary average_grade must be 4.5 (5+ counts as 5.0)")
 		var entries: Array = summary.get("entries", []) as Array
-		assert_eq(entries.size(), 8, "Journal summary entries must have 8 items")
+		assert_eq(entries.size(), 12, "Journal summary entries must have 12 items")
 
 	# Settings persistence
 	save_mgr.call("set_setting", "muted", true)
@@ -620,8 +620,8 @@ func _test_main_menu_cards(tree: SceneTree) -> void:
 		var card_ids: PackedStringArray = menu.call("get_card_ids")
 		assert_eq(
 			Array(card_ids),
-			["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "sandbox"],
-			"get_card_ids() must return chapter_1..8 and sandbox"
+			["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "chapter_9", "chapter_10", "chapter_11", "sandbox"],
+			"get_card_ids() must return chapter_1..11 and sandbox"
 		)
 
 	var expected_cards: Array[Dictionary] = [
@@ -633,6 +633,9 @@ func _test_main_menu_cards(tree: SceneTree) -> void:
 		{"id": "chapter_6", "node": "CardChapter6", "title_prefix": "§6."},
 		{"id": "chapter_7", "node": "CardChapter7", "title_prefix": "§7."},
 		{"id": "chapter_8", "node": "CardChapter8", "title_prefix": "§8."},
+		{"id": "chapter_9", "node": "CardChapter9", "title_prefix": "§9."},
+		{"id": "chapter_10", "node": "CardChapter10", "title_prefix": "§10."},
+		{"id": "chapter_11", "node": "CardChapter11", "title_prefix": "§11."},
 		{"id": "sandbox", "node": "CardSandbox", "title_prefix": "Черновик"},
 	]
 	var forbidden_glyphs: Array[String] = ["→", "←", "↑", "▾", "∝", "★", "☆", "•"]
@@ -685,8 +688,8 @@ func _test_main_menu_cards(tree: SceneTree) -> void:
 
 	assert_eq(
 		clicked_ids,
-		["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "sandbox"],
-		"Clicking all 9 MainMenu cards must emit chapter_selected for chapter_1..8 and sandbox"
+		["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "chapter_9", "chapter_10", "chapter_11", "sandbox"],
+		"Clicking all 12 MainMenu cards must emit chapter_selected for chapter_1..11 and sandbox"
 	)
 
 	# MusicButton and JournalButton + JournalPanel overlay
