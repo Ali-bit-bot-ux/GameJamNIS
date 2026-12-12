@@ -35,7 +35,7 @@
 - [x] Шаг 28: «Калька-Призрак» (`[T]`) + Глава XI (**7352 passed, 0 failed across 15 suite(s)**)
 - [x] Шаг 29: «Красная ручка учителя», 14 достижений, Time Trial и «Задача дня» (**9488 passed, 0 failed across 16 suite(s)**)
 - [x] Шаг 30: 3D-перелистывание страниц, виньетка/звуки, геймпад и Меню RU/EN (**10188 passed, 0 failed across 17 suite(s)**)
-- [ ] Шаг 31: Web-экспорт, медиа для itch.io, `ITCH_PAGE.md` и плейтест Playwright
+- [x] Шаг 31: Web-экспорт, медиа для itch.io, `ITCH_PAGE.md` и плейтест Playwright (`0 errors`, `7` скриншотов в `build/itch_media/`)
 - [ ] Шаг 32: Независимое код-ревью Этапа 7 и исправление замечаний
 - [ ] Шаг 33: Слияние `feature/stage7-polish-and-depth` в `main` и финальный контроль
 
