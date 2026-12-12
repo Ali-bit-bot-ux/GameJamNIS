@@ -116,7 +116,7 @@
   - *Проверка:* `tests/test_localization.gd` и `tests/test_onboarding_and_settings.gd`.
 - [x] **Шаг 26 (`game-coder` + `gamedesign-sound-integrator`):** Механика «Взломай Формулу» (зачёркивание `m` в `F_g`, `F_g = v·g`, `m = |B|`, зачёркивание `μ`) + Глава IX «§9. Взлом Формул».
   - *Проверка:* `tests/test_formula_hacker.gd` и `_test_chapter_9_scene_and_mechanics` в `tests/test_chapters.gd`.
-- [/] **Шаг 27 (`asset-modeler` + `game-coder` + `gamedesign-sound-integrator`):** Механика «Сгиб Страницы» в 3D (`PaperFoldController`, `[Tab]`) + Глава X «§10. Сгиб Страницы» (смыкание пропасти и прямая передача лазера сквозь складку).
+- [x] **Шаг 27 (`asset-modeler` + `game-coder` + `gamedesign-sound-integrator`):** Механика «Сгиб Страницы» в 3D (`PaperFoldController`, `[Tab]`) + Глава X «§10. Сгиб Страницы» (смыкание пропасти и прямая передача лазера сквозь складку).
   - *Проверка:* `tests/test_paper_fold.gd` и `_test_chapter_10_scene_and_mechanics` в `tests/test_chapters.gd`.
 - [ ] **Шаг 28 (`asset-modeler` + `game-coder` + `gamedesign-sound-integrator`):** Механика «Калька-Призрак» (`TracingGhostController`, `[T]`, префаб `ghost_ball.tscn`) + Глава XI «§11. Калька-Призрак» (кооп с двойником на нефиксируемых весах).
   - *Проверка:* `tests/test_tracing_ghost.gd` и `_test_chapter_11_scene_and_mechanics` в `tests/test_chapters.gd`.

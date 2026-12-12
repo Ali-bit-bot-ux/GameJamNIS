@@ -8,6 +8,8 @@ signal menu_requested()
 signal restart_requested()
 signal vectors_toggled(enabled: bool)
 
+const PaperFoldControllerScript := preload("res://scripts/entities/paper_fold_controller.gd")
+
 const NARROW_VIEWPORT_WIDTH: float = 960.0
 const OOB_TOAST_DURATION: float = 1.8
 const HINT_HIGHLIGHT_DURATION: float = 6.0
@@ -162,6 +164,7 @@ const FORMULA_HACK_SPECS: Array[Dictionary] = [
 @onready var _reset_laws_btn: Button = $TopBarPanel/TopBarFlow/ResetLawsButton
 @onready var _restart_btn: Button = $TopBarPanel/TopBarFlow/RestartButton
 @onready var _hint_btn: Button = get_node_or_null("TopBarPanel/TopBarFlow/HintButton") as Button
+@onready var _fold_btn: Button = get_node_or_null("TopBarPanel/TopBarFlow/FoldButton") as Button
 @onready var _collapse_btn: Button = $TopBarPanel/TopBarFlow/CollapseButton
 
 @onready var _margin_card: PanelContainer = $MarginCard
@@ -193,6 +196,7 @@ const FORMULA_HACK_SPECS: Array[Dictionary] = [
 var _chapter: ChapterController = null
 var _sandbox: SandboxController = null
 var _hero: HeroBall = null
+var _fold_controller: PaperFoldControllerScript = null
 
 var _law_rows: Dictionary = {}
 var _law_title_labels: Dictionary = {}
@@ -402,6 +406,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			if PhysicsLaws.formula_hack_enabled:
 				PhysicsLaws.toggle_strike_var("mass_in_gravity")
 				handled = true
+		KEY_TAB:
+			if _fold_controller != null and is_instance_valid(_fold_controller):
+				_fold_controller.toggle_fold()
+				handled = true
 
 	if handled:
 		_play_ui_click()
@@ -438,6 +446,13 @@ func bind_chapter(controller: ChapterController) -> void:
 		if not _chapter.out_of_bounds_notice.is_connected(_on_out_of_bounds_notice):
 			_chapter.out_of_bounds_notice.connect(_on_out_of_bounds_notice)
 
+		_fold_controller = _find_paper_fold_controller(_chapter)
+		if _fold_controller != null:
+			if not _fold_controller.fold_state_changed.is_connected(_on_fold_state_changed):
+				_fold_controller.fold_state_changed.connect(_on_fold_state_changed)
+			if not _fold_controller.fold_blocked.is_connected(_on_fold_blocked):
+				_fold_controller.fold_blocked.connect(_on_fold_blocked)
+
 	if _sandbox != null:
 		if not _sandbox.object_spawned.is_connected(_on_sandbox_object_spawned):
 			_sandbox.object_spawned.connect(_on_sandbox_object_spawned)
@@ -457,7 +472,13 @@ func bind_chapter(controller: ChapterController) -> void:
 	_refresh_visible_laws()
 	_refresh_localized_texts()
 	_refresh_settings_buttons()
+	_refresh_fold_button()
 	update_responsive_layout(_get_effective_layout_size())
+
+
+## Returns true when the currently bound chapter includes a PaperFoldController.
+func has_fold_controller() -> bool:
+	return _fold_controller != null and is_instance_valid(_fold_controller)
 
 
 ## Returns the Control row for the given law name ("gravity", "elasticity", "friction", "hero_mass", "magnetic_field", "fluid_density", "mirror_angle").
@@ -602,13 +623,15 @@ func _apply_styles() -> void:
 	if _timer_label != null:
 		TextbookTheme.style_label(_timer_label, 16, TextbookTheme.COLOR_RED_RULE)
 
-	for btn: Button in [_menu_btn, _vectors_btn, _mute_btn, _reset_laws_btn, _restart_btn, _hint_btn, _collapse_btn]:
+	for btn: Button in [_menu_btn, _vectors_btn, _mute_btn, _reset_laws_btn, _restart_btn, _hint_btn, _fold_btn, _collapse_btn]:
 		if btn != null:
 			TextbookTheme.style_paper_button(btn, 13, 10, 5)
 	if _reset_laws_btn != null:
 		TextbookTheme.style_button(_reset_laws_btn, 13, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 10, 5)
 	if _hint_btn != null:
 		TextbookTheme.style_button(_hint_btn, 13, TextbookTheme.COLOR_PAPER_CREAM, TextbookTheme.COLOR_RED_RULE, 10, 5)
+	if _fold_btn != null:
+		TextbookTheme.style_button(_fold_btn, 13, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 10, 5)
 
 	if _margin_card != null:
 		TextbookTheme.style_panel(_margin_card, true, 10, 10)
@@ -771,6 +794,8 @@ func _wire_top_bar() -> void:
 		_restart_btn.pressed.connect(_on_restart_pressed)
 	if _hint_btn != null and not _hint_btn.pressed.is_connected(_on_hint_pressed):
 		_hint_btn.pressed.connect(_on_hint_pressed)
+	if _fold_btn != null and not _fold_btn.pressed.is_connected(_on_fold_pressed):
+		_fold_btn.pressed.connect(_on_fold_pressed)
 	if _collapse_btn != null and not _collapse_btn.pressed.is_connected(_on_collapse_pressed):
 		_collapse_btn.pressed.connect(_on_collapse_pressed)
 
@@ -949,9 +974,16 @@ func _unbind_chapter_signals() -> void:
 			_sandbox.simulation_pause_changed.disconnect(_on_sandbox_pause_changed)
 		if _sandbox.selected_item_changed.is_connected(_on_sandbox_item_changed):
 			_sandbox.selected_item_changed.disconnect(_on_sandbox_item_changed)
+	if _fold_controller != null and is_instance_valid(_fold_controller):
+		if _fold_controller.fold_state_changed.is_connected(_on_fold_state_changed):
+			_fold_controller.fold_state_changed.disconnect(_on_fold_state_changed)
+		if _fold_controller.fold_blocked.is_connected(_on_fold_blocked):
+			_fold_controller.fold_blocked.disconnect(_on_fold_blocked)
 	_chapter = null
 	_sandbox = null
 	_hero = null
+	_fold_controller = null
+	_refresh_fold_button()
 
 
 func _is_point_over_blocking_ui(screen_pos: Vector2) -> bool:
@@ -995,6 +1027,8 @@ func _on_margin_note_changed(note_text: String) -> void:
 
 
 func _on_out_of_bounds_notice() -> void:
+	if _oob_label != null:
+		_oob_label.text = _tr("hud.oob_toast", "Выход за поля! Возврат к закладке...")
 	if _oob_toast != null:
 		_oob_toast.visible = true
 		_oob_timer = OOB_TOAST_DURATION
@@ -1105,6 +1139,49 @@ func _on_restart_pressed() -> void:
 func _on_hint_pressed() -> void:
 	_play_ui_click()
 	trigger_hint()
+
+
+func _on_fold_pressed() -> void:
+	_play_ui_click()
+	if _fold_controller != null and is_instance_valid(_fold_controller):
+		_fold_controller.toggle_fold()
+
+
+func _on_fold_state_changed(_folded: bool) -> void:
+	_refresh_fold_button()
+	update_responsive_layout(_get_effective_layout_size())
+
+
+func _on_fold_blocked(_reason: String) -> void:
+	if _oob_label != null:
+		_oob_label.text = _tr("hud.fold_blocked", "Выйди из зоны сгиба!")
+	if _oob_toast != null:
+		_oob_toast.visible = true
+		_oob_timer = OOB_TOAST_DURATION
+
+
+func _refresh_fold_button() -> void:
+	if _fold_btn == null:
+		return
+	var active: bool = has_fold_controller()
+	_fold_btn.visible = active
+	if active:
+		if _fold_controller.is_folded():
+			_fold_btn.text = _tr("hud.unfold", "Развернуть (Tab)")
+		else:
+			_fold_btn.text = _tr("hud.fold", "Сгиб (Tab)")
+
+
+func _find_paper_fold_controller(root: Node) -> PaperFoldControllerScript:
+	if root == null or not is_instance_valid(root):
+		return null
+	if root is PaperFoldControllerScript:
+		return root as PaperFoldControllerScript
+	for child: Node in root.get_children():
+		var found: PaperFoldControllerScript = _find_paper_fold_controller(child)
+		if found != null:
+			return found
+	return null
 
 
 func _on_collapse_pressed() -> void:
@@ -1247,6 +1324,7 @@ func _refresh_localized_texts() -> void:
 	_refresh_sandbox_state()
 	_refresh_formula_hack_texts()
 	_refresh_formula_hack_ui()
+	_refresh_fold_button()
 
 
 func _build_formula_hack_section() -> void:

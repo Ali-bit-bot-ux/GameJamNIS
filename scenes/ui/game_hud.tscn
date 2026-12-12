@@ -60,6 +60,11 @@ text = "Заново (R)"
 layout_mode = 2
 text = "Подсказка (H)"
 
+[node name="FoldButton" type="Button" parent="TopBarPanel/TopBarFlow"]
+visible = false
+layout_mode = 2
+text = "Сгиб (Tab)"
+
 [node name="CollapseButton" type="Button" parent="TopBarPanel/TopBarFlow"]
 layout_mode = 2
 text = "Формулы [-]"

@@ -119,7 +119,7 @@ func _populate_texts() -> void:
 		_flawless_label.visible = _last_flawless
 
 	if _next_btn != null:
-		if _last_chapter_id == "chapter_9":
+		if _last_chapter_id == "chapter_10":
 			_next_btn.text = _tr("results.to_sandbox", "В «Черновик»")
 			_next_btn.visible = true
 		elif _last_chapter_id == "sandbox":
