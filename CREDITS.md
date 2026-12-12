@@ -22,6 +22,7 @@ Generated deterministically via `res://scripts/tools/generate_assets.gd` (Godot 
 - `pencil_yellow.png` — Warm yellow-ochre lacquered hexagonal pencil body with facet hatching and wood seam (Project Original, CC0 / MIT).
 - `wind_stream.png` — Translucent watercolor mint airflow ribbons for aerodynamic vents (Project Original, CC0 / MIT).
 - `chrono_brass.png` — Aged brass chronometer dial with 12/60 tick scale and warm patina (Project Original, CC0 / MIT).
+- `ghost_sketch.png` — Translucent blue-graphite tracing-paper sketch with fine hatching and dashed circles for ghost replay sphere (Project Original, CC0 / MIT).
 
 ## Materials & 3D Prefabs (`resources/materials/`, `scenes/prefabs/`)
-- All 18 `StandardMaterial3D` `.tres` materials and 21 composite 3D `.tscn` prefabs are built using native Godot 4.7.2 meshes (`BoxMesh`, `SphereMesh`, `CylinderMesh`, `TorusMesh`, `PrismMesh`) with procedural textures above (Project Original, CC0 / MIT).
+- All 19 `StandardMaterial3D` `.tres` materials and 22 composite 3D `.tscn` prefabs are built using native Godot 4.7.2 meshes (`BoxMesh`, `SphereMesh`, `CylinderMesh`, `TorusMesh`, `PrismMesh`) with procedural textures above (Project Original, CC0 / MIT).

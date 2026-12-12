@@ -59,12 +59,14 @@ const CHAPTER_LAWS: Dictionary = {
 	"chapter_8": ["time_scale", "gravity", "elasticity", "hero_mass"],
 	"chapter_9": ["gravity", "hero_mass", "friction", "magnetic_field"],
 	"chapter_10": ["gravity", "mirror_angle", "hero_mass"],
+	"chapter_11": ["gravity", "hero_mass", "elasticity"],
 	"sandbox": ["gravity", "elasticity", "friction", "hero_mass", "magnetic_field", "fluid_density", "mirror_angle", "wind_power", "time_scale"],
 }
 
 const CHAPTER_FEATURES: Dictionary = {
 	"chapter_9": ["formula_hack"],
 	"chapter_10": ["paper_fold"],
+	"chapter_11": ["tracing_ghost"],
 	"sandbox": ["formula_hack"],
 }
 

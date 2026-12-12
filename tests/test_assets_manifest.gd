@@ -19,6 +19,7 @@ const MATERIAL_PATHS: Array[String] = [
 	"res://resources/materials/mat_pencil_yellow.tres",
 	"res://resources/materials/mat_wind_stream.tres",
 	"res://resources/materials/mat_chrono_brass.tres",
+	"res://resources/materials/mat_ghost_sketch.tres",
 ]
 
 const PREFAB_PATHS: Array[String] = [
@@ -43,6 +44,7 @@ const PREFAB_PATHS: Array[String] = [
 	"res://scenes/prefabs/photo_sensor_gate.tscn",
 	"res://scenes/prefabs/thermal_vent.tscn",
 	"res://scenes/prefabs/timed_gate.tscn",
+	"res://scenes/prefabs/ghost_ball.tscn",
 ]
 
 const RIGIDBODY_PREFABS: Array[String] = [
@@ -54,6 +56,7 @@ const RIGIDBODY_PREFABS: Array[String] = [
 	"res://scenes/prefabs/metal_beam.tscn",
 	"res://scenes/prefabs/steel_ball.tscn",
 	"res://scenes/prefabs/buoyant_raft.tscn",
+	"res://scenes/prefabs/ghost_ball.tscn",
 ]
 
 
@@ -91,6 +94,16 @@ func _test_materials() -> void:
 			elif mat_path.ends_with("mat_chrono_brass.tres"):
 				assert_approx(std_mat.metallic, 0.82, 0.01, "mat_chrono_brass metallic should be 0.82")
 				assert_approx(std_mat.roughness, 0.32, 0.01, "mat_chrono_brass roughness should be 0.32")
+			elif mat_path.ends_with("mat_ghost_sketch.tres"):
+				assert_true(ResourceLoader.exists("res://assets/textures/ghost_sketch.png"), "ghost_sketch.png should exist")
+				assert_eq(std_mat.transparency, BaseMaterial3D.TRANSPARENCY_ALPHA, "mat_ghost_sketch must use alpha transparency")
+				assert_approx(std_mat.albedo_color.r, 0.55, 0.02, "mat_ghost_sketch albedo red should be ~0.55")
+				assert_approx(std_mat.albedo_color.g, 0.78, 0.02, "mat_ghost_sketch albedo green should be ~0.78")
+				assert_approx(std_mat.albedo_color.b, 1.00, 0.02, "mat_ghost_sketch albedo blue should be ~1.0")
+				assert_approx(std_mat.albedo_color.a, 0.72, 0.02, "mat_ghost_sketch alpha should be ~0.72")
+				assert_approx(std_mat.roughness, 0.65, 0.01, "mat_ghost_sketch roughness should be 0.65")
+				assert_approx(std_mat.metallic, 0.05, 0.01, "mat_ghost_sketch metallic should be 0.05")
+				assert_true(std_mat.emission_enabled or std_mat.rim_enabled, "mat_ghost_sketch must enable rim or emission accent")
 
 
 func _test_prefabs() -> void:
@@ -312,6 +325,28 @@ func _test_prefabs() -> void:
 			for mesh_node: MeshInstance3D in meshes:
 				var m: Material = _get_effective_material(mesh_node)
 				assert_true(m is StandardMaterial3D and (m as StandardMaterial3D).albedo_texture != null, "TimedGate mesh %s must have textured StandardMaterial3D" % mesh_node.name)
+
+		if prefab_path.ends_with("ghost_ball.tscn"):
+			assert_true(instance is RigidBody3D, "GhostBall root should be RigidBody3D")
+			if instance is RigidBody3D:
+				var ghost_rb: RigidBody3D = instance as RigidBody3D
+				assert_true(ghost_rb.freeze, "GhostBall must have freeze = true")
+				assert_eq(ghost_rb.freeze_mode, RigidBody3D.FREEZE_MODE_KINEMATIC, "GhostBall freeze_mode should be FREEZE_MODE_KINEMATIC")
+				assert_eq(ghost_rb.collision_layer, 4, "GhostBall collision_layer should be 4")
+				assert_eq(ghost_rb.collision_mask, 13, "GhostBall collision_mask should be 13")
+				assert_approx(ghost_rb.gravity_scale, 0.0, 0.001, "GhostBall gravity_scale should be 0.0")
+				assert_approx(ghost_rb.mass, 1.0, 0.01, "GhostBall mass should be 1.0")
+			var col_node: Node = instance.get_node_or_null("CollisionShape3D")
+			assert_true(col_node is CollisionShape3D, "GhostBall must contain CollisionShape3D")
+			if col_node is CollisionShape3D and (col_node as CollisionShape3D).shape is SphereShape3D:
+				assert_approx(((col_node as CollisionShape3D).shape as SphereShape3D).radius, 0.45, 0.01, "GhostBall SphereShape3D radius should be 0.45")
+			else:
+				assert_true(false, "GhostBall CollisionShape3D must use SphereShape3D")
+			assert_true(instance.get_node_or_null("GhostSphereMesh") is MeshInstance3D, "GhostBall must contain GhostSphereMesh MeshInstance3D")
+			assert_true(instance.get_node_or_null("SketchRingMesh") is MeshInstance3D, "GhostBall must contain SketchRingMesh MeshInstance3D")
+			for mesh_node: MeshInstance3D in meshes:
+				var m: Material = _get_effective_material(mesh_node)
+				assert_true(m is StandardMaterial3D and (m as StandardMaterial3D).albedo_texture != null, "GhostBall mesh %s must have textured StandardMaterial3D" % mesh_node.name)
 
 		temp_root.remove_child(instance)
 		instance.free()

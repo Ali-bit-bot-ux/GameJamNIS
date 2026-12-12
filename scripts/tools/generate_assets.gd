@@ -62,6 +62,20 @@ func _run() -> void:
 			"albedo_color": Color(0.55, 0.88, 0.72, 0.34),
 		},
 		{"tex": "chrono_brass", "mat": "mat_chrono_brass", "metallic": 0.82, "roughness": 0.32},
+		{
+			"tex": "ghost_sketch",
+			"mat": "mat_ghost_sketch",
+			"metallic": 0.05,
+			"roughness": 0.65,
+			"transparency": 1,
+			"albedo_color": Color(0.55, 0.78, 1.0, 0.72),
+			"emission_enabled": true,
+			"emission": Color(0.35, 0.64, 0.98, 1.0),
+			"emission_energy_multiplier": 0.35,
+			"rim_enabled": true,
+			"rim": 0.55,
+			"rim_tint": 0.50,
+		},
 	]
 
 	for spec: Dictionary in specs:
@@ -112,6 +126,10 @@ func _write_material_tres(
 		extra += "emission_enabled = true\n"
 		extra += "emission = Color(%.3f, %.3f, %.3f, %.3f)\n" % [em.r, em.g, em.b, em.a]
 		extra += "emission_energy_multiplier = %.3f\n" % energy
+	if bool(spec.get("rim_enabled", false)):
+		extra += "rim_enabled = true\n"
+		extra += "rim = %.3f\n" % float(spec.get("rim", 0.5))
+		extra += "rim_tint = %.3f\n" % float(spec.get("rim_tint", 0.5))
 
 	var content: String = (
 		"[gd_resource type=\"StandardMaterial3D\" load_steps=2 format=3]\n\n"
@@ -179,6 +197,8 @@ func _generate_texture_image(tex_name: String) -> Image:
 			return _gen_wind_stream()
 		"chrono_brass":
 			return _gen_chrono_brass()
+		"ghost_sketch":
+			return _gen_ghost_sketch()
 		_:
 			return Image.create(TEX_SIZE, TEX_SIZE, false, Image.FORMAT_RGB8)
 
@@ -194,6 +214,20 @@ func _set_rgb(bytes: PackedByteArray, x: int, y: int, r: float, g: float, b: flo
 	bytes[idx] = clampi(int(r * 255.0), 0, 255)
 	bytes[idx + 1] = clampi(int(g * 255.0), 0, 255)
 	bytes[idx + 2] = clampi(int(b * 255.0), 0, 255)
+
+
+func _create_rgba_bytes() -> PackedByteArray:
+	var bytes := PackedByteArray()
+	bytes.resize(TEX_SIZE * TEX_SIZE * 4)
+	return bytes
+
+
+func _set_rgba(bytes: PackedByteArray, x: int, y: int, r: float, g: float, b: float, a: float) -> void:
+	var idx: int = (y * TEX_SIZE + x) * 4
+	bytes[idx] = clampi(int(r * 255.0), 0, 255)
+	bytes[idx + 1] = clampi(int(g * 255.0), 0, 255)
+	bytes[idx + 2] = clampi(int(b * 255.0), 0, 255)
+	bytes[idx + 3] = clampi(int(a * 255.0), 0, 255)
 
 
 func _gen_paper_grid() -> Image:
@@ -809,3 +843,92 @@ func _gen_chrono_brass() -> Image:
 
 			_set_rgb(bytes, x, y, r, g, b)
 	return Image.create_from_data(TEX_SIZE, TEX_SIZE, false, Image.FORMAT_RGB8, bytes)
+
+
+func _gen_ghost_sketch() -> Image:
+	var bytes: PackedByteArray = _create_rgba_bytes()
+	var n_vellum: PackedByteArray = _make_noise_bytes(1901, 0.032, 3)
+	var n_grain: PackedByteArray = _make_noise_bytes(1902, 0.11, 2)
+	var c_left := Vector2(128.0, 256.0)
+	var c_right := Vector2(384.0, 256.0)
+
+	for y: int in range(TEX_SIZE):
+		for x: int in range(TEX_SIZE):
+			var ni: int = y * TEX_SIZE + x
+			var vellum: float = (float(n_vellum[ni]) / 255.0 - 0.5) * 0.10
+			var grain: float = (float(n_grain[ni]) / 255.0 - 0.5) * 0.08
+
+			# Translucent icy-blue tracing paper (vellum) base
+			var r: float = 0.86 + vellum * 0.6 + grain * 0.5
+			var g: float = 0.92 + vellum * 0.5 + grain * 0.4
+			var b: float = 0.98 + vellum * 0.3 + grain * 0.3
+			var a: float = clampf(0.70 + vellum * 0.5, 0.58, 0.82)
+
+			# Fine diagonal pencil cross-hatching strokes
+			var hatch_a: bool = ((x + y) % 16) < 2
+			var hatch_b: bool = ((x - y + TEX_SIZE) % 24) == 0
+			if hatch_a:
+				var ink_strength: float = 0.48 + clampf(float(n_grain[ni]) / 255.0, 0.0, 1.0) * 0.28
+				r = lerpf(r, 0.18, ink_strength)
+				g = lerpf(g, 0.32, ink_strength)
+				b = lerpf(b, 0.52, ink_strength)
+				a = maxf(a, 0.88)
+			elif hatch_b:
+				r = lerpf(r, 0.26, 0.34)
+				g = lerpf(g, 0.42, 0.34)
+				b = lerpf(b, 0.64, 0.34)
+				a = maxf(a, 0.82)
+
+			# Dashed drafting construction grid lines every 64px
+			if (x % 64 < 2 and (y % 16) < 8) or (y % 64 < 2 and (x % 16) < 8):
+				r = lerpf(r, 0.20, 0.55)
+				g = lerpf(g, 0.38, 0.55)
+				b = lerpf(b, 0.62, 0.55)
+				a = maxf(a, 0.86)
+
+			# Equatorial & tropic dashed sketch rings wrapping around the sphere/torus
+			var is_equator: bool = abs(y - 256) <= 4 and (x % 24) < 13
+			var is_tropic: bool = (abs(y - 144) <= 2 or abs(y - 368) <= 2) and (x % 20) < 10
+			var is_hairline: bool = abs(y - 242) <= 1 or abs(y - 270) <= 1
+			if is_equator or is_tropic:
+				r = 0.12
+				g = 0.25
+				b = 0.46
+				a = 0.98
+			elif is_hairline:
+				r = lerpf(r, 0.96, 0.72)
+				g = lerpf(g, 0.99, 0.72)
+				b = 1.00
+				a = maxf(a, 0.92)
+
+			# Compass-drawn dashed circles & center crosshairs on front/back hemispheres
+			var p := Vector2(float(x), float(y))
+			for center: Vector2 in [c_left, c_right]:
+				var rel: Vector2 = p - center
+				var dist: float = rel.length()
+				var ang: float = fposmod(atan2(rel.y, rel.x) + TAU, TAU)
+				var outer_dash: bool = fposmod(ang, TAU / 16.0) < (TAU / 32.0)
+				var inner_dash: bool = fposmod(ang, TAU / 12.0) < (TAU / 24.0)
+				if absf(dist - 78.0) < 3.5 and outer_dash:
+					r = 0.11
+					g = 0.23
+					b = 0.44
+					a = 0.99
+				elif absf(dist - 83.0) < 1.6 and outer_dash:
+					r = 0.96
+					g = 0.99
+					b = 1.00
+					a = 0.92
+				elif absf(dist - 42.0) < 2.2 and inner_dash:
+					r = 0.16
+					g = 0.34
+					b = 0.58
+					a = 0.95
+				elif (absf(rel.x) < 1.5 and absf(rel.y) < 14.0) or (absf(rel.y) < 1.5 and absf(rel.x) < 14.0):
+					r = 0.14
+					g = 0.28
+					b = 0.50
+					a = 0.96
+
+			_set_rgba(bytes, x, y, r, g, b, a)
+	return Image.create_from_data(TEX_SIZE, TEX_SIZE, false, Image.FORMAT_RGBA8, bytes)

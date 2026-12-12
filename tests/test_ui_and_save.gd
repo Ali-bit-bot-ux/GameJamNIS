@@ -17,6 +17,7 @@ const TEST_SAVE_PATH: String = "user://test_save_data.json"
 func run_tests(tree: SceneTree) -> void:
 	await _test_save_manager(tree)
 	await _test_game_hud_laws_and_sandbox(tree)
+	await _test_game_hud_ghost_button_and_t_hotkey(tree)
 	await _test_game_hud_law_hotkeys(tree)
 	await _test_game_hud_responsive_touch(tree)
 	await _test_force_vector_overlay(tree)
@@ -299,6 +300,96 @@ func _test_game_hud_laws_and_sandbox(tree: SceneTree) -> void:
 
 	DestructibleBlock.clear_all_debris()
 	sb.queue_free()
+	hud.queue_free()
+	await tree.process_frame
+	await tree.physics_frame
+	PhysicsLaws.reset_to_defaults()
+
+
+func _test_game_hud_ghost_button_and_t_hotkey(tree: SceneTree) -> void:
+	var hud: GameHUD = (load(GAME_HUD_SCENE_PATH) as PackedScene).instantiate() as GameHUD
+	tree.root.add_child(hud)
+	await tree.process_frame
+
+	assert_true(hud.has_method("has_ghost_controller"), "GameHUD must expose has_ghost_controller()")
+	var ghost_btn: Button = hud.find_child("GhostButton", true, false) as Button
+	assert_not_null(ghost_btn, "GameHUD TopBarFlow must contain GhostButton")
+
+	# Hidden in chapter_1
+	var ch1: Node3D = (load("res://scenes/chapters/chapter_1.tscn") as PackedScene).instantiate() as Node3D
+	tree.root.add_child(ch1)
+	await tree.process_frame
+	hud.bind_chapter(ch1 as ChapterController)
+	await tree.process_frame
+
+	assert_false(bool(hud.call("has_ghost_controller")), "has_ghost_controller() must be false in chapter_1")
+	if ghost_btn != null:
+		assert_false(ghost_btn.visible, "GhostButton must be hidden in chapter_1")
+
+	ch1.queue_free()
+	await tree.process_frame
+
+	# Visible in chapter_11, KEY_T cycles record -> stop/play -> clear
+	var ch11_path: String = "res://scenes/chapters/chapter_11.tscn"
+	assert_true(ResourceLoader.exists(ch11_path), "chapter_11.tscn must exist for GhostButton test")
+	if ResourceLoader.exists(ch11_path):
+		var ch11: Node3D = (load(ch11_path) as PackedScene).instantiate() as Node3D
+		tree.root.add_child(ch11)
+		await tree.process_frame
+		hud.bind_chapter(ch11 as ChapterController)
+		await tree.process_frame
+
+		assert_true(bool(hud.call("has_ghost_controller")), "has_ghost_controller() must be true in chapter_11")
+		if ghost_btn != null:
+			assert_true(ghost_btn.visible, "GhostButton must be visible in chapter_11")
+			assert_true(ghost_btn.text.contains("T"), "GhostButton text must mention [T]")
+
+		var tgc: Node = ch11.find_child("TracingGhostController", true, false)
+		assert_not_null(tgc, "chapter_11 must contain TracingGhostController")
+		if tgc != null:
+			var ev_t := InputEventKey.new()
+			ev_t.keycode = KEY_T
+			ev_t.pressed = true
+			ev_t.echo = false
+
+			# 1. Start recording
+			hud._unhandled_key_input(ev_t)
+			await tree.process_frame
+			assert_true(bool(tgc.call("is_recording")), "First KEY_T must start recording")
+			if ghost_btn != null:
+				assert_true(ghost_btn.text.contains("Стоп") or ghost_btn.text.contains("Stop"), "GhostButton must show Stop while recording")
+
+			await tree.physics_frame
+			await tree.physics_frame
+
+			# 2. Stop & play
+			hud._unhandled_key_input(ev_t)
+			await tree.process_frame
+			assert_true(bool(tgc.call("is_playing")), "Second KEY_T must stop recording and start playback")
+			if ghost_btn != null:
+				assert_true(ghost_btn.text.contains("Стереть") or ghost_btn.text.contains("Clear"), "GhostButton must show Clear while playing")
+
+			# TopBarPanel fit check at 1280x720 and 844x390
+			var top_bar: Control = hud.find_child("TopBarPanel", true, false) as Control
+			if top_bar != null:
+				for vp_size: Vector2 in [Vector2(1280.0, 720.0), Vector2(844.0, 390.0)]:
+					hud.size = vp_size
+					hud.update_responsive_layout(vp_size)
+					await tree.process_frame
+					assert_true(top_bar.get_global_rect().end.x <= vp_size.x + 1.0, "TopBarPanel with GhostButton must fit width at %s" % str(vp_size))
+					assert_true(top_bar.get_global_rect().end.y <= vp_size.y + 1.0, "TopBarPanel with GhostButton must fit height at %s" % str(vp_size))
+
+			# 3. Clear
+			hud._unhandled_key_input(ev_t)
+			await tree.process_frame
+			assert_false(bool(tgc.call("is_playing")), "Third KEY_T must clear ghost")
+			assert_false(bool(tgc.call("has_recording")), "Third KEY_T must clear samples")
+			if ghost_btn != null:
+				assert_true(ghost_btn.text.contains("Запись") or ghost_btn.text.contains("Record"), "GhostButton must return to Record after clearing")
+
+		ch11.queue_free()
+		await tree.process_frame
+
 	hud.queue_free()
 	await tree.process_frame
 	await tree.physics_frame
@@ -692,7 +783,7 @@ func _test_main_game_manager_flow(tree: SceneTree) -> void:
 	if gm_script != null:
 		var gm_consts: Dictionary = gm_script.get_script_constant_map()
 		var chapter_scenes: Dictionary = gm_consts.get("CHAPTER_SCENES", {}) as Dictionary
-		for cid: String in ["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "chapter_9", "chapter_10", "sandbox"]:
+		for cid: String in ["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "chapter_9", "chapter_10", "chapter_11", "sandbox"]:
 			assert_true(chapter_scenes.has(cid), "GameManager.CHAPTER_SCENES must include '%s'" % cid)
 		var next_map: Dictionary = gm_consts.get("NEXT_CHAPTER_MAP", {}) as Dictionary
 		assert_eq(str(next_map.get("chapter_1", "")), "chapter_2", "NEXT_CHAPTER_MAP chapter_1 -> chapter_2")
@@ -704,12 +795,13 @@ func _test_main_game_manager_flow(tree: SceneTree) -> void:
 		assert_eq(str(next_map.get("chapter_7", "")), "chapter_8", "NEXT_CHAPTER_MAP chapter_7 -> chapter_8")
 		assert_eq(str(next_map.get("chapter_8", "")), "chapter_9", "NEXT_CHAPTER_MAP chapter_8 -> chapter_9")
 		assert_eq(str(next_map.get("chapter_9", "")), "chapter_10", "NEXT_CHAPTER_MAP chapter_9 -> chapter_10")
-		assert_eq(str(next_map.get("chapter_10", "")), "sandbox", "NEXT_CHAPTER_MAP chapter_10 -> sandbox")
+		assert_eq(str(next_map.get("chapter_10", "")), "chapter_11", "NEXT_CHAPTER_MAP chapter_10 -> chapter_11")
+		assert_eq(str(next_map.get("chapter_11", "")), "sandbox", "NEXT_CHAPTER_MAP chapter_11 -> sandbox")
 
 	assert_true(bool(main_node.call("is_in_menu")), "Main must start in Main Menu (is_in_menu() == true)")
 
-	# Switch through all 11 playable chapters (chapter_1..chapter_10 + sandbox)
-	var playable_chapters: Array[String] = ["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "chapter_9", "chapter_10", "sandbox"]
+	# Switch through all 12 playable chapters (chapter_1..chapter_11 + sandbox)
+	var playable_chapters: Array[String] = ["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "chapter_9", "chapter_10", "chapter_11", "sandbox"]
 	for cid: String in playable_chapters:
 		main_node.call("load_chapter", cid)
 		await tree.process_frame
@@ -720,14 +812,14 @@ func _test_main_game_manager_flow(tree: SceneTree) -> void:
 		if current_ch != null:
 			assert_eq(str(current_ch.get("chapter_id")), cid, "Loaded chapter_id must match '%s'" % cid)
 
-	# Verify ResultsModal next button labels, grade/switches/flawless display for chapter_3..8 and sandbox
+	# Verify ResultsModal next button labels, grade/switches/flawless display for chapter_3..10, chapter_11, and sandbox
 	var results_modal: Control = main_node.call("get_results_modal") as Control
 	assert_not_null(results_modal, "Main must provide get_results_modal()")
 	if results_modal != null:
 		var next_btn: Button = results_modal.find_child("NextButton", true, false) as Button
 		assert_not_null(next_btn, "ResultsModal must contain NextButton")
 		if next_btn != null:
-			for cid: String in ["chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "chapter_9"]:
+			for cid: String in ["chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "chapter_9", "chapter_10"]:
 				results_modal.call("show_results", cid, cid, 20.0, 3, 20.0, 3, true)
 				assert_true(next_btn.visible, "ResultsModal NextButton must be visible for %s" % cid)
 				assert_eq(next_btn.text, "Следующая глава", "ResultsModal NextButton for %s must say 'Следующая глава'" % cid)
@@ -736,11 +828,11 @@ func _test_main_game_manager_flow(tree: SceneTree) -> void:
 				assert_true(modal_texts.contains("БЕЗ ОШИБОК!"), "ResultsModal must display 'БЕЗ ОШИБОК!' when flawless=true")
 				assert_true(modal_texts.contains("3"), "ResultsModal must display switches count")
 
-			results_modal.call("show_results", "chapter_10", "§10. Сгиб Страницы", 45.0, 2, 45.0, 5, false)
-			assert_true(next_btn.visible, "ResultsModal NextButton must be visible for chapter_10")
-			assert_eq(next_btn.text, "В «Черновик»", "ResultsModal NextButton for chapter_10 must say 'В «Черновик»'")
-			var ch10_texts: String = "\n".join(_collect_all_label_texts(results_modal))
-			assert_false(ch10_texts.contains("БЕЗ ОШИБОК!"), "ResultsModal must hide 'БЕЗ ОШИБОК!' when flawless=false")
+			results_modal.call("show_results", "chapter_11", "§11. Калька-Призрак", 45.0, 2, 45.0, 5, false)
+			assert_true(next_btn.visible, "ResultsModal NextButton must be visible for chapter_11")
+			assert_eq(next_btn.text, "В «Черновик»", "ResultsModal NextButton for chapter_11 must say 'В «Черновик»'")
+			var ch11_texts: String = "\n".join(_collect_all_label_texts(results_modal))
+			assert_false(ch11_texts.contains("БЕЗ ОШИБОК!"), "ResultsModal must hide 'БЕЗ ОШИБОК!' when flawless=false")
 
 			results_modal.call("show_results", "sandbox", "Черновик", 10.0, 3, 10.0)
 			assert_false(next_btn.visible, "ResultsModal NextButton must be hidden for sandbox")

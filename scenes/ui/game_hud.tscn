@@ -65,6 +65,11 @@ visible = false
 layout_mode = 2
 text = "Сгиб (Tab)"
 
+[node name="GhostButton" type="Button" parent="TopBarPanel/TopBarFlow"]
+visible = false
+layout_mode = 2
+text = "Запись [T]"
+
 [node name="CollapseButton" type="Button" parent="TopBarPanel/TopBarFlow"]
 layout_mode = 2
 text = "Формулы [-]"

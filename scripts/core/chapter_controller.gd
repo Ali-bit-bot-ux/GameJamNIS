@@ -150,10 +150,25 @@ func restart_chapter() -> void:
 	for cp: CheckpointPin in _checkpoints:
 		if is_instance_valid(cp):
 			cp.activated = false
+	var ghost_ctrl: Node = find_child("TracingGhostController", true, false)
+	if ghost_ctrl == null:
+		ghost_ctrl = _find_node_by_method(self, "clear_ghost")
+	if ghost_ctrl != null and is_instance_valid(ghost_ctrl) and ghost_ctrl.has_method("clear_ghost"):
+		ghost_ctrl.call("clear_ghost")
 	if _hero != null:
 		_hero.set_checkpoint(_hero_start_pos)
 		_hero.respawn_at_checkpoint()
 	_update_margin_note(true)
+
+
+func _find_node_by_method(root: Node, method_name: String) -> Node:
+	for child: Node in root.get_children():
+		if child.has_method(method_name):
+			return child
+		var nested: Node = _find_node_by_method(child, method_name)
+		if nested != null:
+			return nested
+	return null
 
 
 ## Returns the discovered HeroBall instance in this chapter.
