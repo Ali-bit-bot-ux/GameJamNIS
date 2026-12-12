@@ -334,6 +334,7 @@ func load_preset(preset_id: String) -> int:
 		return 0
 	clear_sheet()
 	PhysicsLaws.reset_to_defaults()
+	PhysicsLaws.configure_for_chapter(chapter_id)
 	var preset: Dictionary = PRESET_DEFS[preset_id] as Dictionary
 	var law_overrides: Dictionary = preset.get("laws", {}) as Dictionary
 	for law_key: Variant in law_overrides.keys():

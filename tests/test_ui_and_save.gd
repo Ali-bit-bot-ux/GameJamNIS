@@ -692,7 +692,7 @@ func _test_main_game_manager_flow(tree: SceneTree) -> void:
 	if gm_script != null:
 		var gm_consts: Dictionary = gm_script.get_script_constant_map()
 		var chapter_scenes: Dictionary = gm_consts.get("CHAPTER_SCENES", {}) as Dictionary
-		for cid: String in ["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "sandbox"]:
+		for cid: String in ["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "chapter_9", "sandbox"]:
 			assert_true(chapter_scenes.has(cid), "GameManager.CHAPTER_SCENES must include '%s'" % cid)
 		var next_map: Dictionary = gm_consts.get("NEXT_CHAPTER_MAP", {}) as Dictionary
 		assert_eq(str(next_map.get("chapter_1", "")), "chapter_2", "NEXT_CHAPTER_MAP chapter_1 -> chapter_2")
@@ -702,12 +702,13 @@ func _test_main_game_manager_flow(tree: SceneTree) -> void:
 		assert_eq(str(next_map.get("chapter_5", "")), "chapter_6", "NEXT_CHAPTER_MAP chapter_5 -> chapter_6")
 		assert_eq(str(next_map.get("chapter_6", "")), "chapter_7", "NEXT_CHAPTER_MAP chapter_6 -> chapter_7")
 		assert_eq(str(next_map.get("chapter_7", "")), "chapter_8", "NEXT_CHAPTER_MAP chapter_7 -> chapter_8")
-		assert_eq(str(next_map.get("chapter_8", "")), "sandbox", "NEXT_CHAPTER_MAP chapter_8 -> sandbox")
+		assert_eq(str(next_map.get("chapter_8", "")), "chapter_9", "NEXT_CHAPTER_MAP chapter_8 -> chapter_9")
+		assert_eq(str(next_map.get("chapter_9", "")), "sandbox", "NEXT_CHAPTER_MAP chapter_9 -> sandbox")
 
 	assert_true(bool(main_node.call("is_in_menu")), "Main must start in Main Menu (is_in_menu() == true)")
 
-	# Switch through all 9 playable chapters (chapter_1..chapter_8 + sandbox)
-	var playable_chapters: Array[String] = ["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "sandbox"]
+	# Switch through all 10 playable chapters (chapter_1..chapter_9 + sandbox)
+	var playable_chapters: Array[String] = ["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "chapter_9", "sandbox"]
 	for cid: String in playable_chapters:
 		main_node.call("load_chapter", cid)
 		await tree.process_frame
@@ -725,7 +726,7 @@ func _test_main_game_manager_flow(tree: SceneTree) -> void:
 		var next_btn: Button = results_modal.find_child("NextButton", true, false) as Button
 		assert_not_null(next_btn, "ResultsModal must contain NextButton")
 		if next_btn != null:
-			for cid: String in ["chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7"]:
+			for cid: String in ["chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8"]:
 				results_modal.call("show_results", cid, cid, 20.0, 3, 20.0, 3, true)
 				assert_true(next_btn.visible, "ResultsModal NextButton must be visible for %s" % cid)
 				assert_eq(next_btn.text, "Следующая глава", "ResultsModal NextButton for %s must say 'Следующая глава'" % cid)
@@ -734,11 +735,11 @@ func _test_main_game_manager_flow(tree: SceneTree) -> void:
 				assert_true(modal_texts.contains("БЕЗ ОШИБОК!"), "ResultsModal must display 'БЕЗ ОШИБОК!' when flawless=true")
 				assert_true(modal_texts.contains("3"), "ResultsModal must display switches count")
 
-			results_modal.call("show_results", "chapter_8", "§8. Масштаб времени", 45.0, 2, 45.0, 5, false)
-			assert_true(next_btn.visible, "ResultsModal NextButton must be visible for chapter_8")
-			assert_eq(next_btn.text, "В «Черновик»", "ResultsModal NextButton for chapter_8 must say 'В «Черновик»'")
-			var ch8_texts: String = "\n".join(_collect_all_label_texts(results_modal))
-			assert_false(ch8_texts.contains("БЕЗ ОШИБОК!"), "ResultsModal must hide 'БЕЗ ОШИБОК!' when flawless=false")
+			results_modal.call("show_results", "chapter_9", "§9. Взлом Формул", 45.0, 2, 45.0, 5, false)
+			assert_true(next_btn.visible, "ResultsModal NextButton must be visible for chapter_9")
+			assert_eq(next_btn.text, "В «Черновик»", "ResultsModal NextButton for chapter_9 must say 'В «Черновик»'")
+			var ch9_texts: String = "\n".join(_collect_all_label_texts(results_modal))
+			assert_false(ch9_texts.contains("БЕЗ ОШИБОК!"), "ResultsModal must hide 'БЕЗ ОШИБОК!' when flawless=false")
 
 			results_modal.call("show_results", "sandbox", "Черновик", 10.0, 3, 10.0)
 			assert_false(next_btn.visible, "ResultsModal NextButton must be hidden for sandbox")

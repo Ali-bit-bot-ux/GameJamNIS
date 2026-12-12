@@ -115,6 +115,7 @@ func _process(delta: float) -> void:
 
 	if InputMap.has_action("reset_laws") and Input.is_action_just_pressed("reset_laws"):
 		PhysicsLaws.reset_to_defaults()
+		PhysicsLaws.configure_for_chapter(chapter_id)
 	if InputMap.has_action("restart_level") and Input.is_action_just_pressed("restart_level"):
 		if get_tree() != null and get_tree().current_scene == self:
 			restart_chapter()

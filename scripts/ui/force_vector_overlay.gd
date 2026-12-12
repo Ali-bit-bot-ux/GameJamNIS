@@ -105,7 +105,10 @@ func compute_active_vectors() -> Array[Dictionary]:
 	if _hero == null or not is_instance_valid(_hero):
 		return result
 
-	var fg: Vector3 = PhysicsLaws.compute_gravity_force(PhysicsLaws.hero_mass)
+	var vel: Vector3 = _hero.linear_velocity
+	var eff_mass: float = PhysicsLaws.get_effective_hero_mass()
+	var g_scale: float = PhysicsLaws.get_effective_hero_gravity_scale(vel.x)
+	var fg: Vector3 = PhysicsLaws.compute_gravity_force(eff_mass) * g_scale
 	result.append({
 		"id": "Fg",
 		"label": "Fg",
@@ -114,7 +117,6 @@ func compute_active_vectors() -> Array[Dictionary]:
 		"scale": 0.11,
 	})
 
-	var vel: Vector3 = _hero.linear_velocity
 	if vel.length() > 0.15:
 		result.append({
 			"id": "v",
@@ -124,9 +126,10 @@ func compute_active_vectors() -> Array[Dictionary]:
 			"scale": 0.24,
 		})
 
-	if _hero.is_grounded() and absf(vel.x) > 0.2 and PhysicsLaws.friction > 0.01:
-		var normal_force: float = PhysicsLaws.hero_mass * absf(PhysicsLaws.gravity)
-		var f_fric_mag: float = PhysicsLaws.friction * normal_force
+	var eff_friction: float = PhysicsLaws.get_effective_friction()
+	if _hero.is_grounded() and absf(vel.x) > 0.2 and eff_friction > 0.01:
+		var normal_force: float = eff_mass * absf(PhysicsLaws.gravity) * g_scale
+		var f_fric_mag: float = eff_friction * normal_force
 		var f_fric := Vector3(-signf(vel.x) * f_fric_mag, 0.0, 0.0)
 		result.append({
 			"id": "Fтр",

@@ -57,7 +57,13 @@ const CHAPTER_LAWS: Dictionary = {
 	"chapter_6": ["gravity", "elasticity", "friction", "hero_mass", "magnetic_field", "fluid_density", "mirror_angle"],
 	"chapter_7": ["wind_power", "hero_mass", "gravity"],
 	"chapter_8": ["time_scale", "gravity", "elasticity", "hero_mass"],
+	"chapter_9": ["gravity", "hero_mass", "friction", "magnetic_field"],
 	"sandbox": ["gravity", "elasticity", "friction", "hero_mass", "magnetic_field", "fluid_density", "mirror_angle", "wind_power", "time_scale"],
+}
+
+const CHAPTER_FEATURES: Dictionary = {
+	"chapter_9": ["formula_hack"],
+	"sandbox": ["formula_hack"],
 }
 
 var _suppress_signal: bool = false
@@ -146,6 +152,11 @@ var active_laws: PackedStringArray = PackedStringArray([
 	"time_scale",
 ])
 
+var formula_hack_enabled: bool = false
+var struck_vars: Dictionary = {}
+var swapped_vars: Dictionary = {}
+var _active_features: PackedStringArray = PackedStringArray()
+
 
 ## Clamps all law parameters to their valid physical ranges.
 func clamp_laws() -> void:
@@ -176,7 +187,8 @@ func clamp_laws() -> void:
 
 ## Restores all physics laws to their Earth-standard defaults and emits laws_changed once if anything changed.
 func reset_to_defaults() -> void:
-	if not _has_any_difference(
+	var hacks_changed: bool = formula_hack_enabled or not _active_features.is_empty() or not struck_vars.is_empty() or not swapped_vars.is_empty()
+	if not hacks_changed and not _has_any_difference(
 		DEFAULT_GRAVITY,
 		DEFAULT_ELASTICITY,
 		DEFAULT_FRICTION,
@@ -198,6 +210,10 @@ func reset_to_defaults() -> void:
 	mirror_angle = DEFAULT_MIRROR_ANGLE
 	wind_power = DEFAULT_WIND_POWER
 	time_scale = DEFAULT_TIME_SCALE
+	formula_hack_enabled = false
+	_active_features = PackedStringArray()
+	struck_vars.clear()
+	swapped_vars.clear()
 	_suppress_signal = false
 	laws_changed.emit()
 
@@ -209,6 +225,16 @@ func configure_for_chapter(chapter_id: String) -> PackedStringArray:
 	for entry: Variant in raw_list:
 		next_laws.append(str(entry))
 	active_laws = next_laws
+
+	var raw_features: Array = CHAPTER_FEATURES.get(chapter_id, []) as Array
+	var next_features: PackedStringArray = PackedStringArray()
+	for feat: Variant in raw_features:
+		next_features.append(str(feat))
+	_active_features = next_features
+	formula_hack_enabled = _active_features.has("formula_hack")
+	struck_vars.clear()
+	swapped_vars.clear()
+
 	active_laws_changed.emit(active_laws)
 	return active_laws.duplicate()
 
@@ -216,6 +242,81 @@ func configure_for_chapter(chapter_id: String) -> PackedStringArray:
 ## Returns true if the given law key is active in the current chapter configuration.
 func is_law_active(law_name: String) -> bool:
 	return active_laws.has(law_name)
+
+
+## Returns true if the given chapter feature (e.g. "formula_hack") is enabled.
+func is_feature_enabled(feature_name: String) -> bool:
+	if feature_name == "formula_hack":
+		return formula_hack_enabled
+	return _active_features.has(feature_name)
+
+
+## Toggles striking out a variable in formula hacker mode and emits laws_changed.
+func toggle_strike_var(key: String) -> void:
+	if key.is_empty():
+		return
+	if bool(struck_vars.get(key, false)):
+		struck_vars.erase(key)
+	else:
+		struck_vars[key] = true
+	laws_changed.emit()
+
+
+## Returns true if the given variable key is currently struck out.
+func is_var_struck(key: String) -> bool:
+	return bool(struck_vars.get(key, false))
+
+
+## Toggles swapping a variable in formula hacker mode and emits laws_changed.
+func toggle_swap_var(key: String) -> void:
+	if key.is_empty():
+		return
+	if bool(swapped_vars.get(key, false)):
+		swapped_vars.erase(key)
+	else:
+		swapped_vars[key] = true
+	laws_changed.emit()
+
+
+## Returns true if the given variable key is currently swapped.
+func is_var_swapped(key: String) -> bool:
+	return bool(swapped_vars.get(key, false))
+
+
+## Clears all active struck and swapped formula hacks without disabling the chapter feature.
+func clear_formula_hacks() -> void:
+	if struck_vars.is_empty() and swapped_vars.is_empty():
+		return
+	struck_vars.clear()
+	swapped_vars.clear()
+	laws_changed.emit()
+
+
+## Returns effective hero mass, substituting |B| when mass_uses_magnet hack is active.
+func get_effective_hero_mass() -> float:
+	if formula_hack_enabled and is_var_swapped("mass_uses_magnet"):
+		return clampf(1.0 + absf(magnetic_field) * 8.5, MIN_HERO_MASS, MAX_HERO_MASS)
+	return hero_mass
+
+
+## Returns effective HeroBall gravity_scale based on active formula hacks and horizontal speed.
+func get_effective_hero_gravity_scale(hero_speed_x: float) -> float:
+	if not formula_hack_enabled:
+		return 1.0
+	var safe_speed_x: float = hero_speed_x if is_finite(hero_speed_x) else 0.0
+	if is_var_swapped("gravity_uses_speed"):
+		return clampf(absf(safe_speed_x) / 3.5, 0.0, 1.5)
+	if is_var_struck("mass_in_gravity"):
+		var m_eff: float = get_effective_hero_mass()
+		return clampf(1.5 / maxf(0.5, m_eff), 0.16, 2.0)
+	return 1.0
+
+
+## Returns effective hero friction coefficient (0.0 when friction_mu is struck out).
+func get_effective_friction() -> float:
+	if formula_hack_enabled and is_var_struck("friction_mu"):
+		return 0.0
+	return friction
 
 
 ## Computes 2.5D gravity force vector F_g = (0, -m * g, 0) for the given mass.
@@ -319,10 +420,29 @@ func get_formula_readout(
 ) -> Dictionary:
 	match law_name:
 		"gravity":
-			var fg: float = hero_mass * gravity
+			var m_eff: float = get_effective_hero_mass()
+			if formula_hack_enabled and is_var_swapped("gravity_uses_speed"):
+				var g_scale: float = get_effective_hero_gravity_scale(sample_speed)
+				var fg_speed: float = m_eff * gravity * g_scale
+				return {
+					"symbol": "g",
+					"formula": "F_g = v · g (%.1f м/с, %.1f Н)" % [sample_speed, fg_speed],
+					"value_text": "%.1f" % gravity,
+					"unit": "м/с²",
+				}
+			if formula_hack_enabled and is_var_struck("mass_in_gravity"):
+				var g_scale: float = get_effective_hero_gravity_scale(sample_speed)
+				var fg_struck: float = m_eff * gravity * g_scale
+				return {
+					"symbol": "g",
+					"formula": "F_g = [X m] · g = %.1f Н" % fg_struck,
+					"value_text": "%.1f" % gravity,
+					"unit": "м/с²",
+				}
+			var fg: float = m_eff * gravity
 			return {
 				"symbol": "g",
-				"formula": "F_g = m · g = %.1f · %.1f = %.1f Н" % [hero_mass, gravity, fg],
+				"formula": "F_g = m · g = %.1f · %.1f = %.1f Н" % [m_eff, gravity, fg],
 				"value_text": "%.1f" % gravity,
 				"unit": "м/с²",
 			}
@@ -335,6 +455,13 @@ func get_formula_readout(
 				"unit": "",
 			}
 		"friction":
+			if formula_hack_enabled and is_var_struck("friction_mu"):
+				return {
+					"symbol": "μ",
+					"formula": "F_тр = [X mu] · N = 0.0 Н",
+					"value_text": "0.00",
+					"unit": "",
+				}
 			var f_fric: float = friction * sample_normal
 			return {
 				"symbol": "μ",
@@ -343,11 +470,19 @@ func get_formula_readout(
 				"unit": "",
 			}
 		"hero_mass":
-			var momentum: float = hero_mass * sample_speed
+			var m_eff: float = get_effective_hero_mass()
+			var momentum: float = m_eff * sample_speed
+			if formula_hack_enabled and is_var_swapped("mass_uses_magnet"):
+				return {
+					"symbol": "m",
+					"formula": "m = |B| = %.1f кг (p = %.1f кг·м/с)" % [m_eff, momentum],
+					"value_text": "%.1f" % m_eff,
+					"unit": "кг",
+				}
 			return {
 				"symbol": "m",
-				"formula": "p = m · v = %.1f · %.1f = %.1f кг·м/с" % [hero_mass, sample_speed, momentum],
-				"value_text": "%.1f" % hero_mass,
+				"formula": "p = m · v = %.1f · %.1f = %.1f кг·м/с" % [m_eff, sample_speed, momentum],
+				"value_text": "%.1f" % m_eff,
 				"unit": "кг",
 			}
 		"magnetic_field":

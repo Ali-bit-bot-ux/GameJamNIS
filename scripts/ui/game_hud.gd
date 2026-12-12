@@ -145,6 +145,13 @@ const SANDBOX_LABELS: Dictionary = {
 	"timed_gate": "Шлюз",
 }
 
+const FORMULA_HACK_SPECS: Array[Dictionary] = [
+	{"key": "mass_in_gravity", "type": "strike", "loc_key": "hack.mass_in_gravity", "fallback": "[X m] F_g без массы"},
+	{"key": "gravity_uses_speed", "type": "swap", "loc_key": "hack.gravity_uses_speed", "fallback": "F_g = v · g"},
+	{"key": "mass_uses_magnet", "type": "swap", "loc_key": "hack.mass_uses_magnet", "fallback": "m = |B|"},
+	{"key": "friction_mu", "type": "strike", "loc_key": "hack.friction_mu", "fallback": "[X μ] Лёд везде"},
+]
+
 @onready var _top_bar_panel: PanelContainer = $TopBarPanel
 @onready var _top_bar_flow: HFlowContainer = $TopBarPanel/TopBarFlow
 @onready var _menu_btn: Button = $TopBarPanel/TopBarFlow/MenuButton
@@ -193,6 +200,9 @@ var _law_sliders: Dictionary = {}
 var _law_formula_labels: Dictionary = {}
 var _law_preset_buttons: Dictionary = {}
 var _catalog_buttons: Dictionary = {}
+var _formula_hack_section: PanelContainer = null
+var _hack_header_label: Label = null
+var _hack_buttons: Dictionary = {}
 
 var _syncing_ui: bool = false
 var _formulas_collapsed: bool = false
@@ -388,6 +398,10 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_H:
 			trigger_hint()
 			handled = true
+		KEY_X:
+			if PhysicsLaws.formula_hack_enabled:
+				PhysicsLaws.toggle_strike_var("mass_in_gravity")
+				handled = true
 
 	if handled:
 		_play_ui_click()
@@ -490,6 +504,16 @@ func get_sandbox_bar() -> Control:
 	return _sandbox_bar
 
 
+## Returns the FormulaHackSection panel inside MarginCard.
+func get_formula_hack_section() -> Control:
+	return _formula_hack_section
+
+
+## Returns the clickable Formula Hack tile button for the given key.
+func get_formula_hack_button(hack_key: String) -> Button:
+	return _hack_buttons.get(hack_key, null) as Button
+
+
 ## Adjusts layout, panel sizing, and touch controls visibility based on viewport dimensions and SaveManager settings.
 func update_responsive_layout(viewport_size: Vector2) -> void:
 	var was_updating: bool = _updating_layout
@@ -551,7 +575,8 @@ func update_responsive_layout(viewport_size: Vector2) -> void:
 				bottom_reserve = absf(_sandbox_bar.offset_top) + 10.0
 			var max_card_h: float = clampf(height - top_offset - bottom_reserve, 96.0, maxf(96.0, height - top_offset - 8.0))
 			var active_count: int = maxi(1, PhysicsLaws.active_laws.size())
-			var ideal_card_h: float = 54.0 + float(active_count) * (132.0 if TextbookTheme.is_large_font() else 116.0)
+			var hack_extra_h: float = 112.0 if PhysicsLaws.formula_hack_enabled else 0.0
+			var ideal_card_h: float = 54.0 + float(active_count) * (132.0 if TextbookTheme.is_large_font() else 116.0) + hack_extra_h
 			var card_h: float = minf(ideal_card_h, max_card_h)
 			_margin_card.offset_bottom = minf(height - 8.0, top_offset + card_h)
 
@@ -635,6 +660,9 @@ func _build_law_rows() -> void:
 	_law_sliders.clear()
 	_law_formula_labels.clear()
 	_law_preset_buttons.clear()
+	_hack_buttons.clear()
+	_formula_hack_section = null
+	_hack_header_label = null
 
 	for spec: Dictionary in LAW_SPECS:
 		var law_name: String = str(spec["name"])
@@ -704,7 +732,9 @@ func _build_law_rows() -> void:
 		_law_formula_labels[law_name] = formula_lbl
 		_law_preset_buttons[law_name] = preset_entries
 
+	_build_formula_hack_section()
 	_refresh_law_row_highlights()
+	_refresh_formula_hack_ui()
 
 
 func _build_sandbox_buttons() -> void:
@@ -792,6 +822,7 @@ func _sync_sliders_from_laws() -> void:
 		if lbl != null:
 			var readout: Dictionary = PhysicsLaws.get_formula_readout(law_name)
 			lbl.text = str(readout.get("formula", ""))
+	_refresh_formula_hack_ui()
 	_syncing_ui = false
 
 
@@ -801,6 +832,7 @@ func _refresh_visible_laws() -> void:
 		var row: Control = _law_rows.get(law_name, null) as Control
 		if row != null:
 			row.visible = PhysicsLaws.is_law_active(law_name)
+	_refresh_formula_hack_ui()
 	update_responsive_layout(_get_effective_layout_size())
 
 
@@ -1061,6 +1093,8 @@ func _on_mute_pressed() -> void:
 func _on_reset_laws_pressed() -> void:
 	_play_ui_click()
 	PhysicsLaws.reset_to_defaults()
+	if _chapter != null and is_instance_valid(_chapter):
+		PhysicsLaws.configure_for_chapter(_chapter.chapter_id)
 
 
 func _on_restart_pressed() -> void:
@@ -1154,6 +1188,7 @@ func _reapply_all_styles() -> void:
 	else:
 		_highlight_selected_catalog("")
 	_refresh_law_row_highlights()
+	_refresh_formula_hack_ui()
 
 
 func _refresh_localized_texts() -> void:
@@ -1210,6 +1245,111 @@ func _refresh_localized_texts() -> void:
 		if cbtn != null:
 			cbtn.text = _tr("sandbox.item.%s" % item_id, str(SANDBOX_LABELS.get(item_id, item_id)))
 	_refresh_sandbox_state()
+	_refresh_formula_hack_texts()
+	_refresh_formula_hack_ui()
+
+
+func _build_formula_hack_section() -> void:
+	if _laws_container == null:
+		return
+	var section := PanelContainer.new()
+	section.name = "FormulaHackSection"
+	section.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	section.mouse_filter = Control.MOUSE_FILTER_STOP
+	section.visible = PhysicsLaws.formula_hack_enabled
+
+	var vbox := VBoxContainer.new()
+	vbox.name = "HackVBox"
+	vbox.add_theme_constant_override("separation", 6)
+	vbox.mouse_filter = Control.MOUSE_FILTER_STOP
+	section.add_child(vbox)
+
+	var header := Label.new()
+	header.name = "HackHeaderLabel"
+	header.text = _tr("hack.header", "Взлом формул [X]")
+	header.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	TextbookTheme.style_label(header, 13, TextbookTheme.COLOR_RED_RULE)
+	vbox.add_child(header)
+
+	var grid := GridContainer.new()
+	grid.name = "HackButtonsGrid"
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	vbox.add_child(grid)
+
+	for spec: Dictionary in FORMULA_HACK_SPECS:
+		var hkey: String = str(spec["key"])
+		var htype: String = str(spec["type"])
+		var btn := Button.new()
+		btn.name = "HackBtn_%s" % hkey
+		btn.text = _tr(str(spec["loc_key"]), str(spec["fallback"]))
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		btn.custom_minimum_size = Vector2(0.0, 30.0)
+		btn.pressed.connect(_on_hack_button_pressed.bind(hkey, htype))
+		grid.add_child(btn)
+		_hack_buttons[hkey] = btn
+
+	_laws_container.add_child(section)
+	_formula_hack_section = section
+	_hack_header_label = header
+
+
+func _on_hack_button_pressed(hack_key: String, hack_type: String) -> void:
+	_play_ui_click()
+	if not PhysicsLaws.formula_hack_enabled:
+		return
+	if hack_type == "strike":
+		PhysicsLaws.toggle_strike_var(hack_key)
+	else:
+		PhysicsLaws.toggle_swap_var(hack_key)
+
+
+func _refresh_formula_hack_texts() -> void:
+	if _hack_header_label != null:
+		_hack_header_label.text = _tr("hack.header", "Взлом формул [X]")
+	for spec: Dictionary in FORMULA_HACK_SPECS:
+		var hkey: String = str(spec["key"])
+		var btn: Button = _hack_buttons.get(hkey, null) as Button
+		if btn != null:
+			btn.text = _tr(str(spec["loc_key"]), str(spec["fallback"]))
+
+
+func _refresh_formula_hack_ui() -> void:
+	if _formula_hack_section != null:
+		_formula_hack_section.visible = PhysicsLaws.formula_hack_enabled
+		var sec_style := TextbookTheme.make_paper_panel_style(
+			Color(0.99, 0.94, 0.91, 0.95),
+			TextbookTheme.COLOR_RED_RULE,
+			2,
+			6,
+			8,
+			6
+		)
+		_formula_hack_section.add_theme_stylebox_override("panel", sec_style)
+	if _hack_header_label != null:
+		TextbookTheme.style_label(_hack_header_label, 13, TextbookTheme.COLOR_RED_RULE)
+	for spec: Dictionary in FORMULA_HACK_SPECS:
+		var hkey: String = str(spec["key"])
+		var htype: String = str(spec["type"])
+		var btn: Button = _hack_buttons.get(hkey, null) as Button
+		if btn == null:
+			continue
+		var is_active: bool = PhysicsLaws.is_var_struck(hkey) if htype == "strike" else PhysicsLaws.is_var_swapped(hkey)
+		if is_active:
+			btn.add_theme_stylebox_override("normal", TextbookTheme.make_button_style(TextbookTheme.COLOR_RED_RULE, TextbookTheme.COLOR_BRASS_BTN, 6, 6, 4))
+			btn.add_theme_stylebox_override("hover", TextbookTheme.make_button_style(TextbookTheme.COLOR_RED_RULE.lightened(0.08), TextbookTheme.COLOR_BRASS_BTN, 6, 6, 4))
+			btn.add_theme_stylebox_override("pressed", TextbookTheme.make_button_style(TextbookTheme.COLOR_RED_RULE.darkened(0.1), TextbookTheme.COLOR_BRASS_BTN, 6, 6, 4))
+			btn.add_theme_stylebox_override("focus", TextbookTheme.make_button_style(TextbookTheme.COLOR_RED_RULE.lightened(0.08), TextbookTheme.COLOR_INK_BORDER, 6, 6, 4))
+			btn.add_theme_color_override("font_color", TextbookTheme.COLOR_PAPER_CREAM)
+			btn.add_theme_color_override("font_hover_color", TextbookTheme.COLOR_PAPER_CREAM)
+			btn.add_theme_color_override("font_pressed_color", TextbookTheme.COLOR_PAPER_CREAM)
+			btn.add_theme_color_override("font_focus_color", TextbookTheme.COLOR_PAPER_CREAM)
+			btn.add_theme_font_size_override("font_size", TextbookTheme.scaled_font(11))
+		else:
+			TextbookTheme.style_paper_button(btn, 11, 6, 4)
 
 
 func _resolve_chapter_title(chapter_id: String, fallback: String) -> String:

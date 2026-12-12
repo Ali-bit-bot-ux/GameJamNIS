@@ -114,9 +114,9 @@
 ### Этап 7 — Версия на 1-е место: Взлом Формул, Сгиб Страницы 3D, Калька-Призрак, RU/EN и Подача (ветка `feature/stage7-polish-and-depth`)
 - [x] **Шаг 25 (`game-coder`):** Локализация RU/EN (`Localization` autoload), расширенные Настройки (громкость музыки/эффектов, крупный шрифт, режим дальтоников, сброс прогресса с подтверждением), система Подсказок (`H` с подсветкой закона) и Пролог `§0` («Как читать поля», `chapter_0`).
   - *Проверка:* `tests/test_localization.gd` и `tests/test_onboarding_and_settings.gd`.
-- [/] **Шаг 26 (`game-coder` + `gamedesign-sound-integrator`):** Механика «Взломай Формулу» (зачёркивание `m` в `F_g`, `F_g = v·g`, `m = |B|`, зачёркивание `μ`) + Глава IX «§9. Взлом Формул».
+- [x] **Шаг 26 (`game-coder` + `gamedesign-sound-integrator`):** Механика «Взломай Формулу» (зачёркивание `m` в `F_g`, `F_g = v·g`, `m = |B|`, зачёркивание `μ`) + Глава IX «§9. Взлом Формул».
   - *Проверка:* `tests/test_formula_hacker.gd` и `_test_chapter_9_scene_and_mechanics` в `tests/test_chapters.gd`.
-- [ ] **Шаг 27 (`asset-modeler` + `game-coder` + `gamedesign-sound-integrator`):** Механика «Сгиб Страницы» в 3D (`PaperFoldController`, `[Tab]`) + Глава X «§10. Сгиб Страницы» (смыкание пропасти и прямая передача лазера сквозь складку).
+- [/] **Шаг 27 (`asset-modeler` + `game-coder` + `gamedesign-sound-integrator`):** Механика «Сгиб Страницы» в 3D (`PaperFoldController`, `[Tab]`) + Глава X «§10. Сгиб Страницы» (смыкание пропасти и прямая передача лазера сквозь складку).
   - *Проверка:* `tests/test_paper_fold.gd` и `_test_chapter_10_scene_and_mechanics` в `tests/test_chapters.gd`.
 - [ ] **Шаг 28 (`asset-modeler` + `game-coder` + `gamedesign-sound-integrator`):** Механика «Калька-Призрак» (`TracingGhostController`, `[T]`, префаб `ghost_ball.tscn`) + Глава XI «§11. Калька-Призрак» (кооп с двойником на нефиксируемых весах).
   - *Проверка:* `tests/test_tracing_ghost.gd` и `_test_chapter_11_scene_and_mechanics` в `tests/test_chapters.gd`.

@@ -14,6 +14,7 @@ const CHAPTER_SCENES: Dictionary = {
 	"chapter_6": "res://scenes/chapters/chapter_6.tscn",
 	"chapter_7": "res://scenes/chapters/chapter_7.tscn",
 	"chapter_8": "res://scenes/chapters/chapter_8.tscn",
+	"chapter_9": "res://scenes/chapters/chapter_9.tscn",
 	"sandbox": "res://scenes/chapters/sandbox.tscn",
 }
 
@@ -26,7 +27,8 @@ const NEXT_CHAPTER_MAP: Dictionary = {
 	"chapter_5": "chapter_6",
 	"chapter_6": "chapter_7",
 	"chapter_7": "chapter_8",
-	"chapter_8": "sandbox",
+	"chapter_8": "chapter_9",
+	"chapter_9": "sandbox",
 }
 
 const PAGE_TURN_DURATION: float = 0.26
