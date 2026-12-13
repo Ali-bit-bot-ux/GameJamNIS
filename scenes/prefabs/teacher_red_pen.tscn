@@ -1,0 +1,59 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://scripts/entities/teacher_red_pen.gd" id="1"]
+[ext_resource type="Material" path="res://resources/materials/mat_flag_red.tres" id="2"]
+[ext_resource type="Material" path="res://resources/materials/mat_brass_hero.tres" id="3"]
+[ext_resource type="Material" path="res://resources/materials/mat_steel_metal.tres" id="4"]
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_barrel"]
+top_radius = 0.12
+bottom_radius = 0.14
+height = 2.1
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_ring"]
+top_radius = 0.15
+bottom_radius = 0.15
+height = 0.16
+
+[sub_resource type="BoxMesh" id="BoxMesh_clip"]
+size = Vector3(0.06, 0.9, 0.08)
+
+[sub_resource type="CylinderMesh" id="CylinderMesh_nib"]
+top_radius = 0.11
+bottom_radius = 0.025
+height = 0.55
+
+[sub_resource type="SphereMesh" id="SphereMesh_tip"]
+radius = 0.05
+height = 0.1
+
+[node name="TeacherRedPen" type="Node3D"]
+script = ExtResource("1")
+
+[node name="PenVisual" type="Node3D" parent="."]
+transform = Transform3D(0.939693, 0.34202, 0, -0.34202, 0.939693, 0, 0, 0, 1, 0, 0, 0)
+
+[node name="PenBarrel" type="MeshInstance3D" parent="PenVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.35, 0)
+mesh = SubResource("CylinderMesh_barrel")
+surface_material_override/0 = ExtResource("2")
+
+[node name="PenGripRing" type="MeshInstance3D" parent="PenVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.36, 0)
+mesh = SubResource("CylinderMesh_ring")
+surface_material_override/0 = ExtResource("3")
+
+[node name="PenClip" type="MeshInstance3D" parent="PenVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.16, 1.75, 0)
+mesh = SubResource("BoxMesh_clip")
+surface_material_override/0 = ExtResource("3")
+
+[node name="PenNib" type="MeshInstance3D" parent="PenVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.04, 0)
+mesh = SubResource("CylinderMesh_nib")
+surface_material_override/0 = ExtResource("4")
+
+[node name="PenTip" type="MeshInstance3D" parent="PenVisual"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.24, 0)
+mesh = SubResource("SphereMesh_tip")
+surface_material_override/0 = ExtResource("2")

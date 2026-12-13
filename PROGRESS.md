@@ -38,6 +38,7 @@
 - [x] Шаг 31: Web-экспорт, медиа для itch.io, `ITCH_PAGE.md` и плейтест Playwright (`0 errors`, `7` скриншотов в `build/itch_media/`)
 - [x] Шаг 32: Независимое код-ревью Этапа 7 и исправление замечаний (**10897 passed, 0 failed across 17 suite(s)**)
 - [x] Шаг 33: Слияние `feature/stage7-polish-and-depth` в `main` и финальный контроль (**10897 passed, 0 failed across 17 suite(s)**)
+- [x] Шаг 34: Живая 3D Красная Ручка Учителя (`TeacherRedPen`) и Босс-Глава XII (`chapter_12.tscn`), ревью-фиксы, Web-экспорт и живая проверка в Playwright (**11428 passed, 0 failed across 18 suite(s)**, `0` console errors)
 
 ## Решения и заметки
 - **Движок:** Godot `4.7.2.stable` (найден в `D:\User\Загрузки\Godot_v4.7.2-stable_win64.exe\`, шаблоны экспорта Web `4.7.2.stable` уже установлены).

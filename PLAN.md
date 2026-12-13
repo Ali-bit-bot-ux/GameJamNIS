@@ -130,3 +130,9 @@
   - *Проверка:* все тесты зелёные (`0 failed`), ZIP обновлён.
 - [x] **Шаг 33 (`game-coder`):** Закрытие `PLAN.md` и `PROGRESS.md`, финальное слияние `feature/stage7-polish-and-depth` -> `main` и контрольный прогон всех автотестов на ветке `main`.
   - *Проверка:* 100% зелёные сьюты на `main`, чистый `git status`.
+
+---
+
+## Этап 8: Живой Учитель — Красная Ручка и Босс-Глава XII
+- [x] **Шаг 34:** Синтез звука `pen_scratch`, VFX `spawn_red_ink_burst`, 3D-префаб `teacher_red_pen.tscn`, реактивная логика `TeacherRedPen` (красный потолок, груз `!`, кража и применение `[-]` по `[E]`), Босс-Глава XII `chapter_12.tscn`, кнопка `MinusButton` в `GameHUD`, `BossPenButton` в `MainMenu`, автотесты `tests/test_teacher_red_pen.gd`, живая проверка Web в Playwright и слияние `feature/living-red-pen` в `main`.
+  - *Проверка:* `tests/test_teacher_red_pen.gd` (214 assertions) + полный прогон `run_tests.gd` (**11428 passed, 0 failed across 18 suite(s)**), скриншот `build/itch_media/ch12_boss_red_pen.png` без ошибок консоли.

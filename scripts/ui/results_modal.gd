@@ -164,7 +164,7 @@ func _populate_texts() -> void:
 			_top_times_label.visible = false
 
 	if _next_btn != null:
-		if _last_chapter_id == "chapter_11":
+		if _last_chapter_id == "chapter_12":
 			_next_btn.text = _tr("results.to_sandbox", "В «Черновик»")
 			_next_btn.visible = true
 		elif _last_chapter_id == "sandbox" or _last_chapter_id == "daily_challenge":

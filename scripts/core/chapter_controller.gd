@@ -173,6 +173,11 @@ func restart_chapter() -> void:
 		fold_ctrl = _find_node_by_method(self, "set_folded")
 	if fold_ctrl != null and is_instance_valid(fold_ctrl) and fold_ctrl.has_method("set_folded"):
 		fold_ctrl.call("set_folded", false, true)
+	var pen_ctrl: Node = find_child("TeacherRedPen", true, false)
+	if pen_ctrl == null:
+		pen_ctrl = _find_node_by_method(self, "reset_pen")
+	if pen_ctrl != null and is_instance_valid(pen_ctrl) and pen_ctrl.has_method("reset_pen"):
+		pen_ctrl.call("reset_pen")
 	if _hero != null:
 		_hero.set_checkpoint(_hero_start_pos)
 		_hero.respawn_at_checkpoint()

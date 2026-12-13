@@ -11,6 +11,7 @@ signal red_pen_note_shown(key: String)
 
 const PaperFoldControllerScript := preload("res://scripts/entities/paper_fold_controller.gd")
 const TracingGhostControllerScript := preload("res://scripts/entities/tracing_ghost_controller.gd")
+const TeacherRedPenScript := preload("res://scripts/entities/teacher_red_pen.gd")
 
 const NARROW_VIEWPORT_WIDTH: float = 960.0
 const OOB_TOAST_DURATION: float = 1.8
@@ -171,6 +172,7 @@ const FORMULA_HACK_SPECS: Array[Dictionary] = [
 @onready var _hint_btn: Button = get_node_or_null("TopBarPanel/TopBarFlow/HintButton") as Button
 @onready var _fold_btn: Button = get_node_or_null("TopBarPanel/TopBarFlow/FoldButton") as Button
 @onready var _ghost_btn: Button = get_node_or_null("TopBarPanel/TopBarFlow/GhostButton") as Button
+@onready var _minus_btn: Button = get_node_or_null("TopBarPanel/TopBarFlow/MinusButton") as Button
 @onready var _collapse_btn: Button = $TopBarPanel/TopBarFlow/CollapseButton
 
 @onready var _margin_card: PanelContainer = $MarginCard
@@ -208,6 +210,7 @@ var _sandbox: SandboxController = null
 var _hero: HeroBall = null
 var _fold_controller: PaperFoldControllerScript = null
 var _ghost_controller: TracingGhostControllerScript = null
+var _teacher_pen: TeacherRedPenScript = null
 
 var _law_rows: Dictionary = {}
 var _law_title_labels: Dictionary = {}
@@ -504,6 +507,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			if _ghost_controller != null and is_instance_valid(_ghost_controller):
 				_ghost_controller.toggle_ghost()
 				handled = true
+		KEY_E:
+			if _teacher_pen != null and is_instance_valid(_teacher_pen):
+				if not _teacher_pen.use_stolen_minus().is_empty():
+					handled = true
+				_refresh_minus_button()
 
 	if handled:
 		_play_ui_click()
@@ -579,6 +587,15 @@ func bind_chapter(controller: ChapterController) -> void:
 			if not _ghost_controller.ghost_cleared.is_connected(_on_ghost_cleared):
 				_ghost_controller.ghost_cleared.connect(_on_ghost_cleared)
 
+		_teacher_pen = _find_teacher_pen(_chapter)
+		if _teacher_pen != null:
+			if not _teacher_pen.minus_stolen.is_connected(_on_pen_minus_changed):
+				_teacher_pen.minus_stolen.connect(_on_pen_minus_changed)
+			if not _teacher_pen.minus_injected.is_connected(_on_pen_minus_injected):
+				_teacher_pen.minus_injected.connect(_on_pen_minus_injected)
+			if not _teacher_pen.teacher_comment.is_connected(_on_pen_teacher_comment):
+				_teacher_pen.teacher_comment.connect(_on_pen_teacher_comment)
+
 	if _sandbox != null:
 		if not _sandbox.object_spawned.is_connected(_on_sandbox_object_spawned):
 			_sandbox.object_spawned.connect(_on_sandbox_object_spawned)
@@ -600,7 +617,13 @@ func bind_chapter(controller: ChapterController) -> void:
 	_refresh_settings_buttons()
 	_refresh_fold_button()
 	_refresh_ghost_button()
+	_refresh_minus_button()
 	update_responsive_layout(_get_effective_layout_size())
+
+
+## Returns true when the currently bound chapter contains a TeacherRedPen node.
+func has_teacher_pen() -> bool:
+	return _teacher_pen != null and is_instance_valid(_teacher_pen)
 
 
 ## Returns true when the currently bound chapter includes a PaperFoldController.
@@ -736,6 +759,11 @@ func trigger_chapter_special_action() -> String:
 		_ghost_controller.toggle_ghost()
 		_play_ui_click()
 		return "tracing_ghost"
+	if _teacher_pen != null and is_instance_valid(_teacher_pen):
+		_teacher_pen.use_stolen_minus()
+		_refresh_minus_button()
+		_play_ui_click()
+		return "teacher_red_pen"
 	if _sandbox != null and is_instance_valid(_sandbox):
 		var target_btn: Button = _catalog_buttons.get(_sandbox.selected_item_id, null) as Button
 		if target_btn == null and not _catalog_buttons.is_empty():
@@ -923,7 +951,7 @@ func _apply_styles() -> void:
 	if _timer_label != null:
 		TextbookTheme.style_label(_timer_label, 16, TextbookTheme.COLOR_RED_RULE)
 
-	for btn: Button in [_menu_btn, _vectors_btn, _mute_btn, _reset_laws_btn, _restart_btn, _hint_btn, _fold_btn, _ghost_btn, _collapse_btn]:
+	for btn: Button in [_menu_btn, _vectors_btn, _mute_btn, _reset_laws_btn, _restart_btn, _hint_btn, _fold_btn, _ghost_btn, _minus_btn, _collapse_btn]:
 		if btn != null:
 			TextbookTheme.style_paper_button(btn, 13, 10, 5)
 	if _reset_laws_btn != null:
@@ -933,6 +961,7 @@ func _apply_styles() -> void:
 	if _fold_btn != null:
 		TextbookTheme.style_button(_fold_btn, 13, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 10, 5)
 	_refresh_ghost_button()
+	_refresh_minus_button()
 
 	if _margin_card != null:
 		TextbookTheme.style_panel(_margin_card, true, 10, 10)
@@ -1133,9 +1162,11 @@ func _wire_top_bar() -> void:
 		_fold_btn.pressed.connect(_on_fold_pressed)
 	if _ghost_btn != null and not _ghost_btn.pressed.is_connected(_on_ghost_pressed):
 		_ghost_btn.pressed.connect(_on_ghost_pressed)
+	if _minus_btn != null and not _minus_btn.pressed.is_connected(_on_minus_pressed):
+		_minus_btn.pressed.connect(_on_minus_pressed)
 	if _collapse_btn != null and not _collapse_btn.pressed.is_connected(_on_collapse_pressed):
 		_collapse_btn.pressed.connect(_on_collapse_pressed)
-	for btn: Button in [_menu_btn, _vectors_btn, _mute_btn, _reset_laws_btn, _restart_btn, _hint_btn, _fold_btn, _ghost_btn, _collapse_btn]:
+	for btn: Button in [_menu_btn, _vectors_btn, _mute_btn, _reset_laws_btn, _restart_btn, _hint_btn, _fold_btn, _ghost_btn, _minus_btn, _collapse_btn]:
 		_wire_mouse_focus_release(btn)
 
 
@@ -1347,6 +1378,14 @@ func _unbind_chapter_signals() -> void:
 			_ghost_controller.playback_stopped.disconnect(_on_ghost_playback_stopped)
 		if _ghost_controller.ghost_cleared.is_connected(_on_ghost_cleared):
 			_ghost_controller.ghost_cleared.disconnect(_on_ghost_cleared)
+	if _teacher_pen != null and is_instance_valid(_teacher_pen):
+		if _teacher_pen.minus_stolen.is_connected(_on_pen_minus_changed):
+			_teacher_pen.minus_stolen.disconnect(_on_pen_minus_changed)
+		if _teacher_pen.minus_injected.is_connected(_on_pen_minus_injected):
+			_teacher_pen.minus_injected.disconnect(_on_pen_minus_injected)
+		if _teacher_pen.teacher_comment.is_connected(_on_pen_teacher_comment):
+			_teacher_pen.teacher_comment.disconnect(_on_pen_teacher_comment)
+	_teacher_pen = null
 	_chapter = null
 	_sandbox = null
 	_hero = null
@@ -1354,6 +1393,7 @@ func _unbind_chapter_signals() -> void:
 	_ghost_controller = null
 	_refresh_fold_button()
 	_refresh_ghost_button()
+	_refresh_minus_button()
 
 
 func _is_point_over_blocking_ui(screen_pos: Vector2) -> bool:
@@ -1637,6 +1677,57 @@ func _find_tracing_ghost_controller(root: Node) -> TracingGhostControllerScript:
 	return null
 
 
+func _find_teacher_pen(root: Node) -> TeacherRedPenScript:
+	if root == null or not is_instance_valid(root):
+		return null
+	if root is TeacherRedPenScript:
+		return root as TeacherRedPenScript
+	for child: Node in root.get_children():
+		var found: TeacherRedPenScript = _find_teacher_pen(child)
+		if found != null:
+			return found
+	return null
+
+
+func _on_minus_pressed() -> void:
+	_play_ui_click()
+	if _teacher_pen != null and is_instance_valid(_teacher_pen):
+		_teacher_pen.use_stolen_minus()
+	_refresh_minus_button()
+
+
+func _on_pen_minus_changed(_charges: int) -> void:
+	_refresh_minus_button()
+	update_responsive_layout(_get_effective_layout_size())
+
+
+func _on_pen_minus_injected(_effect: String) -> void:
+	_refresh_minus_button()
+	update_responsive_layout(_get_effective_layout_size())
+
+
+func _on_pen_teacher_comment(loc_key: String) -> void:
+	show_red_pen_note(loc_key, true)
+
+
+func _refresh_minus_button() -> void:
+	if _minus_btn == null:
+		return
+	var active: bool = has_teacher_pen()
+	_minus_btn.visible = active
+	if not active:
+		return
+	var charges: int = _teacher_pen.get_minus_charges()
+	if charges > 0:
+		_minus_btn.text = _tr("hud.minus_use", "Минус [E] (%d)") % charges
+		_minus_btn.disabled = false
+		TextbookTheme.style_button(_minus_btn, 13, TextbookTheme.COLOR_RED_RULE, TextbookTheme.COLOR_PAPER_CREAM, 10, 5)
+	else:
+		_minus_btn.text = _tr("hud.minus_empty", "Минус [0]")
+		_minus_btn.disabled = true
+		TextbookTheme.style_paper_button(_minus_btn, 13, 10, 5)
+
+
 func _on_collapse_pressed() -> void:
 	_play_ui_click()
 	_user_toggled_collapse = true
@@ -1782,10 +1873,14 @@ func _refresh_localized_texts() -> void:
 		if cbtn != null:
 			cbtn.text = _tr("sandbox.item.%s" % item_id, str(SANDBOX_LABELS.get(item_id, item_id)))
 	_refresh_sandbox_state()
+	_refresh_fold_button()
+	_refresh_ghost_button()
+	_refresh_minus_button()
 	_refresh_formula_hack_texts()
 	_refresh_formula_hack_ui()
 	_refresh_fold_button()
 	_refresh_ghost_button()
+	_refresh_minus_button()
 
 
 func _build_formula_hack_section() -> void:

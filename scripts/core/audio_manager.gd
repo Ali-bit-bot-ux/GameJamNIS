@@ -19,6 +19,7 @@ const SOUND_NAMES: Array[String] = [
 	"victory",
 	"ui_click",
 	"slider_tick",
+	"pen_scratch",
 	"out_of_bounds",
 	"water_splash",
 ]
@@ -31,6 +32,7 @@ const SOUND_COOLDOWNS: Dictionary = {
 	"magnet_pulse": 0.16,
 	"ui_click": 0.03,
 	"slider_tick": 0.04,
+	"pen_scratch": 0.15,
 	"water_splash": 0.10,
 }
 
@@ -369,6 +371,7 @@ func _synthesize_all_clips() -> void:
 	_streams["victory"] = _synth_victory()
 	_streams["ui_click"] = _synth_ui_click()
 	_streams["slider_tick"] = _synth_slider_tick()
+	_streams["pen_scratch"] = _synth_pen_scratch()
 	_streams["out_of_bounds"] = _synth_out_of_bounds()
 	_streams["water_splash"] = _synth_water_splash()
 
@@ -636,6 +639,27 @@ func _synth_out_of_bounds() -> AudioStreamWAV:
 		var attack: float = minf(1.0, t / 0.012)
 		var env: float = attack * exp(-t * 6.5) * (1.0 - pow(u, 3.0))
 		buf[i] = (sin(phase) * 0.78 + sin(phase * 0.5) * 0.2) * env * 0.62
+	return _samples_to_wav(buf)
+
+
+func _synth_pen_scratch() -> AudioStreamWAV:
+	var dur: float = 0.16
+	var n: int = int(dur * float(MIX_RATE))
+	var buf := PackedFloat32Array()
+	buf.resize(n)
+	var prev: float = 0.0
+	var lp: float = 0.0
+	for i: int in range(n):
+		var t: float = float(i) / float(MIX_RATE)
+		var u: float = t / dur
+		var white: float = _rng.randf_range(-1.0, 1.0)
+		lp = lerpf(lp, white, 0.42)
+		var scratch_hp: float = lp - prev * 0.72
+		prev = lp
+		var stroke_mod: float = 0.55 + 0.45 * absf(sin(u * PI * 3.0))
+		var env: float = minf(1.0, t / 0.006) * (1.0 - pow(u, 1.6)) * stroke_mod
+		var nib_tone: float = sin(TAU * lerpf(1180.0, 760.0, u) * t) * 0.22
+		buf[i] = clampf((scratch_hp * 1.15 + nib_tone) * env * 0.78, -0.95, 0.95)
 	return _samples_to_wav(buf)
 
 
