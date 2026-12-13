@@ -491,6 +491,7 @@ func _apply_styles() -> void:
 		TextbookTheme.style_paper_button(_settings_btn, 13, 12, 6)
 	if _language_quick_btn != null:
 		TextbookTheme.style_paper_button(_language_quick_btn, 13, 12, 6)
+	_apply_flagship_button_styles()
 
 	if _journal_panel != null:
 		TextbookTheme.style_panel(_journal_panel, true, 16, 12)
@@ -1010,6 +1011,48 @@ func _refresh_daily_button(save_mgr: Node) -> void:
 		TextbookTheme.style_button(_daily_btn, 13, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 14, 6)
 
 
+func _apply_flagship_button_styles() -> void:
+	if _boss_pen_btn != null:
+		_style_accent_badge_button(
+			_boss_pen_btn,
+			Color("#FCE5E2"),
+			Color("#F8CFCB"),
+			Color("#F2B8B2"),
+			Color("#B82925"),
+			Color("#7A1613")
+		)
+	if _alchemy_btn != null:
+		_style_accent_badge_button(
+			_alchemy_btn,
+			Color("#EAE6FB"),
+			Color("#DDD5F8"),
+			Color("#CEC2F4"),
+			Color("#5238A8"),
+			Color("#36217A")
+		)
+
+
+func _style_accent_badge_button(
+	btn: Button,
+	bg_norm: Color,
+	bg_hover: Color,
+	bg_press: Color,
+	border_col: Color,
+	text_col: Color
+) -> void:
+	TextbookTheme.style_button(btn, 13, bg_norm, text_col, 14, 6)
+	var norm_box := TextbookTheme.make_button_style(bg_norm, border_col, 6, 14, 6).duplicate() as StyleBoxFlat
+	norm_box.set_border_width_all(3)
+	var hov_box := TextbookTheme.make_button_style(bg_hover, border_col, 6, 14, 6).duplicate() as StyleBoxFlat
+	hov_box.set_border_width_all(3)
+	var prs_box := TextbookTheme.make_button_style(bg_press, border_col, 6, 14, 6).duplicate() as StyleBoxFlat
+	prs_box.set_border_width_all(3)
+	btn.add_theme_stylebox_override("normal", norm_box)
+	btn.add_theme_stylebox_override("hover", hov_box)
+	btn.add_theme_stylebox_override("pressed", prs_box)
+	btn.add_theme_stylebox_override("focus", hov_box)
+
+
 func _refresh_boss_pen_button(save_mgr: Node) -> void:
 	if _boss_pen_btn == null:
 		return
@@ -1017,12 +1060,8 @@ func _refresh_boss_pen_button(save_mgr: Node) -> void:
 	var boss_done: bool = false
 	if save_mgr != null and save_mgr.has_method("is_chapter_completed"):
 		boss_done = bool(save_mgr.call("is_chapter_completed", "chapter_12"))
-	if boss_done:
-		_boss_pen_btn.text = "%s [OK]" % base_label
-		TextbookTheme.style_paper_button(_boss_pen_btn, 13, 14, 6)
-	else:
-		_boss_pen_btn.text = base_label
-		TextbookTheme.style_button(_boss_pen_btn, 13, TextbookTheme.COLOR_RED_RULE, TextbookTheme.COLOR_PAPER_CREAM, 14, 6)
+	_boss_pen_btn.text = "%s [OK]" % base_label if boss_done else base_label
+	_apply_flagship_button_styles()
 
 
 func _refresh_alchemy_button(save_mgr: Node) -> void:
@@ -1032,12 +1071,8 @@ func _refresh_alchemy_button(save_mgr: Node) -> void:
 	var done: bool = false
 	if save_mgr != null and save_mgr.has_method("is_chapter_completed"):
 		done = bool(save_mgr.call("is_chapter_completed", "chapter_13"))
-	if done:
-		_alchemy_btn.text = "%s [OK]" % base_label
-		TextbookTheme.style_paper_button(_alchemy_btn, 13, 14, 6)
-	else:
-		_alchemy_btn.text = base_label
-		TextbookTheme.style_button(_alchemy_btn, 13, Color(0.36, 0.25, 0.62, 1.0), TextbookTheme.COLOR_PAPER_CREAM, 14, 6)
+	_alchemy_btn.text = "%s [OK]" % base_label if done else base_label
+	_apply_flagship_button_styles()
 
 
 func _reapply_all_styles() -> void:
