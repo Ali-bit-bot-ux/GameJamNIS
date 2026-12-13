@@ -91,9 +91,26 @@ body {
 	margin: 0 auto 8px auto;
 	border: 2px solid #8b6d49;
 	border-radius: 10px;
-	background: #fbf5e7;
+	background-color: #fcf6e8;
+	background-image:
+		linear-gradient(rgba(139, 109, 73, 0.16) 1px, transparent 1px),
+		linear-gradient(90deg, rgba(139, 109, 73, 0.16) 1px, transparent 1px);
+	background-size: 18px 18px;
 	box-shadow: inset 0 2px 6px rgba(60, 47, 36, 0.14);
 	overflow: hidden;
+}
+
+.magnet-box::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	background: radial-gradient(circle at 50% 52%, rgba(235, 195, 78, 0.36) 0%, rgba(235, 195, 78, 0) 56%);
+	opacity: 0;
+}
+
+.magnet-box.compiling::after {
+	animation: fluxGlow 1.1s ease-in-out infinite;
 }
 
 #magnet-stage {
@@ -102,6 +119,8 @@ body {
 	height: auto;
 	cursor: crosshair;
 	touch-action: none;
+	position: relative;
+	z-index: 1;
 }
 
 .magnet-hint {
@@ -119,6 +138,7 @@ body {
 
 .ruler-track {
 	position: relative;
+	overflow: hidden;
 	padding: 4px 6px 8px 6px;
 	border-radius: 8px;
 	background: linear-gradient(180deg, #ead19a 0%, #d9b672 100%);
@@ -136,6 +156,37 @@ body {
 	background-size: 100% 6px, 100% 100%;
 	background-position: bottom left, top left;
 	background-repeat: no-repeat;
+}
+
+.ruler-track::after {
+	content: '';
+	position: absolute;
+	top: 0;
+	bottom: 0;
+	left: 0;
+	width: 38%;
+	pointer-events: none;
+	background: linear-gradient(90deg, rgba(255, 250, 230, 0) 0%, rgba(255, 250, 230, 0.42) 50%, rgba(255, 250, 230, 0) 100%);
+	will-change: transform;
+	animation: rulerShimmer 1.4s linear infinite;
+}
+
+@keyframes rulerShimmer {
+	0% {
+		transform: translate3d(-120%, 0, 0);
+	}
+	100% {
+		transform: translate3d(380%, 0, 0);
+	}
+}
+
+@keyframes fluxGlow {
+	0%, 100% {
+		opacity: 0.2;
+	}
+	50% {
+		opacity: 0.85;
+	}
 }
 
 #status-progress {
@@ -209,12 +260,12 @@ body {
 					<div class="red-rule"></div>
 					<div class="gold-rule"></div>
 				</div>
-				<div class="magnet-box">
+				<div class="magnet-box" id="magnet-box">
 					<canvas id="magnet-stage" width="460" height="170"></canvas>
 				</div>
 				<p class="magnet-hint">Подвигай курсором — поиграй с магнитным полем во время загрузки!</p>
 				<div id="status-progress-wrap">
-					<div class="ruler-track">
+					<div class="ruler-track" id="ruler-track">
 						<progress id="status-progress" value="0" max="100"></progress>
 					</div>
 					<div id="status-percent">Открываем учебник...</div>
@@ -237,6 +288,8 @@ const engine = new Engine(GODOT_CONFIG);
 	const statusPercent = document.getElementById('status-percent');
 	const statusTip = document.getElementById('status-tip');
 	const statusNotice = document.getElementById('status-notice');
+	const magnetBox = document.getElementById('magnet-box');
+	const rulerTrack = document.getElementById('ruler-track');
 	const magnetCanvas = document.getElementById('magnet-stage');
 	const magnetCtx = magnetCanvas ? magnetCanvas.getContext('2d') : null;
 
@@ -248,26 +301,71 @@ const engine = new Engine(GODOT_CONFIG);
 		'Совет: [1]-[9] мгновенно переключают законы физики на лету!'
 	];
 
+	const FRAME_MS = 33;
+	const ARC_COLORS = ['rgba(42, 111, 168, 0.42)', 'rgba(201, 64, 56, 0.36)', 'rgba(217, 164, 65, 0.5)'];
+	const ARC_HEIGHTS = [-46, -24, 0, 24, 46];
+
 	let initializing = true;
+	let compiling = false;
 	let statusMode = '';
 	let loadProgress = 0.12;
 	let rafId = 0;
+	let lastFrameTs = 0;
 	let tipIndex = 0;
 	let tipTimer = null;
 	let pointer = { active: false, x: 230, y: 85 };
 
-	// Initialize 24 metallic brass & steel spheres in the magnetic chamber
+	function createSphereSprite(radius, c0, c1, c2) {
+		const size = Math.ceil(radius * 2 + 4);
+		const c = document.createElement('canvas');
+		c.width = size;
+		c.height = size;
+		const gctx = c.getContext('2d');
+		const cx = size * 0.5;
+		const cy = size * 0.5;
+		const grad = gctx.createRadialGradient(cx - radius * 0.35, cy - radius * 0.35, 0.5, cx, cy, radius);
+		grad.addColorStop(0, c0);
+		grad.addColorStop(0.55, c1);
+		grad.addColorStop(1, c2);
+		gctx.fillStyle = grad;
+		gctx.beginPath();
+		gctx.arc(cx, cy, radius, 0, Math.PI * 2);
+		gctx.fill();
+		return c;
+	}
+
+	function createSparkSprite(radius) {
+		const size = radius * 2;
+		const c = document.createElement('canvas');
+		c.width = size;
+		c.height = size;
+		const gctx = c.getContext('2d');
+		const grad = gctx.createRadialGradient(radius, radius, 2, radius, radius, radius);
+		grad.addColorStop(0, 'rgba(235, 195, 78, 0.72)');
+		grad.addColorStop(1, 'rgba(235, 195, 78, 0)');
+		gctx.fillStyle = grad;
+		gctx.beginPath();
+		gctx.arc(radius, radius, radius, 0, Math.PI * 2);
+		gctx.fill();
+		return c;
+	}
+
+	const brassSprite = createSphereSprite(5.2, '#fff4bf', '#d9a441', '#6f4e18');
+	const steelSprite = createSphereSprite(3.6, '#eef4fa', '#899bb0', '#3b4859');
+	const sparkSprite = createSparkSprite(34);
+
+	// 14 crisp metallic brass & steel spheres in the magnetic chamber
 	const particles = [];
-	for (let i = 0; i < 24; i++) {
+	for (let i = 0; i < 14; i++) {
 		const isBrass = i % 3 === 0;
 		particles.push({
-			x: 40 + Math.random() * 380,
-			y: 20 + Math.random() * 130,
-			vx: (Math.random() - 0.5) * 1.4,
-			vy: (Math.random() - 0.5) * 1.4,
+			x: 40 + (i * 27) % 380,
+			y: 26 + ((i * 43) % 118),
+			vx: ((i % 2 === 0) ? 1 : -1) * 0.7,
+			vy: ((i % 3 === 0) ? 1 : -1) * 0.6,
 			r: isBrass ? 5.2 : 3.6,
 			brass: isBrass,
-			phase: Math.random() * Math.PI * 2
+			phase: i * 0.45
 		});
 	}
 
@@ -293,28 +391,20 @@ const engine = new Engine(GODOT_CONFIG);
 	}
 
 	function drawBarMagnet(ctx, x, y, w, h, leftIsNorth, labelLeft, labelRight) {
-		ctx.save();
-		ctx.shadowColor = 'rgba(36, 27, 21, 0.25)';
-		ctx.shadowBlur = 8;
-		ctx.shadowOffsetY = 3;
+		ctx.fillStyle = 'rgba(36, 27, 21, 0.22)';
+		ctx.fillRect(x - 1, y + 2, w + 2, h + 3);
 		ctx.fillStyle = '#3c2f24';
 		ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
-		ctx.restore();
 
-		const half = w / 2;
-		const cLeft = leftIsNorth ? '#c94038' : '#2a6fa8';
-		const cRight = leftIsNorth ? '#2a6fa8' : '#c94038';
-
-		ctx.fillStyle = cLeft;
+		const half = w * 0.5;
+		ctx.fillStyle = leftIsNorth ? '#c94038' : '#2a6fa8';
 		ctx.fillRect(x, y, half, h);
-		ctx.fillStyle = cRight;
+		ctx.fillStyle = leftIsNorth ? '#2a6fa8' : '#c94038';
 		ctx.fillRect(x + half, y, half, h);
 
-		// Metallic highlight band
 		ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
 		ctx.fillRect(x, y, w, h * 0.28);
 
-		// Center brass collar
 		ctx.fillStyle = '#d9a441';
 		ctx.fillRect(x + half - 2, y, 4, h);
 
@@ -322,12 +412,12 @@ const engine = new Engine(GODOT_CONFIG);
 		ctx.textAlign = 'center';
 		ctx.textBaseline = 'middle';
 		ctx.fillStyle = '#fff9ee';
-		ctx.fillText(labelLeft, x + half * 0.5, y + h / 2 + 0.5);
-		ctx.fillText(labelRight, x + half * 1.5, y + h / 2 + 0.5);
+		ctx.fillText(labelLeft, x + half * 0.5, y + h * 0.5 + 0.5);
+		ctx.fillText(labelRight, x + half * 1.5, y + h * 0.5 + 0.5);
 	}
 
-	function renderMagnetFrame(ts) {
-		if (!initializing || !magnetCtx || !magnetCanvas) {
+	function drawMagnetScene(ts, dtScale) {
+		if (!magnetCtx || !magnetCanvas) {
 			return;
 		}
 		const t = ts * 0.001;
@@ -335,7 +425,6 @@ const engine = new Engine(GODOT_CONFIG);
 		const h = magnetCanvas.height;
 		const cy = h * 0.52;
 
-		// Magnets approach cleanly as download advances (with subtle breathing pulse)
 		const p = Math.max(0.08, Math.min(1.0, loadProgress));
 		const pulse = Math.sin(t * 2.4) * 3.5 * (1.0 - p * 0.65);
 		const gap = (1.0 - p * 0.72) * 188 + 44 + pulse;
@@ -346,59 +435,33 @@ const engine = new Engine(GODOT_CONFIG);
 		const poleLeftX = leftX + magW;
 		const poleRightX = rightX;
 
-		// Warm graph-paper background
-		magnetCtx.fillStyle = '#fcf6e8';
-		magnetCtx.fillRect(0, 0, w, h);
+		// Transparent canvas over CSS graph-paper background
+		magnetCtx.clearRect(0, 0, w, h);
 
-		magnetCtx.strokeStyle = 'rgba(139, 109, 73, 0.16)';
-		magnetCtx.lineWidth = 1;
-		for (let gx = 16; gx < w; gx += 18) {
-			magnetCtx.beginPath();
-			magnetCtx.moveTo(gx, 0);
-			magnetCtx.lineTo(gx, h);
-			magnetCtx.stroke();
-		}
-		for (let gy = 16; gy < h; gy += 18) {
-			magnetCtx.beginPath();
-			magnetCtx.moveTo(0, gy);
-			magnetCtx.lineTo(w, gy);
-			magnetCtx.stroke();
-		}
-
-		// Curved magnetic flux lines connecting opposite inner poles (S <-> N)
-		const arcColors = ['rgba(42, 111, 168, 0.42)', 'rgba(201, 64, 56, 0.36)', 'rgba(217, 164, 65, 0.5)'];
-		const arcHeights = [-46, -24, 0, 24, 46];
-		for (let i = 0; i < arcHeights.length; i++) {
-			const bend = arcHeights[i];
-			magnetCtx.save();
-			magnetCtx.strokeStyle = arcColors[i % arcColors.length];
-			magnetCtx.lineWidth = 1.6 + p * 0.8;
-			magnetCtx.setLineDash([6, 5]);
-			magnetCtx.lineDashOffset = -t * 36;
+		// Curved magnetic flux arcs connecting opposite poles
+		magnetCtx.setLineDash([6, 5]);
+		magnetCtx.lineDashOffset = -t * 36;
+		magnetCtx.lineWidth = 1.6 + p * 0.8;
+		for (let i = 0; i < ARC_HEIGHTS.length; i++) {
+			const bend = ARC_HEIGHTS[i];
+			magnetCtx.strokeStyle = ARC_COLORS[i % ARC_COLORS.length];
 			magnetCtx.beginPath();
 			magnetCtx.moveTo(poleLeftX, cy);
 			magnetCtx.quadraticCurveTo(w * 0.5, cy + bend * (1.05 - p * 0.35), poleRightX, cy);
 			magnetCtx.stroke();
-			magnetCtx.restore();
 		}
+		magnetCtx.setLineDash([]);
 
-		// Draw attracting bar magnets (Left: N|S  --->  N|S :Right)
 		drawBarMagnet(magnetCtx, leftX, cy - magH * 0.5, magW, magH, true, 'N', 'S');
 		drawBarMagnet(magnetCtx, rightX, cy - magH * 0.5, magW, magH, true, 'N', 'S');
 
-		// Glowing attraction spark bridge in the center when close
 		if (p > 0.35) {
-			const sparkAlpha = (p - 0.35) * 0.9;
-			const grad = magnetCtx.createRadialGradient(w * 0.5, cy, 2, w * 0.5, cy, 34);
-			grad.addColorStop(0, 'rgba(235, 195, 78, ' + (sparkAlpha * 0.65).toFixed(2) + ')');
-			grad.addColorStop(1, 'rgba(235, 195, 78, 0)');
-			magnetCtx.fillStyle = grad;
-			magnetCtx.beginPath();
-			magnetCtx.arc(w * 0.5, cy, 34, 0, Math.PI * 2);
-			magnetCtx.fill();
+			const sparkAlpha = Math.min(1.0, (p - 0.35) * 1.15);
+			magnetCtx.globalAlpha = sparkAlpha;
+			magnetCtx.drawImage(sparkSprite, w * 0.5 - 34, cy - 34);
+			magnetCtx.globalAlpha = 1.0;
 		}
 
-		// Simulate metallic spheres & filings attracted to center poles & pointer
 		for (let i = 0; i < particles.length; i++) {
 			const sp = particles[i];
 			const targetX = pointer.active ? pointer.x : (w * 0.5 + Math.cos(t * 1.4 + sp.phase) * (gap * 0.34));
@@ -406,37 +469,23 @@ const engine = new Engine(GODOT_CONFIG);
 			const dx = targetX - sp.x;
 			const dy = targetY - sp.y;
 			const dist = Math.max(14, Math.hypot(dx, dy));
-			const force = pointer.active ? (190 / (dist * 0.45 + 12)) : ((0.22 + p * 0.48) * 1.6);
+			const force = pointer.active ? (185 / (dist * 0.45 + 12)) : ((0.22 + p * 0.48) * 1.55);
+			const damp = Math.pow(0.91, dtScale);
 
-			sp.vx = (sp.vx + (dx / dist) * force) * 0.91;
-			sp.vy = (sp.vy + (dy / dist) * force) * 0.91;
-			sp.x += sp.vx;
-			sp.y += sp.vy;
+			sp.vx = (sp.vx + (dx / dist) * force * dtScale) * damp;
+			sp.vy = (sp.vy + (dy / dist) * force * dtScale) * damp;
+			sp.x += sp.vx * dtScale;
+			sp.y += sp.vy * dtScale;
 
-			// Keep inside chamber bounds
 			if (sp.x < 10) { sp.x = 10; sp.vx *= -0.6; }
 			if (sp.x > w - 10) { sp.x = w - 10; sp.vx *= -0.6; }
 			if (sp.y < 10) { sp.y = 10; sp.vy *= -0.6; }
 			if (sp.y > h - 10) { sp.y = h - 10; sp.vy *= -0.6; }
 
-			// Render 3D metallic sphere
-			const sg = magnetCtx.createRadialGradient(sp.x - sp.r * 0.35, sp.y - sp.r * 0.35, 0.5, sp.x, sp.y, sp.r);
-			if (sp.brass) {
-				sg.addColorStop(0, '#fff4bf');
-				sg.addColorStop(0.55, '#d9a441');
-				sg.addColorStop(1, '#6f4e18');
-			} else {
-				sg.addColorStop(0, '#eef4fa');
-				sg.addColorStop(0.55, '#899bb0');
-				sg.addColorStop(1, '#3b4859');
-			}
-			magnetCtx.fillStyle = sg;
-			magnetCtx.beginPath();
-			magnetCtx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2);
-			magnetCtx.fill();
+			const sprite = sp.brass ? brassSprite : steelSprite;
+			magnetCtx.drawImage(sprite, sp.x - sprite.width * 0.5, sp.y - sprite.height * 0.5);
 		}
 
-		// Optional interactive pointer halo
 		if (pointer.active) {
 			magnetCtx.strokeStyle = 'rgba(201, 64, 56, 0.55)';
 			magnetCtx.lineWidth = 1.5;
@@ -444,7 +493,38 @@ const engine = new Engine(GODOT_CONFIG);
 			magnetCtx.arc(pointer.x, pointer.y, 13 + Math.sin(t * 7) * 2, 0, Math.PI * 2);
 			magnetCtx.stroke();
 		}
+	}
 
+	function pauseMagnetLoop() {
+		if (compiling) {
+			return;
+		}
+		compiling = true;
+		if (rafId) {
+			window.cancelAnimationFrame(rafId);
+			rafId = 0;
+		}
+		if (magnetBox) {
+			magnetBox.classList.add('compiling');
+		}
+		if (rulerTrack) {
+			rulerTrack.classList.add('compiling');
+		}
+		drawMagnetScene(performance.now(), 1.0);
+	}
+
+	function renderMagnetFrame(ts) {
+		if (!initializing || compiling || !magnetCtx || !magnetCanvas) {
+			rafId = 0;
+			return;
+		}
+		if (lastFrameTs > 0 && (ts - lastFrameTs) < FRAME_MS) {
+			rafId = window.requestAnimationFrame(renderMagnetFrame);
+			return;
+		}
+		const dt = lastFrameTs > 0 ? Math.min(0.05, (ts - lastFrameTs) * 0.001) : 0.033;
+		lastFrameTs = ts;
+		drawMagnetScene(ts, dt * 60.0);
 		rafId = window.requestAnimationFrame(renderMagnetFrame);
 	}
 
@@ -469,7 +549,7 @@ const engine = new Engine(GODOT_CONFIG);
 		statusProgressWrap.style.display = mode === 'progress' ? 'flex' : 'none';
 		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
 		statusMode = mode;
-		if (!rafId && magnetCtx) {
+		if (!compiling && !rafId && magnetCtx) {
 			rafId = window.requestAnimationFrame(renderMagnetFrame);
 		}
 		if (!tipTimer && statusTip) {
@@ -506,6 +586,15 @@ const engine = new Engine(GODOT_CONFIG);
 			window.cancelAnimationFrame(rafId);
 			rafId = 0;
 		}
+	}
+
+	if (window.location.protocol === 'file:') {
+		displayFailureNotice(
+			'Браузер блокирует запуск WASM напрямую с диска (file://).\n' +
+			'Запустите через локальный сервер: python -m http.server 8080 --directory build/web\n' +
+			'или откройте игру на itch.io.'
+		);
+		return;
 	}
 
 	const missing = Engine.getMissingFeatures({
@@ -548,14 +637,20 @@ const engine = new Engine(GODOT_CONFIG);
 					statusProgress.value = current;
 					statusProgress.max = total;
 					const pct = Math.min(100, Math.round(loadProgress * 100));
-					const curMb = (current / 1048576).toFixed(1);
-					const totMb = (total / 1048576).toFixed(1);
-					statusPercent.textContent = 'Загрузка учебника: ' + curMb + ' / ' + totMb + ' МБ (' + pct + '%)';
+					if (loadProgress >= 0.995) {
+						statusPercent.textContent = 'Запуск 3D-лаборатории...';
+						pauseMagnetLoop();
+					} else {
+						const curMb = (current / 1048576).toFixed(1);
+						const totMb = (total / 1048576).toFixed(1);
+						statusPercent.textContent = 'Загрузка учебника: ' + curMb + ' / ' + totMb + ' МБ (' + pct + '%)';
+					}
 				} else {
-					loadProgress = 0.85;
+					loadProgress = 0.94;
 					statusProgress.removeAttribute('value');
 					statusProgress.removeAttribute('max');
 					statusPercent.textContent = 'Подготовка физической лаборатории...';
+					pauseMagnetLoop();
 				}
 			},
 		}).then(() => {
