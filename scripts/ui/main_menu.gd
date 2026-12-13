@@ -134,6 +134,40 @@ const JOURNAL_CHAPTER_IDS: Array[String] = [
 @onready var _daily_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/PrologueRow/DailyChallengeButton") as Button
 @onready var _boss_pen_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/PrologueRow/BossPenButton") as Button
 @onready var _alchemy_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/PrologueRow/AlchemyButton") as Button
+@onready var _back_to_title_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/PrologueRow/BackToTitleButton") as Button
+
+@onready var _title_landing: Control = get_node_or_null("TitleLandingView") as Control
+@onready var _left_margin_notes: VBoxContainer = get_node_or_null("TitleLandingView/LeftMarginNotes") as VBoxContainer
+@onready var _right_margin_notes: VBoxContainer = get_node_or_null("TitleLandingView/RightMarginNotes") as VBoxContainer
+@onready var _approved_stamp: Label = get_node_or_null("TitleLandingView/RightMarginNotes/ApprovedStamp") as Label
+@onready var _laws_note_lbl: Label = get_node_or_null("TitleLandingView/RightMarginNotes/LawsNoteLabel") as Label
+@onready var _hack_note_lbl: Label = get_node_or_null("TitleLandingView/RightMarginNotes/HackNoteLabel") as Label
+@onready var _hero_title_lbl: Label = get_node_or_null("TitleLandingView/TitleHeader/HeroTitleLabel") as Label
+@onready var _hero_subtitle_lbl: Label = get_node_or_null("TitleLandingView/TitleHeader/HeroSubtitleLabel") as Label
+@onready var _hero_tagline_lbl: Label = get_node_or_null("TitleLandingView/TitleHeader/HeroTaglineLabel") as Label
+@onready var _bottom_deck: VBoxContainer = get_node_or_null("TitleLandingView/BottomDeck") as VBoxContainer
+@onready var _play_ruler_btn: Button = get_node_or_null("TitleLandingView/BottomDeck/PlayRow/PlayRulerButton") as Button
+@onready var _title_prologue_btn: Button = get_node_or_null("TitleLandingView/BottomDeck/PlayRow/TitlePrologueButton") as Button
+@onready var _title_tabs_row: HBoxContainer = get_node_or_null("TitleLandingView/BottomDeck/TitleTabsRow") as HBoxContainer
+@onready var _title_tutorial_btn: Button = get_node_or_null("TitleLandingView/BottomDeck/TitleTabsRow/TitleTutorialButton") as Button
+@onready var _title_daily_btn: Button = get_node_or_null("TitleLandingView/BottomDeck/TitleTabsRow/TitleDailyButton") as Button
+@onready var _title_sandbox_btn: Button = get_node_or_null("TitleLandingView/BottomDeck/TitleTabsRow/TitleSandboxButton") as Button
+@onready var _title_journal_btn: Button = get_node_or_null("TitleLandingView/BottomDeck/TitleTabsRow/TitleJournalButton") as Button
+@onready var _title_settings_btn: Button = get_node_or_null("TitleLandingView/BottomDeck/TitleTabsRow/TitleSettingsButton") as Button
+@onready var _title_about_btn: Button = get_node_or_null("TitleLandingView/BottomDeck/TitleTabsRow/TitleAboutButton") as Button
+@onready var _ruler_util_bar: PanelContainer = get_node_or_null("TitleLandingView/BottomDeck/RulerUtilityBar") as PanelContainer
+@onready var _util_sound_btn: Button = get_node_or_null("TitleLandingView/BottomDeck/RulerUtilityBar/UtilRow/UtilSoundBtn") as Button
+@onready var _util_music_btn: Button = get_node_or_null("TitleLandingView/BottomDeck/RulerUtilityBar/UtilRow/UtilMusicBtn") as Button
+@onready var _util_vectors_btn: Button = get_node_or_null("TitleLandingView/BottomDeck/RulerUtilityBar/UtilRow/UtilVectorsBtn") as Button
+@onready var _util_lang_btn: Button = get_node_or_null("TitleLandingView/BottomDeck/RulerUtilityBar/UtilRow/UtilLangBtn") as Button
+@onready var _engine_ver_lbl: Label = get_node_or_null("TitleLandingView/BottomDeck/RulerUtilityBar/UtilRow/EngineVersionLabel") as Label
+
+@onready var _about_overlay: Control = get_node_or_null("AboutOverlay") as Control
+@onready var _about_panel: PanelContainer = get_node_or_null("AboutOverlay/AboutCenter/AboutPanel") as PanelContainer
+@onready var _about_title_lbl: Label = get_node_or_null("AboutOverlay/AboutCenter/AboutPanel/AboutVBox/AboutHeaderRow/AboutTitleLabel") as Label
+@onready var _about_close_btn: Button = get_node_or_null("AboutOverlay/AboutCenter/AboutPanel/AboutVBox/AboutHeaderRow/AboutCloseButton") as Button
+@onready var _about_rule: ColorRect = get_node_or_null("AboutOverlay/AboutCenter/AboutPanel/AboutVBox/AboutRule") as ColorRect
+@onready var _about_body_lbl: Label = get_node_or_null("AboutOverlay/AboutCenter/AboutPanel/AboutVBox/AboutBodyLabel") as Label
 
 @onready var _journal_overlay: Control = get_node_or_null("JournalOverlay") as Control
 @onready var _journal_panel: PanelContainer = get_node_or_null("JournalOverlay/JournalCenter/JournalPanel") as PanelContainer
@@ -197,12 +231,20 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event.is_action_pressed("ui_cancel"):
 		var vp: Viewport = get_viewport()
-		if is_journal_open():
+		if is_about_open():
+			close_about()
+			if vp != null:
+				vp.set_input_as_handled()
+		elif is_journal_open():
 			close_journal()
 			if vp != null:
 				vp.set_input_as_handled()
 		elif is_settings_open():
 			close_settings()
+			if vp != null:
+				vp.set_input_as_handled()
+		elif not is_title_landing_visible():
+			show_title_landing()
 			if vp != null:
 				vp.set_input_as_handled()
 
@@ -211,11 +253,17 @@ func _unhandled_input(event: InputEvent) -> void:
 func grab_initial_focus() -> void:
 	if not is_inside_tree() or not is_visible_in_tree():
 		return
+	if is_about_open() and _about_close_btn != null:
+		_about_close_btn.grab_focus()
+		return
 	if is_journal_open() and _journal_close_btn != null:
 		_journal_close_btn.grab_focus()
 		return
 	if is_settings_open() and _settings_close_btn != null:
 		_settings_close_btn.grab_focus()
+		return
+	if is_title_landing_visible() and _play_ruler_btn != null and _play_ruler_btn.visible:
+		_play_ruler_btn.grab_focus()
 		return
 	if _prologue_btn != null and _prologue_btn.visible:
 		_prologue_btn.grab_focus()
@@ -227,6 +275,49 @@ func grab_initial_focus() -> void:
 		if open_btn != null and open_btn.visible:
 			open_btn.grab_focus()
 			return
+
+
+## Returns true when the illustrated open-textbook TitleLandingView is active.
+func is_title_landing_visible() -> bool:
+	return _title_landing != null and _title_landing.visible
+
+
+## Shows the illustrated open-textbook TitleLandingView.
+func show_title_landing() -> void:
+	if _title_landing != null:
+		_title_landing.visible = true
+	if is_visible_in_tree():
+		call_deferred("grab_initial_focus")
+
+
+## Switches from TitleLandingView to the full 14-chapter Table of Contents grid.
+func show_chapters_view() -> void:
+	if _title_landing != null:
+		_title_landing.visible = false
+	if is_visible_in_tree():
+		call_deferred("grab_initial_focus")
+
+
+## Opens the About modal overlay.
+func open_about() -> void:
+	_refresh_about_text()
+	if _about_overlay != null:
+		_about_overlay.visible = true
+	if is_visible_in_tree():
+		call_deferred("grab_initial_focus")
+
+
+## Closes the About modal overlay.
+func close_about() -> void:
+	if _about_overlay != null:
+		_about_overlay.visible = false
+	if is_visible_in_tree():
+		call_deferred("grab_initial_focus")
+
+
+## Returns true when the About overlay is currently visible.
+func is_about_open() -> bool:
+	return _about_overlay != null and _about_overlay.visible
 
 
 func _exit_tree() -> void:
@@ -486,6 +577,8 @@ func refresh_from_save() -> void:
 		_confirm_no_btn.text = _tr("settings.no", "Нет")
 
 	_refresh_journal()
+	_refresh_landing_ui(save_mgr, muted, music_enabled, show_vectors, prologue_done)
+	_refresh_about_text()
 
 
 func _apply_styles() -> void:
@@ -515,8 +608,11 @@ func _apply_styles() -> void:
 		TextbookTheme.style_paper_button(_settings_btn, 13, 12, 6)
 	if _language_quick_btn != null:
 		TextbookTheme.style_paper_button(_language_quick_btn, 13, 12, 6)
+	if _back_to_title_btn != null:
+		TextbookTheme.style_paper_button(_back_to_title_btn, 12, 10, 5)
 	_apply_tutorial_banner_styles()
 	_apply_flagship_button_styles()
+	_apply_landing_styles()
 
 	if _journal_panel != null:
 		TextbookTheme.style_panel(_journal_panel, true, 16, 12)
@@ -659,6 +755,34 @@ func _wire_settings() -> void:
 		_confirm_yes_btn.pressed.connect(_on_confirm_reset_yes_pressed)
 	if _confirm_no_btn != null and not _confirm_no_btn.pressed.is_connected(_on_confirm_reset_no_pressed):
 		_confirm_no_btn.pressed.connect(_on_confirm_reset_no_pressed)
+	if _back_to_title_btn != null and not _back_to_title_btn.pressed.is_connected(_on_back_to_title_pressed):
+		_back_to_title_btn.pressed.connect(_on_back_to_title_pressed)
+	if _play_ruler_btn != null and not _play_ruler_btn.pressed.is_connected(_on_play_ruler_pressed):
+		_play_ruler_btn.pressed.connect(_on_play_ruler_pressed)
+	if _title_prologue_btn != null and not _title_prologue_btn.pressed.is_connected(_on_prologue_pressed):
+		_title_prologue_btn.pressed.connect(_on_prologue_pressed)
+	if _title_tutorial_btn != null and not _title_tutorial_btn.pressed.is_connected(_on_tutorial_pressed):
+		_title_tutorial_btn.pressed.connect(_on_tutorial_pressed)
+	if _title_daily_btn != null and not _title_daily_btn.pressed.is_connected(_on_daily_challenge_pressed):
+		_title_daily_btn.pressed.connect(_on_daily_challenge_pressed)
+	if _title_sandbox_btn != null and not _title_sandbox_btn.pressed.is_connected(_on_sandbox_pressed):
+		_title_sandbox_btn.pressed.connect(_on_sandbox_pressed)
+	if _title_journal_btn != null and not _title_journal_btn.pressed.is_connected(_on_journal_pressed):
+		_title_journal_btn.pressed.connect(_on_journal_pressed)
+	if _title_settings_btn != null and not _title_settings_btn.pressed.is_connected(_on_settings_pressed):
+		_title_settings_btn.pressed.connect(_on_settings_pressed)
+	if _title_about_btn != null and not _title_about_btn.pressed.is_connected(_on_about_pressed):
+		_title_about_btn.pressed.connect(_on_about_pressed)
+	if _about_close_btn != null and not _about_close_btn.pressed.is_connected(_on_about_close_pressed):
+		_about_close_btn.pressed.connect(_on_about_close_pressed)
+	if _util_sound_btn != null and not _util_sound_btn.pressed.is_connected(_on_mute_pressed):
+		_util_sound_btn.pressed.connect(_on_mute_pressed)
+	if _util_music_btn != null and not _util_music_btn.pressed.is_connected(_on_music_pressed):
+		_util_music_btn.pressed.connect(_on_music_pressed)
+	if _util_vectors_btn != null and not _util_vectors_btn.pressed.is_connected(_on_vectors_pressed):
+		_util_vectors_btn.pressed.connect(_on_vectors_pressed)
+	if _util_lang_btn != null and not _util_lang_btn.pressed.is_connected(_on_language_pressed):
+		_util_lang_btn.pressed.connect(_on_language_pressed)
 
 
 func _on_card_pressed(chapter_id: String) -> void:
@@ -1013,15 +1137,15 @@ func _refresh_prologue_button(completed: bool) -> void:
 	_prologue_btn.tooltip_text = _tr("chapter_0.title", "§0. Как читать поля")
 	if completed:
 		_prologue_btn.text = _tr("menu.prologue", "§0. Пролог")
-		TextbookTheme.style_paper_button(_prologue_btn, 13, 14, 6)
+		TextbookTheme.style_paper_button(_prologue_btn, 12, 9, 5)
 	else:
 		_prologue_btn.text = _tr("menu.prologue_first", "§0. Пролог (начни здесь!)")
-		TextbookTheme.style_button(_prologue_btn, 13, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 14, 6)
-		var normal_box := TextbookTheme.make_button_style(TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_RED_RULE, 6, 14, 6)
+		TextbookTheme.style_button(_prologue_btn, 12, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 9, 5)
+		var normal_box := TextbookTheme.make_button_style(TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_RED_RULE, 6, 9, 5)
 		normal_box.set_border_width_all(3)
-		var hover_box := TextbookTheme.make_button_style(TextbookTheme.COLOR_BRASS_HOVER, TextbookTheme.COLOR_RED_RULE, 6, 14, 6)
+		var hover_box := TextbookTheme.make_button_style(TextbookTheme.COLOR_BRASS_HOVER, TextbookTheme.COLOR_RED_RULE, 6, 9, 5)
 		hover_box.set_border_width_all(3)
-		var press_box := TextbookTheme.make_button_style(TextbookTheme.COLOR_BRASS_PRESSED, TextbookTheme.COLOR_RED_RULE, 6, 14, 6)
+		var press_box := TextbookTheme.make_button_style(TextbookTheme.COLOR_BRASS_PRESSED, TextbookTheme.COLOR_RED_RULE, 6, 9, 5)
 		press_box.set_border_width_all(3)
 		_prologue_btn.add_theme_stylebox_override("normal", normal_box)
 		_prologue_btn.add_theme_stylebox_override("hover", hover_box)
@@ -1040,10 +1164,10 @@ func _refresh_daily_button(save_mgr: Node) -> void:
 		streak = int(dsum.get("streak", 0))
 	if today_done:
 		_daily_btn.text = "%s [OK | %d]" % [base_label, maxi(1, streak)]
-		TextbookTheme.style_paper_button(_daily_btn, 13, 14, 6)
+		TextbookTheme.style_paper_button(_daily_btn, 12, 9, 5)
 	else:
 		_daily_btn.text = base_label
-		TextbookTheme.style_button(_daily_btn, 13, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 14, 6)
+		TextbookTheme.style_button(_daily_btn, 12, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 9, 5)
 
 
 func _apply_flagship_button_styles() -> void:
@@ -1054,7 +1178,10 @@ func _apply_flagship_button_styles() -> void:
 			Color("#F8CFCB"),
 			Color("#F2B8B2"),
 			Color("#B82925"),
-			Color("#7A1613")
+			Color("#7A1613"),
+			12,
+			9,
+			5
 		)
 	if _alchemy_btn != null:
 		_style_accent_badge_button(
@@ -1063,7 +1190,10 @@ func _apply_flagship_button_styles() -> void:
 			Color("#DDD5F8"),
 			Color("#CEC2F4"),
 			Color("#5238A8"),
-			Color("#36217A")
+			Color("#36217A"),
+			12,
+			9,
+			5
 		)
 
 
@@ -1160,7 +1290,7 @@ func _refresh_tutorial_ui(save_mgr: Node) -> void:
 		var base_label: String = _tr("menu.tutorial_btn", "Обучение")
 		_tutorial_btn.text = "%s [OK]" % base_label if completed else base_label
 		if completed:
-			TextbookTheme.style_paper_button(_tutorial_btn, 13, 14, 6)
+			TextbookTheme.style_paper_button(_tutorial_btn, 12, 9, 5)
 		else:
 			_style_accent_badge_button(
 				_tutorial_btn,
@@ -1168,7 +1298,10 @@ func _refresh_tutorial_ui(save_mgr: Node) -> void:
 				Color("#F8E5B8"),
 				Color("#EFD598"),
 				Color("#B07A18"),
-				TextbookTheme.COLOR_INK_TEXT
+				TextbookTheme.COLOR_INK_TEXT,
+				12,
+				9,
+				5
 			)
 
 
@@ -1231,6 +1364,203 @@ func _reapply_all_styles() -> void:
 			TextbookTheme.style_button(open_btn, 13, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 12, 5)
 
 
+func _on_play_ruler_pressed() -> void:
+	_play_ui_click()
+	show_chapters_view()
+
+
+func _on_back_to_title_pressed() -> void:
+	_play_ui_click()
+	show_title_landing()
+
+
+func _on_sandbox_pressed() -> void:
+	_play_ui_click()
+	chapter_selected.emit("sandbox")
+
+
+func _on_about_pressed() -> void:
+	_play_ui_click()
+	open_about()
+
+
+func _on_about_close_pressed() -> void:
+	_play_ui_click()
+	close_about()
+
+
+func _apply_landing_styles() -> void:
+	if _hero_title_lbl != null:
+		var title_sz: int = 28 if (size.x > 1.0 and size.x < 980.0) else 42
+		TextbookTheme.style_label(_hero_title_lbl, title_sz, Color("#5E1D15"))
+		_hero_title_lbl.add_theme_color_override("font_shadow_color", Color(0.84, 0.72, 0.50, 0.55))
+		_hero_title_lbl.add_theme_constant_override("shadow_offset_x", 1)
+		_hero_title_lbl.add_theme_constant_override("shadow_offset_y", 2)
+	if _hero_subtitle_lbl != null:
+		var sub_sz: int = 15 if (size.x > 1.0 and size.x < 980.0) else 19
+		TextbookTheme.style_label(_hero_subtitle_lbl, sub_sz, TextbookTheme.COLOR_INK_TEXT)
+	if _hero_tagline_lbl != null:
+		TextbookTheme.style_label(_hero_tagline_lbl, 12, TextbookTheme.COLOR_INK_MUTED)
+
+	if _left_margin_notes != null:
+		for child: Node in _left_margin_notes.get_children():
+			if child is Label:
+				var lbl: Label = child as Label
+				var is_hack: bool = lbl.name == "NoteHack"
+				TextbookTheme.style_label(lbl, 13, TextbookTheme.COLOR_RED_RULE if is_hack else Color("#3E3024"))
+	if _right_margin_notes != null:
+		for child: Node in _right_margin_notes.get_children():
+			if child is Label:
+				var lbl: Label = child as Label
+				if lbl == _approved_stamp:
+					lbl.add_theme_stylebox_override("normal", TextbookTheme.make_stamp_style())
+					TextbookTheme.style_label(lbl, 12, TextbookTheme.COLOR_RED_RULE)
+				elif lbl == _laws_note_lbl or lbl == _hack_note_lbl:
+					TextbookTheme.style_label(lbl, 13, TextbookTheme.COLOR_RED_RULE)
+				else:
+					TextbookTheme.style_label(lbl, 13, Color("#3E3024"))
+
+	if _play_ruler_btn != null:
+		_style_accent_badge_button(
+			_play_ruler_btn,
+			Color("#E6B856"),
+			Color("#F0C86E"),
+			Color("#C99632"),
+			Color("#5A3E1B"),
+			TextbookTheme.COLOR_INK_TEXT,
+			19,
+			24,
+			8
+		)
+	if _title_prologue_btn != null:
+		TextbookTheme.style_paper_button(_title_prologue_btn, 12, 12, 4)
+
+	for tbtn: Button in [_title_daily_btn, _title_journal_btn, _title_settings_btn, _title_about_btn]:
+		if tbtn != null:
+			_style_accent_badge_button(
+				tbtn,
+				Color("#FAF1DE"),
+				Color("#FFF9EB"),
+				Color("#EBDCB8"),
+				Color("#6E563E"),
+				TextbookTheme.COLOR_INK_TEXT,
+				12,
+				12,
+				5
+			)
+	if _title_tutorial_btn != null:
+		_style_accent_badge_button(
+			_title_tutorial_btn,
+			Color("#FFF4E0"),
+			Color("#FFECD0"),
+			Color("#F2D8B0"),
+			TextbookTheme.COLOR_RED_RULE,
+			Color("#7A1613"),
+			12,
+			12,
+			5
+		)
+	if _title_sandbox_btn != null:
+		_style_accent_badge_button(
+			_title_sandbox_btn,
+			Color("#EEF5FA"),
+			Color("#E1EEF8"),
+			Color("#CBE0F0"),
+			Color("#2A6FA8"),
+			Color("#193D5C"),
+			12,
+			12,
+			5
+		)
+
+	if _ruler_util_bar != null:
+		var ruler_box := TextbookTheme.make_paper_panel_style(Color("#E2BE74"), Color("#5A3E1B"), 2, 6, 12, 4)
+		_ruler_util_bar.add_theme_stylebox_override("panel", ruler_box)
+	for ubtn: Button in [_util_sound_btn, _util_music_btn, _util_vectors_btn, _util_lang_btn]:
+		if ubtn != null:
+			TextbookTheme.style_paper_button(ubtn, 12, 10, 3)
+	if _engine_ver_lbl != null:
+		TextbookTheme.style_label(_engine_ver_lbl, 12, Color("#4A2E1B"))
+
+	if _about_panel != null:
+		TextbookTheme.style_panel(_about_panel, true, 18, 14)
+	if _about_title_lbl != null:
+		TextbookTheme.style_label(_about_title_lbl, 20, TextbookTheme.COLOR_INK_TEXT)
+	if _about_close_btn != null:
+		TextbookTheme.style_paper_button(_about_close_btn, 13, 12, 5)
+	if _about_rule != null:
+		_about_rule.color = TextbookTheme.COLOR_RED_RULE
+	if _about_body_lbl != null:
+		TextbookTheme.style_label(_about_body_lbl, 14, TextbookTheme.COLOR_INK_TEXT)
+
+
+func _refresh_landing_ui(
+	save_mgr: Node,
+	muted: bool,
+	music_enabled: bool,
+	show_vectors: bool,
+	prologue_done: bool
+) -> void:
+	if _hero_title_lbl != null:
+		_hero_title_lbl.text = _tr("menu.title", "Формулы на полях").to_upper()
+	if _hero_subtitle_lbl != null:
+		_hero_subtitle_lbl.text = _tr("menu.subtitle", "Учебник физики, в который играют")
+	if _hero_tagline_lbl != null:
+		_hero_tagline_lbl.text = _tr("landing.tagline", "Margins of Physics  |  2.5D pop-up головоломка-песочница")
+	if _approved_stamp != null:
+		_approved_stamp.text = _tr("landing.stamp_approved", "ОДОБРЕНО!")
+	if _laws_note_lbl != null:
+		_laws_note_lbl.text = _tr("landing.laws_note", "9 живых\nзаконов!")
+	if _hack_note_lbl != null:
+		_hack_note_lbl.text = _tr("landing.hack_note", "Зачеркни\nформулу!")
+
+	if _play_ruler_btn != null:
+		_play_ruler_btn.text = _tr("landing.play_btn", "> НАЧАТЬ ИГРУ  (§0 - §13)")
+	if _title_prologue_btn != null:
+		_title_prologue_btn.text = _tr("menu.prologue", "§0. Пролог") if prologue_done else _tr("menu.prologue_first", "§0. Пролог (начни здесь!)")
+	if _back_to_title_btn != null:
+		_back_to_title_btn.text = _tr("landing.back_to_title", "<- На обложку")
+
+	var tut_done: bool = false
+	if save_mgr != null and save_mgr.has_method("is_chapter_completed"):
+		tut_done = bool(save_mgr.call("is_chapter_completed", "tutorial"))
+	if _title_tutorial_btn != null:
+		var t_sub: String = "[OK]" if tut_done else _tr("landing.tab_tutorial_sub", "Рекомендуем!")
+		_title_tutorial_btn.text = "%s\n%s" % [_tr("landing.tab_tutorial", "ОБУЧЕНИЕ"), t_sub]
+	if _title_daily_btn != null:
+		_title_daily_btn.text = "%s\n%s" % [_tr("landing.tab_daily", "ЗАДАЧА ДНЯ"), _tr("landing.tab_daily_sub", "Новая полоса")]
+	if _title_sandbox_btn != null:
+		_title_sandbox_btn.text = "%s\n%s" % [_tr("landing.tab_sandbox", "ЧЕРНОВИК"), _tr("landing.tab_sandbox_sub", "Песочница")]
+	if _title_journal_btn != null:
+		_title_journal_btn.text = "%s\n%s" % [_tr("landing.tab_journal", "ДНЕВНИК"), _tr("landing.tab_journal_sub", "Достижения | 5+")]
+	if _title_settings_btn != null:
+		_title_settings_btn.text = _tr("landing.tab_settings", "НАСТРОЙКИ")
+	if _title_about_btn != null:
+		_title_about_btn.text = _tr("landing.tab_about", "ОБ ИГРЕ")
+
+	if _util_sound_btn != null:
+		_util_sound_btn.text = _tr("menu.sound_off", "Звук: Выкл") if muted else _tr("menu.sound_on", "Звук: Вкл")
+	if _util_music_btn != null:
+		_util_music_btn.text = _tr("menu.music_on", "Музыка: Вкл") if music_enabled else _tr("menu.music_off", "Музыка: Выкл")
+	if _util_vectors_btn != null:
+		_util_vectors_btn.text = _tr("menu.vectors_on", "Векторы сил: Вкл") if show_vectors else _tr("menu.vectors_off", "Векторы сил: Выкл")
+	if _util_lang_btn != null:
+		var active_lang: String = _get_active_language()
+		_util_lang_btn.text = _tr("menu.lang_en", "Lang: EN") if active_lang == "en" else _tr("menu.lang_ru", "Язык: RU")
+
+
+func _refresh_about_text() -> void:
+	if _about_title_lbl != null:
+		_about_title_lbl.text = _tr("about.title", "Об игре «Формулы на полях»")
+	if _about_close_btn != null:
+		_about_close_btn.text = _tr("menu.close", "Закрыть")
+	if _about_body_lbl != null:
+		_about_body_lbl.text = _tr(
+			"about.body",
+			"«Формулы на полях» — 2.5D pop-up физическая головоломка-песочница на страницах школьного учебника (Godot 4.7.2)."
+		)
+
+
 func _update_grid_columns() -> void:
 	if _cards_grid != null:
 		if size.x < 720.0:
@@ -1247,6 +1577,27 @@ func _update_grid_columns() -> void:
 		var s_w: float = minf(560.0, maxf(300.0, size.x - 32.0))
 		var s_h: float = minf(330.0, maxf(220.0, size.y - 32.0))
 		_settings_panel.custom_minimum_size = Vector2(s_w, s_h)
+	if _about_panel != null and size.x > 1.0 and size.y > 1.0:
+		var a_w: float = minf(560.0, maxf(300.0, size.x - 32.0))
+		var a_h: float = minf(310.0, maxf(210.0, size.y - 32.0))
+		_about_panel.custom_minimum_size = Vector2(a_w, a_h)
+
+	var narrow_landing: bool = size.x > 1.0 and size.x < 980.0
+	if _left_margin_notes != null:
+		_left_margin_notes.visible = not narrow_landing
+	if _right_margin_notes != null:
+		_right_margin_notes.visible = not narrow_landing
+	if _bottom_deck != null:
+		_bottom_deck.offset_top = -170.0 if narrow_landing else -224.0
+		_bottom_deck.add_theme_constant_override("separation", 4 if narrow_landing else 8)
+	if _play_ruler_btn != null:
+		_play_ruler_btn.custom_minimum_size = Vector2(260.0, 36.0) if narrow_landing else Vector2(360.0, 48.0)
+	if _title_tabs_row != null:
+		_title_tabs_row.add_theme_constant_override("separation", 6 if narrow_landing else 10)
+	for tbtn: Button in [_title_tutorial_btn, _title_daily_btn, _title_sandbox_btn, _title_journal_btn, _title_settings_btn, _title_about_btn]:
+		if tbtn != null:
+			tbtn.custom_minimum_size = Vector2(96.0, 36.0) if narrow_landing else Vector2(120.0, 48.0)
+	_apply_landing_styles()
 
 
 func _sync_large_font_from_save() -> void:
@@ -1293,11 +1644,21 @@ func _setup_gamepad_focus() -> void:
 			scroll_ctrl.follow_focus = true
 
 	var focus_controls: Array[Control] = [
+		_play_ruler_btn,
+		_title_prologue_btn,
+		_title_tutorial_btn,
+		_title_daily_btn,
+		_title_sandbox_btn,
+		_title_journal_btn,
+		_title_settings_btn,
+		_title_about_btn,
+		_about_close_btn,
 		_prologue_btn,
 		_tutorial_btn,
 		_daily_btn,
 		_boss_pen_btn,
 		_alchemy_btn,
+		_back_to_title_btn,
 		_mute_btn,
 		_music_btn,
 		_vectors_btn,
