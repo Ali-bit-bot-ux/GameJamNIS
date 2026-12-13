@@ -80,6 +80,21 @@ const CHAPTER_ENTRIES: Array[Dictionary] = [
 	},
 ]
 
+const CHAPTER_ACCENT_COLORS: Dictionary = {
+	"chapter_1": Color("#C88A24"),
+	"chapter_2": Color("#C88A24"),
+	"chapter_3": Color("#C88A24"),
+	"chapter_4": Color("#2A6FA8"),
+	"chapter_5": Color("#C9383E"),
+	"chapter_6": Color("#9E2525"),
+	"chapter_7": Color("#28857A"),
+	"chapter_8": Color("#A6681E"),
+	"chapter_9": Color("#5E40B5"),
+	"chapter_10": Color("#5E40B5"),
+	"chapter_11": Color("#5E40B5"),
+	"sandbox": Color("#2C7D4E"),
+}
+
 const JOURNAL_CHAPTER_IDS: Array[String] = [
 	"chapter_0",
 	"chapter_1",
@@ -475,9 +490,12 @@ func refresh_from_save() -> void:
 
 func _apply_styles() -> void:
 	if _cover_panel != null:
-		TextbookTheme.style_panel(_cover_panel, false, 16, 8)
+		_cover_panel.add_theme_stylebox_override("panel", TextbookTheme.make_book_cover_style(16, 8))
 	if _title_label != null:
 		TextbookTheme.style_label(_title_label, 28, TextbookTheme.COLOR_INK_TEXT)
+		_title_label.add_theme_color_override("font_shadow_color", Color(0.75, 0.58, 0.30, 0.35))
+		_title_label.add_theme_constant_override("shadow_offset_x", 1)
+		_title_label.add_theme_constant_override("shadow_offset_y", 2)
 	if _subtitle_label != null:
 		TextbookTheme.style_label(_subtitle_label, 15, TextbookTheme.COLOR_INK_MUTED)
 	if _red_rule != null:
@@ -551,7 +569,11 @@ func _wire_cards() -> void:
 		if card == null:
 			continue
 
-		TextbookTheme.style_panel(card, true, 12, 9)
+		_apply_card_style(card, cid, false)
+		if not card.mouse_entered.is_connected(_on_card_hovered):
+			card.mouse_entered.connect(_on_card_hovered.bind(card, cid, true))
+		if not card.mouse_exited.is_connected(_on_card_hovered):
+			card.mouse_exited.connect(_on_card_hovered.bind(card, cid, false))
 
 		var title_lbl: Label = card.get_node_or_null("CardVBox/TopRow/TitleLabel") as Label
 		var stamp_lbl: Label = card.get_node_or_null("CardVBox/TopRow/StampLabel") as Label
@@ -1172,6 +1194,21 @@ func _refresh_alchemy_button(save_mgr: Node) -> void:
 	_apply_flagship_button_styles()
 
 
+func _get_card_accent_color(chapter_id: String) -> Color:
+	return CHAPTER_ACCENT_COLORS.get(chapter_id, TextbookTheme.COLOR_INK_BORDER) as Color
+
+
+func _apply_card_style(card: PanelContainer, chapter_id: String, hovered: bool) -> void:
+	if card == null:
+		return
+	var accent: Color = _get_card_accent_color(chapter_id)
+	card.add_theme_stylebox_override("panel", TextbookTheme.make_chapter_card_style(accent, hovered, 11, 7))
+
+
+func _on_card_hovered(card: PanelContainer, chapter_id: String, hovered: bool) -> void:
+	_apply_card_style(card, chapter_id, hovered)
+
+
 func _reapply_all_styles() -> void:
 	_apply_styles()
 	for cid: String in _card_refs.keys():
@@ -1182,7 +1219,7 @@ func _reapply_all_styles() -> void:
 		var stamp_lbl: Label = refs.get("stamp_label") as Label
 		var open_btn: Button = refs.get("button") as Button
 		if card != null:
-			TextbookTheme.style_panel(card, true, 12, 9)
+			_apply_card_style(card, cid, false)
 		if title_lbl != null:
 			TextbookTheme.style_label(title_lbl, 15, TextbookTheme.COLOR_INK_TEXT)
 		if desc_lbl != null:

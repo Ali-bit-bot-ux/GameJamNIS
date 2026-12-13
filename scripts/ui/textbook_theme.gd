@@ -88,6 +88,65 @@ static func make_margin_panel_style(pad_h: int = 12, pad_v: int = 10) -> StyleBo
 	return make_paper_panel_style(COLOR_PAPER_MARGIN, COLOR_INK_BORDER, 2, 8, pad_h, pad_v)
 
 
+## Creates a hardcover textbook cover StyleBoxFlat with thick leather spine edge and soft elevation shadow.
+static func make_book_cover_style(pad_h: int = 16, pad_v: int = 8) -> StyleBoxFlat:
+	var key: String = "book_cover|%d|%d" % [pad_h, pad_v]
+	if _panel_style_cache.has(key):
+		return _panel_style_cache[key] as StyleBoxFlat
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.98, 0.953, 0.894, 0.95)
+	box.border_color = Color("#4A2E1B")
+	box.border_width_left = 8
+	box.border_width_top = 3
+	box.border_width_right = 3
+	box.border_width_bottom = 3
+	box.corner_radius_top_left = 6
+	box.corner_radius_bottom_left = 6
+	box.corner_radius_top_right = 14
+	box.corner_radius_bottom_right = 14
+	box.content_margin_left = pad_h
+	box.content_margin_right = pad_h
+	box.content_margin_top = pad_v
+	box.content_margin_bottom = pad_v
+	box.shadow_color = Color(0.10, 0.07, 0.04, 0.42)
+	box.shadow_size = 18
+	box.shadow_offset = Vector2(0.0, 8.0)
+	_panel_style_cache[key] = box
+	return box
+
+
+## Creates a color-accented chapter card StyleBoxFlat with left category stripe and hover warmth.
+static func make_chapter_card_style(
+	accent_color: Color,
+	hovered: bool = false,
+	pad_h: int = 11,
+	pad_v: int = 7
+) -> StyleBoxFlat:
+	var key: String = "card|%s|%s|%d|%d" % [accent_color.to_html(true), str(hovered), pad_h, pad_v]
+	if _panel_style_cache.has(key):
+		return _panel_style_cache[key] as StyleBoxFlat
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color("#FFF6DF") if hovered else Color("#FFFBF2")
+	box.border_color = accent_color
+	box.border_width_left = 5
+	box.border_width_top = 1
+	box.border_width_right = 1
+	box.border_width_bottom = 1
+	box.corner_radius_top_left = 4
+	box.corner_radius_bottom_left = 4
+	box.corner_radius_top_right = 8
+	box.corner_radius_bottom_right = 8
+	box.content_margin_left = pad_h
+	box.content_margin_right = pad_h
+	box.content_margin_top = pad_v
+	box.content_margin_bottom = pad_v
+	box.shadow_color = Color(0.14, 0.10, 0.08, 0.24 if hovered else 0.14)
+	box.shadow_size = 7 if hovered else 4
+	box.shadow_offset = Vector2(1.0, 3.0 if hovered else 2.0)
+	_panel_style_cache[key] = box
+	return box
+
+
 ## Creates a button StyleBoxFlat with ink border and padding.
 static func make_button_style(
 	bg_color: Color = COLOR_BRASS_BTN,
