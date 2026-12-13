@@ -493,7 +493,7 @@ func _on_hero_jumped() -> void:
 func _on_eraser_bounced(strength: float, pos: Vector3) -> void:
 	var audio_mgr: Node = _get_audio_manager()
 	if audio_mgr != null and audio_mgr.has_method("play_bounce"):
-		audio_mgr.call("play_bounce", PhysicsLaws.elasticity)
+		audio_mgr.call("play_bounce", PhysicsLaws.get_effective_elasticity())
 	if _vfx != null and is_instance_valid(_vfx):
 		_vfx.spawn_bounce_burst(pos, strength)
 

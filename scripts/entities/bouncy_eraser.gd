@@ -46,7 +46,7 @@ func trigger_bounce(rb: RigidBody3D, incoming_vy: float = INF) -> float:
 		return -1.0
 	_last_bounce_by_id[id] = now_ms
 
-	var e: float = clampf(PhysicsLaws.elasticity, 0.0, 0.98)
+	var e: float = clampf(PhysicsLaws.get_effective_elasticity(rb.linear_velocity.x), 0.0, 0.98)
 	var bounce_vy: float = clampf(
 		lerpf(base_bounce_speed, max_bounce_speed, e),
 		base_bounce_speed,

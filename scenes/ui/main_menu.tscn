@@ -87,6 +87,10 @@ text = "Задача дня"
 layout_mode = 2
 text = "§12. Босс: Красная Ручка"
 
+[node name="AlchemyButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/PrologueRow"]
+layout_mode = 2
+text = "§13. Алхимия Формул"
+
 [node name="CardsGrid" type="GridContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox"]
 layout_mode = 2
 theme_override_constants/h_separation = 10

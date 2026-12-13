@@ -23,6 +23,8 @@ const HORIZONTAL_CONTROL_GAIN: float = 5.0
 @export var affect_by_magnet: bool = true
 
 var previous_linear_velocity: Vector3 = Vector3.ZERO
+var pre_contact_velocity: Vector3 = Vector3.ZERO
+var _last_integrate_tick: int = -1
 var current_buoyancy_force: Vector3 = Vector3.ZERO
 var current_wind_force: Vector3 = Vector3.ZERO
 
@@ -71,6 +73,8 @@ func _process(_delta: float) -> void:
 
 
 func _integrate_forces(state: PhysicsDirectBodyState3D) -> void:
+	_last_integrate_tick = Engine.get_physics_frames()
+	pre_contact_velocity = previous_linear_velocity
 	if _pending_teleport:
 		state.transform.origin = Vector3(_teleport_target.x, _teleport_target.y, 0.0)
 		state.linear_velocity = Vector3.ZERO
@@ -196,16 +200,20 @@ func _update_visuals_from_laws() -> void:
 	if _accent_material != null:
 		var b_val: float = PhysicsLaws.magnetic_field
 		var has_hack: bool = PhysicsLaws.formula_hack_enabled and (not PhysicsLaws.struck_vars.is_empty() or not PhysicsLaws.swapped_vars.is_empty())
+		var has_alchemy: bool = PhysicsLaws.formula_constructor_enabled and PhysicsLaws.has_custom_formula_slots()
 		if absf(b_val) >= PhysicsLaws.MAGNETIC_EPSILON:
 			if b_val > 0.0:
 				_accent_material.emission = Color(0.25, 0.82, 1.0, 1.0)
 			else:
 				_accent_material.emission = Color(1.0, 0.34, 0.38, 1.0)
 			_accent_material.emission_energy_multiplier = 0.75 + absf(b_val) * 0.9
+		elif has_alchemy:
+			_accent_material.emission = Color(0.62, 0.44, 1.0, 1.0)
+			_accent_material.emission_energy_multiplier = 0.95
 		elif has_hack:
 			_accent_material.emission = Color(0.95, 0.26, 0.24, 1.0)
 			_accent_material.emission_energy_multiplier = 0.9
-		elif PhysicsLaws.elasticity > 0.65:
+		elif PhysicsLaws.get_effective_elasticity() > 0.65:
 			_accent_material.emission = Color(0.45, 0.95, 0.55, 1.0)
 			_accent_material.emission_energy_multiplier = 0.75
 		else:
@@ -299,7 +307,7 @@ func _check_impact_feedback(state: PhysicsDirectBodyState3D) -> void:
 
 	var contact_pos: Vector3 = state.transform.origin + state.get_contact_local_position(0)
 	var strength: float = PhysicsLaws.compute_impact_impulse(mass, delta_speed)
-	if PhysicsLaws.elasticity > 0.45:
+	if PhysicsLaws.get_effective_elasticity() > 0.45:
 		_play_squash_stretch(Vector3(1.16, 0.84, 1.08))
 	impacted.emit(strength, contact_pos)
 

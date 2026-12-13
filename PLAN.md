@@ -136,3 +136,7 @@
 ## Этап 8: Живой Учитель — Красная Ручка и Босс-Глава XII
 - [x] **Шаг 34:** Синтез звука `pen_scratch`, VFX `spawn_red_ink_burst`, 3D-префаб `teacher_red_pen.tscn`, реактивная логика `TeacherRedPen` (красный потолок, груз `!`, кража и применение `[-]` по `[E]`), Босс-Глава XII `chapter_12.tscn`, кнопка `MinusButton` в `GameHUD`, `BossPenButton` в `MainMenu`, автотесты `tests/test_teacher_red_pen.gd`, живая проверка Web в Playwright и слияние `feature/living-red-pen` в `main`.
   - *Проверка:* `tests/test_teacher_red_pen.gd` (214 assertions) + полный прогон `run_tests.gd` (**11428 passed, 0 failed across 18 suite(s)**), скриншот `build/itch_media/ch12_boss_red_pen.png` без ошибок консоли.
+
+## Этап 9: Drag-and-Drop конструктор формул (*Baba Is You* на полях) и Глава XIII
+- [x] **Шаг 35:** Расширить `PhysicsLaws` под слоты конструктора формул (`gravity_lhs`, `gravity_rhs`, `impulse_lhs`, `bounce_src`), интегрировать в `BouncyEraser` и `HeroBall`, создать UI-верстак (`FormulaTile`, `FormulaSlot`, `FormulaConstructorPanel`) в `GameHUD`, кнопку `AlchemyButton` в `MainMenu`, 3-актную главу XIII `chapter_13.tscn`, RU/EN переводы, автотесты `tests/test_formula_constructor.gd`, провести ревью, живую проверку в Playwright и влить `feature/formula-constructor` в `main`.
+  - *Проверка:* `tests/test_formula_constructor.gd` (418 assertions) + полный прогон `run_tests.gd` (**12095 passed, 0 failed across 19 suite(s)**), скриншот `build/itch_media/ch13_formula_alchemy.png` без ошибок консоли.

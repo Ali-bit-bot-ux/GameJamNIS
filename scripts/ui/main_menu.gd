@@ -113,6 +113,7 @@ const JOURNAL_CHAPTER_IDS: Array[String] = [
 @onready var _prologue_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/PrologueRow/PrologueButton") as Button
 @onready var _daily_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/PrologueRow/DailyChallengeButton") as Button
 @onready var _boss_pen_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/PrologueRow/BossPenButton") as Button
+@onready var _alchemy_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/PrologueRow/AlchemyButton") as Button
 
 @onready var _journal_overlay: Control = get_node_or_null("JournalOverlay") as Control
 @onready var _journal_panel: PanelContainer = get_node_or_null("JournalOverlay/JournalCenter/JournalPanel") as PanelContainer
@@ -377,6 +378,7 @@ func refresh_from_save() -> void:
 	_refresh_prologue_button(prologue_done)
 	_refresh_daily_button(save_mgr)
 	_refresh_boss_pen_button(save_mgr)
+	_refresh_alchemy_button(save_mgr)
 
 	var muted: bool = false
 	var music_enabled: bool = true
@@ -581,6 +583,8 @@ func _wire_settings() -> void:
 		_daily_btn.pressed.connect(_on_daily_challenge_pressed)
 	if _boss_pen_btn != null and not _boss_pen_btn.pressed.is_connected(_on_card_pressed):
 		_boss_pen_btn.pressed.connect(_on_card_pressed.bind("chapter_12"))
+	if _alchemy_btn != null and not _alchemy_btn.pressed.is_connected(_on_card_pressed):
+		_alchemy_btn.pressed.connect(_on_card_pressed.bind("chapter_13"))
 	if _tab_grades_btn != null and not _tab_grades_btn.pressed.is_connected(_on_tab_grades_pressed):
 		_tab_grades_btn.pressed.connect(_on_tab_grades_pressed)
 	if _tab_achievements_btn != null and not _tab_achievements_btn.pressed.is_connected(_on_tab_achievements_pressed):
@@ -1021,6 +1025,21 @@ func _refresh_boss_pen_button(save_mgr: Node) -> void:
 		TextbookTheme.style_button(_boss_pen_btn, 13, TextbookTheme.COLOR_RED_RULE, TextbookTheme.COLOR_PAPER_CREAM, 14, 6)
 
 
+func _refresh_alchemy_button(save_mgr: Node) -> void:
+	if _alchemy_btn == null:
+		return
+	var base_label: String = _tr("menu.alchemy", "§13. Алхимия Формул")
+	var done: bool = false
+	if save_mgr != null and save_mgr.has_method("is_chapter_completed"):
+		done = bool(save_mgr.call("is_chapter_completed", "chapter_13"))
+	if done:
+		_alchemy_btn.text = "%s [OK]" % base_label
+		TextbookTheme.style_paper_button(_alchemy_btn, 13, 14, 6)
+	else:
+		_alchemy_btn.text = base_label
+		TextbookTheme.style_button(_alchemy_btn, 13, Color(0.36, 0.25, 0.62, 1.0), TextbookTheme.COLOR_PAPER_CREAM, 14, 6)
+
+
 func _reapply_all_styles() -> void:
 	_apply_styles()
 	for cid: String in _card_refs.keys():
@@ -1108,6 +1127,7 @@ func _setup_gamepad_focus() -> void:
 		_prologue_btn,
 		_daily_btn,
 		_boss_pen_btn,
+		_alchemy_btn,
 		_mute_btn,
 		_music_btn,
 		_vectors_btn,

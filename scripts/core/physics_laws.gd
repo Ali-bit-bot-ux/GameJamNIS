@@ -61,6 +61,7 @@ const CHAPTER_LAWS: Dictionary = {
 	"chapter_10": ["gravity", "mirror_angle", "hero_mass"],
 	"chapter_11": ["gravity", "hero_mass", "elasticity"],
 	"chapter_12": ["gravity", "hero_mass", "elasticity", "friction"],
+	"chapter_13": ["magnetic_field"],
 	"daily_challenge": ["gravity", "elasticity", "friction", "hero_mass", "magnetic_field", "wind_power"],
 	"sandbox": ["gravity", "elasticity", "friction", "hero_mass", "magnetic_field", "fluid_density", "mirror_angle", "wind_power", "time_scale"],
 }
@@ -70,7 +71,16 @@ const CHAPTER_FEATURES: Dictionary = {
 	"chapter_10": ["paper_fold"],
 	"chapter_11": ["tracing_ghost"],
 	"chapter_12": ["living_red_pen"],
-	"sandbox": ["formula_hack"],
+	"chapter_13": ["formula_constructor"],
+	"sandbox": ["formula_hack", "formula_constructor"],
+}
+
+const CONSTRUCTOR_TILES: Array[String] = ["m", "g", "v", "B", "0", "e"]
+const DEFAULT_CONSTRUCTOR_SLOTS: Dictionary = {
+	"gravity_lhs": "m",
+	"gravity_rhs": "g",
+	"impulse_lhs": "m",
+	"bounce_src": "e",
 }
 
 var _suppress_signal: bool = false
@@ -160,8 +170,10 @@ var active_laws: PackedStringArray = PackedStringArray([
 ])
 
 var formula_hack_enabled: bool = false
+var formula_constructor_enabled: bool = false
 var struck_vars: Dictionary = {}
 var swapped_vars: Dictionary = {}
+var custom_slots: Dictionary = DEFAULT_CONSTRUCTOR_SLOTS.duplicate()
 var _active_features: PackedStringArray = PackedStringArray()
 
 
@@ -194,7 +206,14 @@ func clamp_laws() -> void:
 
 ## Restores all physics laws to their Earth-standard defaults and emits laws_changed once if anything changed.
 func reset_to_defaults() -> void:
-	var hacks_changed: bool = formula_hack_enabled or not _active_features.is_empty() or not struck_vars.is_empty() or not swapped_vars.is_empty()
+	var hacks_changed: bool = (
+		formula_hack_enabled
+		or formula_constructor_enabled
+		or has_custom_formula_slots()
+		or not _active_features.is_empty()
+		or not struck_vars.is_empty()
+		or not swapped_vars.is_empty()
+	)
 	if not hacks_changed and not _has_any_difference(
 		DEFAULT_GRAVITY,
 		DEFAULT_ELASTICITY,
@@ -218,9 +237,11 @@ func reset_to_defaults() -> void:
 	wind_power = DEFAULT_WIND_POWER
 	time_scale = DEFAULT_TIME_SCALE
 	formula_hack_enabled = false
+	formula_constructor_enabled = false
 	_active_features = PackedStringArray()
 	struck_vars.clear()
 	swapped_vars.clear()
+	custom_slots = DEFAULT_CONSTRUCTOR_SLOTS.duplicate()
 	_suppress_signal = false
 	laws_changed.emit()
 
@@ -239,8 +260,10 @@ func configure_for_chapter(chapter_id: String) -> PackedStringArray:
 		next_features.append(str(feat))
 	_active_features = next_features
 	formula_hack_enabled = _active_features.has("formula_hack")
+	formula_constructor_enabled = _active_features.has("formula_constructor")
 	struck_vars.clear()
 	swapped_vars.clear()
+	custom_slots = DEFAULT_CONSTRUCTOR_SLOTS.duplicate()
 
 	active_laws_changed.emit(active_laws)
 	return active_laws.duplicate()
@@ -251,11 +274,68 @@ func is_law_active(law_name: String) -> bool:
 	return active_laws.has(law_name)
 
 
-## Returns true if the given chapter feature (e.g. "formula_hack") is enabled.
+## Returns true if the given chapter feature (e.g. "formula_hack", "formula_constructor") is enabled.
 func is_feature_enabled(feature_name: String) -> bool:
 	if feature_name == "formula_hack":
 		return formula_hack_enabled
+	if feature_name == "formula_constructor":
+		return formula_constructor_enabled
 	return _active_features.has(feature_name)
+
+
+## Sets a formula constructor slot to a variable tile and emits laws_changed when modified.
+func set_formula_slot(slot_id: String, tile_id: String) -> bool:
+	if not DEFAULT_CONSTRUCTOR_SLOTS.has(slot_id) or not CONSTRUCTOR_TILES.has(tile_id):
+		return false
+	if get_formula_slot(slot_id) == tile_id:
+		return true
+	custom_slots[slot_id] = tile_id
+	laws_changed.emit()
+	return true
+
+
+## Returns the tile symbol currently placed inside the given constructor slot.
+func get_formula_slot(slot_id: String) -> String:
+	return str(custom_slots.get(slot_id, DEFAULT_CONSTRUCTOR_SLOTS.get(slot_id, "")))
+
+
+## Returns true if any constructor slot differs from its textbook default.
+func has_custom_formula_slots() -> bool:
+	for slot_id: String in DEFAULT_CONSTRUCTOR_SLOTS.keys():
+		if str(custom_slots.get(slot_id, DEFAULT_CONSTRUCTOR_SLOTS[slot_id])) != str(DEFAULT_CONSTRUCTOR_SLOTS[slot_id]):
+			return true
+	return false
+
+
+## Restores all constructor slots to textbook defaults and emits laws_changed if modified.
+func reset_formula_slots() -> void:
+	if not has_custom_formula_slots():
+		return
+	custom_slots = DEFAULT_CONSTRUCTOR_SLOTS.duplicate()
+	laws_changed.emit()
+
+
+## Returns effective bounce elasticity, substituting constructor source tile when active.
+func get_effective_elasticity(hero_speed_x: float = 0.0) -> float:
+	if not formula_constructor_enabled:
+		return elasticity
+	var src: String = get_formula_slot("bounce_src")
+	match src:
+		"e":
+			return elasticity
+		"0":
+			return 0.0
+		"g":
+			return clampf(absf(gravity) / 10.0, MIN_ELASTICITY, MAX_ELASTICITY)
+		"m":
+			return clampf(get_effective_hero_mass() / 10.0, MIN_ELASTICITY, MAX_ELASTICITY)
+		"v":
+			var safe_vx: float = absf(hero_speed_x) if is_finite(hero_speed_x) else 0.0
+			return clampf(safe_vx / 6.0, MIN_ELASTICITY, MAX_ELASTICITY)
+		"B":
+			return clampf(absf(magnetic_field), MIN_ELASTICITY, MAX_ELASTICITY)
+		_:
+			return elasticity
 
 
 ## Toggles striking out a variable in formula hacker mode and emits laws_changed.
@@ -306,17 +386,47 @@ func get_effective_hero_mass() -> float:
 	return hero_mass
 
 
-## Returns effective HeroBall gravity_scale based on active formula hacks and horizontal speed.
+## Returns effective HeroBall gravity_scale based on active constructor slots, hacks, and horizontal speed.
 func get_effective_hero_gravity_scale(hero_speed_x: float) -> float:
+	var safe_speed_x: float = hero_speed_x if is_finite(hero_speed_x) else 0.0
+	if formula_constructor_enabled:
+		var lhs: String = get_formula_slot("gravity_lhs")
+		var rhs: String = get_formula_slot("gravity_rhs")
+		if lhs != "m" or rhs != "g":
+			if lhs == "0" or rhs == "0":
+				return 0.0
+			var denom: float = maxf(0.1, get_effective_hero_mass()) * gravity
+			if absf(denom) < 0.05:
+				return 0.0
+			var lhs_val: float = _eval_gravity_tile(lhs, safe_speed_x)
+			var rhs_val: float = _eval_gravity_tile(rhs, safe_speed_x)
+			return clampf((lhs_val * rhs_val) / denom, -2.2, 2.5)
 	if not formula_hack_enabled:
 		return 1.0
-	var safe_speed_x: float = hero_speed_x if is_finite(hero_speed_x) else 0.0
 	if is_var_swapped("gravity_uses_speed"):
 		return clampf(absf(safe_speed_x) / 3.5, 0.0, 1.5)
 	if is_var_struck("mass_in_gravity"):
 		var m_eff: float = get_effective_hero_mass()
 		return clampf(1.5 / maxf(0.5, m_eff), 0.16, 2.0)
 	return 1.0
+
+
+func _eval_gravity_tile(tile_id: String, speed_x: float) -> float:
+	match tile_id:
+		"m":
+			return get_effective_hero_mass()
+		"g":
+			return gravity
+		"v":
+			return absf(speed_x)
+		"B":
+			return magnetic_field * 9.8
+		"e":
+			return elasticity * 9.8
+		"0":
+			return 0.0
+		_:
+			return 1.0
 
 
 ## Returns effective hero friction coefficient (0.0 when friction_mu is struck out).
@@ -334,11 +444,26 @@ func compute_gravity_force(mass: float) -> Vector3:
 	return Vector3(0.0, -safe_mass * gravity, 0.0)
 
 
-## Computes scalar impact impulse p = m * |delta_v| clamped to >= 0.0.
+## Computes scalar impact impulse p = slot * |delta_v| clamped to >= 0.0.
 func compute_impact_impulse(mass: float, relative_speed: float) -> float:
 	if not is_finite(mass) or not is_finite(relative_speed):
 		return 0.0
-	return maxf(0.0, mass * absf(relative_speed))
+	var safe_v: float = absf(relative_speed)
+	if formula_constructor_enabled:
+		var src: String = get_formula_slot("impulse_lhs")
+		if src != "m":
+			match src:
+				"0":
+					return 0.0
+				"g":
+					return absf(gravity) * safe_v
+				"v":
+					return safe_v * safe_v
+				"B":
+					return absf(magnetic_field) * 12.0 * safe_v
+				"e":
+					return get_effective_elasticity(relative_speed) * 16.0 * safe_v
+	return maxf(0.0, mass * safe_v)
 
 
 ## Computes 2.5D XY magnetic force acting on target_pos from a coil at coil_pos.
@@ -433,6 +558,17 @@ func get_formula_readout(
 	match law_name:
 		"gravity":
 			var m_eff: float = get_effective_hero_mass()
+			if formula_constructor_enabled:
+				var g_lhs: String = get_formula_slot("gravity_lhs")
+				var g_rhs: String = get_formula_slot("gravity_rhs")
+				if g_lhs != "m" or g_rhs != "g":
+					var g_custom_scale: float = get_effective_hero_gravity_scale(sample_speed)
+					return {
+						"symbol": "g",
+						"formula": "F_g = %s · %s (%.1fx)" % [g_lhs, g_rhs, g_custom_scale],
+						"value_text": "%.1f" % gravity,
+						"unit": unit_mps2,
+					}
 			if formula_hack_enabled and is_var_swapped("gravity_uses_speed"):
 				var g_scale: float = get_effective_hero_gravity_scale(sample_speed)
 				var fg_speed: float = m_eff * gravity * g_scale
@@ -459,11 +595,20 @@ func get_formula_readout(
 				"unit": unit_mps2,
 			}
 		"elasticity":
-			var v_after: float = -elasticity * sample_speed
+			var e_eff: float = get_effective_elasticity(sample_speed)
+			var v_after: float = -e_eff * sample_speed
+			if formula_constructor_enabled and get_formula_slot("bounce_src") != "e":
+				var b_src: String = get_formula_slot("bounce_src")
+				return {
+					"symbol": "e",
+					"formula": "e = %s -> %.2f (v' = %.2f %s)" % [b_src, e_eff, v_after, unit_mps],
+					"value_text": "%.2f" % e_eff,
+					"unit": "",
+				}
 			return {
 				"symbol": "e",
-				"formula": "v' = -e · v = -%.2f · %.1f = %.2f %s" % [elasticity, sample_speed, v_after, unit_mps],
-				"value_text": "%.2f" % elasticity,
+				"formula": "v' = -e · v = -%.2f · %.1f = %.2f %s" % [e_eff, sample_speed, v_after, unit_mps],
+				"value_text": "%.2f" % e_eff,
 				"unit": "",
 			}
 		"friction":
@@ -485,6 +630,15 @@ func get_formula_readout(
 		"hero_mass":
 			var m_eff: float = get_effective_hero_mass()
 			var momentum: float = m_eff * sample_speed
+			if formula_constructor_enabled and get_formula_slot("impulse_lhs") != "m":
+				var p_src: String = get_formula_slot("impulse_lhs")
+				var p_custom: float = compute_impact_impulse(m_eff, sample_speed)
+				return {
+					"symbol": "m",
+					"formula": "p = %s · v = %.1f %s" % [p_src, p_custom, unit_kgmps],
+					"value_text": "%.1f" % m_eff,
+					"unit": unit_kg,
+				}
 			if formula_hack_enabled and is_var_swapped("mass_uses_magnet"):
 				return {
 					"symbol": "m",
@@ -565,7 +719,7 @@ func apply_to_world(world_3d: World3D) -> void:
 func apply_to_physics_material(material: PhysicsMaterial) -> void:
 	if material == null:
 		return
-	material.bounce = elasticity
+	material.bounce = get_effective_elasticity()
 	material.friction = friction
 
 
