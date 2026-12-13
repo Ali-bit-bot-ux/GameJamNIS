@@ -221,11 +221,13 @@ func load_chapter(chapter_id: String) -> void:
 	_play_page_turn_transition()
 
 
-## Unloads the active chapter and returns cleanly to the Main Menu.
+## Unloads the active chapter and returns cleanly to the Main Menu chapters grid.
 func return_to_menu() -> void:
 	_unload_current_chapter()
 	_current_chapter_id = ""
 	_show_menu_state()
+	if _main_menu != null and _main_menu.has_method("show_chapters_view"):
+		_main_menu.call("show_chapters_view")
 	if DisplayServer.get_name() != "headless":
 		call_deferred("_prewarm_gpu_shaders")
 	_play_page_turn_transition()
