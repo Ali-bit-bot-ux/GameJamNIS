@@ -263,7 +263,7 @@ body {
 				<div class="magnet-box" id="magnet-box">
 					<canvas id="magnet-stage" width="460" height="170"></canvas>
 				</div>
-				<p class="magnet-hint">Подвигай курсором — поиграй с магнитным полем во время загрузки!</p>
+				<p class="magnet-hint">Тяни магниты мышкой или кликни по магниту, чтобы перевернуть полюса (N/S)!</p>
 				<div id="status-progress-wrap">
 					<div class="ruler-track" id="ruler-track">
 						<progress id="status-progress" value="0" max="100"></progress>
@@ -302,18 +302,24 @@ const engine = new Engine(GODOT_CONFIG);
 	];
 
 	const FRAME_MS = 33;
-	const ARC_COLORS = ['rgba(42, 111, 168, 0.42)', 'rgba(201, 64, 56, 0.36)', 'rgba(217, 164, 65, 0.5)'];
+	const ARC_COLORS = ['rgba(42, 111, 168, 0.45)', 'rgba(201, 64, 56, 0.4)', 'rgba(217, 164, 65, 0.52)'];
+	const REPEL_COLORS = ['rgba(201, 64, 56, 0.5)', 'rgba(42, 111, 168, 0.42)'];
 	const ARC_HEIGHTS = [-46, -24, 0, 24, 46];
 
 	let initializing = true;
 	let compiling = false;
 	let statusMode = '';
-	let loadProgress = 0.12;
+	let loadProgress = 0.08;
 	let rafId = 0;
 	let lastFrameTs = 0;
 	let tipIndex = 0;
 	let tipTimer = null;
+	let clackFlash = 0;
 	let pointer = { active: false, x: 230, y: 85 };
+
+	const leftMag = { id: 'left', x: 38, y: 88, vx: 0, vy: 0, w: 86, h: 34, flipped: false };
+	const rightMag = { id: 'right', x: 336, y: 88, vx: 0, vy: 0, w: 86, h: 34, flipped: false };
+	const dragState = { mag: null, offsetX: 0, offsetY: 0, startX: 0, startY: 0, moved: false };
 
 	function createSphereSprite(radius, c0, c1, c2) {
 		const size = Math.ceil(radius * 2 + 4);
@@ -341,7 +347,7 @@ const engine = new Engine(GODOT_CONFIG);
 		c.height = size;
 		const gctx = c.getContext('2d');
 		const grad = gctx.createRadialGradient(radius, radius, 2, radius, radius, radius);
-		grad.addColorStop(0, 'rgba(235, 195, 78, 0.72)');
+		grad.addColorStop(0, 'rgba(235, 195, 78, 0.78)');
 		grad.addColorStop(1, 'rgba(235, 195, 78, 0)');
 		gctx.fillStyle = grad;
 		gctx.beginPath();
@@ -369,31 +375,144 @@ const engine = new Engine(GODOT_CONFIG);
 		});
 	}
 
-	function updatePointerPos(clientX, clientY) {
-		if (!magnetCanvas) return;
+	function toCanvasPos(clientX, clientY) {
+		if (!magnetCanvas) return { x: 230, y: 85 };
 		const rect = magnetCanvas.getBoundingClientRect();
-		if (rect.width <= 0 || rect.height <= 0) return;
-		pointer.x = ((clientX - rect.left) / rect.width) * magnetCanvas.width;
-		pointer.y = ((clientY - rect.top) / rect.height) * magnetCanvas.height;
+		if (rect.width <= 0 || rect.height <= 0) return { x: 230, y: 85 };
+		return {
+			x: ((clientX - rect.left) / rect.width) * magnetCanvas.width,
+			y: ((clientY - rect.top) / rect.height) * magnetCanvas.height
+		};
+	}
+
+	function hitTestMagnet(px, py) {
+		const pad = 6;
+		const mags = [rightMag, leftMag];
+		for (let i = 0; i < mags.length; i++) {
+			const m = mags[i];
+			const top = m.y - m.h * 0.5;
+			if (px >= m.x - pad && px <= m.x + m.w + pad && py >= top - pad && py <= top + m.h + pad) {
+				return m;
+			}
+		}
+		return null;
+	}
+
+	function clampMagnetToChamber(m) {
+		if (!magnetCanvas) return;
+		const w = magnetCanvas.width;
+		const h = magnetCanvas.height;
+		const halfH = m.h * 0.5;
+		if (m.x < 8) { m.x = 8; m.vx *= -0.45; }
+		if (m.x > w - m.w - 8) { m.x = w - m.w - 8; m.vx *= -0.45; }
+		if (m.y < halfH + 8) { m.y = halfH + 8; m.vy *= -0.45; }
+		if (m.y > h - halfH - 8) { m.y = h - halfH - 8; m.vy *= -0.45; }
+	}
+
+	function onPointerDown(clientX, clientY, pointerId) {
+		const pos = toCanvasPos(clientX, clientY);
+		pointer.x = pos.x;
+		pointer.y = pos.y;
 		pointer.active = true;
+		const hit = hitTestMagnet(pos.x, pos.y);
+		if (hit) {
+			dragState.mag = hit;
+			dragState.offsetX = hit.x - pos.x;
+			dragState.offsetY = hit.y - pos.y;
+			dragState.startX = pos.x;
+			dragState.startY = pos.y;
+			dragState.moved = false;
+			hit.vx = 0;
+			hit.vy = 0;
+			if (magnetCanvas) {
+				magnetCanvas.style.cursor = 'grabbing';
+				if (pointerId !== undefined && magnetCanvas.setPointerCapture) {
+					try { magnetCanvas.setPointerCapture(pointerId); } catch (_) {}
+				}
+			}
+		}
+	}
+
+	function onPointerMove(clientX, clientY) {
+		const pos = toCanvasPos(clientX, clientY);
+		pointer.x = pos.x;
+		pointer.y = pos.y;
+		pointer.active = true;
+		if (dragState.mag) {
+			if (Math.hypot(pos.x - dragState.startX, pos.y - dragState.startY) > 5) {
+				dragState.moved = true;
+			}
+			const m = dragState.mag;
+			const nextX = pos.x + dragState.offsetX;
+			const nextY = pos.y + dragState.offsetY;
+			m.vx = (nextX - m.x) * 0.45;
+			m.vy = (nextY - m.y) * 0.45;
+			m.x = nextX;
+			m.y = nextY;
+			clampMagnetToChamber(m);
+		} else if (magnetCanvas) {
+			magnetCanvas.style.cursor = hitTestMagnet(pos.x, pos.y) ? 'grab' : 'crosshair';
+		}
+	}
+
+	function onPointerUp(pointerId) {
+		if (dragState.mag) {
+			const m = dragState.mag;
+			if (!dragState.moved) {
+				m.flipped = !m.flipped;
+				const attractingNow = leftMag.flipped === rightMag.flipped;
+				const kick = attractingNow ? 1.4 : -3.4;
+				leftMag.vx += kick;
+				rightMag.vx -= kick;
+				clackFlash = Math.max(clackFlash, 0.55);
+			}
+			dragState.mag = null;
+		}
+		if (magnetCanvas) {
+			magnetCanvas.style.cursor = 'crosshair';
+			if (pointerId !== undefined && magnetCanvas.releasePointerCapture) {
+				try { magnetCanvas.releasePointerCapture(pointerId); } catch (_) {}
+			}
+		}
 	}
 
 	if (magnetCanvas) {
-		magnetCanvas.addEventListener('pointermove', (e) => updatePointerPos(e.clientX, e.clientY));
-		magnetCanvas.addEventListener('mousemove', (e) => updatePointerPos(e.clientX, e.clientY));
-		magnetCanvas.addEventListener('pointerleave', () => { pointer.active = false; });
-		magnetCanvas.addEventListener('mouseleave', () => { pointer.active = false; });
-		magnetCanvas.addEventListener('touchmove', (e) => {
+		magnetCanvas.addEventListener('pointerdown', (e) => onPointerDown(e.clientX, e.clientY, e.pointerId));
+		magnetCanvas.addEventListener('pointermove', (e) => onPointerMove(e.clientX, e.clientY));
+		magnetCanvas.addEventListener('mousemove', (e) => onPointerMove(e.clientX, e.clientY));
+		magnetCanvas.addEventListener('pointerup', (e) => onPointerUp(e.pointerId));
+		magnetCanvas.addEventListener('pointercancel', (e) => onPointerUp(e.pointerId));
+		magnetCanvas.addEventListener('pointerleave', () => {
+			if (!dragState.mag) pointer.active = false;
+		});
+		magnetCanvas.addEventListener('mouseleave', () => {
+			if (!dragState.mag) pointer.active = false;
+		});
+		magnetCanvas.addEventListener('touchstart', (e) => {
 			if (e.touches && e.touches[0]) {
-				updatePointerPos(e.touches[0].clientX, e.touches[0].clientY);
+				onPointerDown(e.touches[0].clientX, e.touches[0].clientY);
 			}
 		}, { passive: true });
+		magnetCanvas.addEventListener('touchmove', (e) => {
+			if (e.touches && e.touches[0]) {
+				onPointerMove(e.touches[0].clientX, e.touches[0].clientY);
+			}
+		}, { passive: true });
+		magnetCanvas.addEventListener('touchend', () => onPointerUp());
 	}
 
-	function drawBarMagnet(ctx, x, y, w, h, leftIsNorth, labelLeft, labelRight) {
-		ctx.fillStyle = 'rgba(36, 27, 21, 0.22)';
-		ctx.fillRect(x - 1, y + 2, w + 2, h + 3);
-		ctx.fillStyle = '#3c2f24';
+	function drawBarMagnet(ctx, m, isDragged) {
+		const x = m.x;
+		const y = m.y - m.h * 0.5;
+		const w = m.w;
+		const h = m.h;
+		const leftIsNorth = !m.flipped;
+		const labelLeft = leftIsNorth ? 'N' : 'S';
+		const labelRight = leftIsNorth ? 'S' : 'N';
+
+		ctx.fillStyle = isDragged ? 'rgba(36, 27, 21, 0.34)' : 'rgba(36, 27, 21, 0.22)';
+		ctx.fillRect(x - 1, y + (isDragged ? 4 : 2), w + 2, h + 3);
+		ctx.fillStyle = isDragged ? '#c94038' : '#3c2f24';
 		ctx.fillRect(x - 2, y - 2, w + 4, h + 4);
 
 		const half = w * 0.5;
@@ -416,6 +535,90 @@ const engine = new Engine(GODOT_CONFIG);
 		ctx.fillText(labelRight, x + half * 1.5, y + h * 0.5 + 0.5);
 	}
 
+	function stepMagnets(w, h, p, dtScale) {
+		const cy = h * 0.52;
+		const attracting = leftMag.flipped === rightMag.flipped;
+
+		// Inner poles: right side of leftMag, left side of rightMag
+		const lcx = leftMag.x + leftMag.w * 0.5;
+		const rcx = rightMag.x + rightMag.w * 0.5;
+		const dx = rcx - lcx;
+		const dy = rightMag.y - leftMag.y;
+		const dist = Math.max(leftMag.w, Math.hypot(dx, dy));
+		const nx = dx / dist;
+		const ny = dy / dist;
+
+		// Strong progressive magnetic attraction as loading advances (or repulsion if flipped same-pole)
+		let fx = 0;
+		let fy = 0;
+		if (attracting) {
+			const pull = 0.28 + p * 0.85 + Math.min(2.2, 2100.0 / (dist * dist + 140));
+			fx = nx * pull;
+			fy = ny * pull;
+		} else {
+			const repel = Math.max(0.0, (220.0 - dist) * 0.032) + 2800.0 / (dist * dist + 200);
+			fx = -nx * repel;
+			fy = -ny * repel;
+		}
+
+		const damp = Math.pow(0.86, dtScale);
+		if (dragState.mag !== leftMag) {
+			leftMag.vx = (leftMag.vx + fx * dtScale) * damp;
+			leftMag.vy = (leftMag.vy + fy * dtScale + (cy - leftMag.y) * 0.045 * dtScale) * damp;
+			leftMag.x += leftMag.vx * dtScale;
+			leftMag.y += leftMag.vy * dtScale;
+			clampMagnetToChamber(leftMag);
+		}
+		if (dragState.mag !== rightMag) {
+			rightMag.vx = (rightMag.vx - fx * dtScale) * damp;
+			rightMag.vy = (rightMag.vy - fy * dtScale + (cy - rightMag.y) * 0.045 * dtScale) * damp;
+			rightMag.x += rightMag.vx * dtScale;
+			rightMag.y += rightMag.vy * dtScale;
+			clampMagnetToChamber(rightMag);
+		}
+
+		// Elastic box contact between leftMag and rightMag so they clack together cleanly
+		const ax0 = leftMag.x, ax1 = leftMag.x + leftMag.w, ay0 = leftMag.y - leftMag.h * 0.5, ay1 = leftMag.y + leftMag.h * 0.5;
+		const bx0 = rightMag.x, bx1 = rightMag.x + rightMag.w, by0 = rightMag.y - rightMag.h * 0.5, by1 = rightMag.y + rightMag.h * 0.5;
+		const overlapX = Math.min(ax1, bx1) - Math.max(ax0, bx0);
+		const overlapY = Math.min(ay1, by1) - Math.max(ay0, by0);
+		if (overlapX > 0 && overlapY > 0) {
+			if (overlapX <= overlapY) {
+				const pushDir = (ax0 + leftMag.w * 0.5) <= (bx0 + rightMag.w * 0.5) ? 1 : -1;
+				if (dragState.mag === leftMag) {
+					rightMag.x += pushDir * overlapX;
+					rightMag.vx = leftMag.vx * 0.5;
+				} else if (dragState.mag === rightMag) {
+					leftMag.x -= pushDir * overlapX;
+					leftMag.vx = rightMag.vx * 0.5;
+				} else {
+					leftMag.x -= pushDir * overlapX * 0.5;
+					rightMag.x += pushDir * overlapX * 0.5;
+					const relVx = Math.abs(leftMag.vx - rightMag.vx);
+					if (relVx > 0.35) clackFlash = 1.0;
+					leftMag.vx *= -0.25;
+					rightMag.vx *= -0.25;
+				}
+			} else {
+				const pushDirY = leftMag.y <= rightMag.y ? 1 : -1;
+				if (dragState.mag === leftMag) {
+					rightMag.y += pushDirY * overlapY;
+				} else if (dragState.mag === rightMag) {
+					leftMag.y -= pushDirY * overlapY;
+				} else {
+					leftMag.y -= pushDirY * overlapY * 0.5;
+					rightMag.y += pushDirY * overlapY * 0.5;
+				}
+			}
+			clampMagnetToChamber(leftMag);
+			clampMagnetToChamber(rightMag);
+		}
+		if (clackFlash > 0) {
+			clackFlash = Math.max(0, clackFlash - 0.05 * dtScale);
+		}
+		return attracting;
+	}
+
 	function drawMagnetScene(ts, dtScale) {
 		if (!magnetCtx || !magnetCanvas) {
 			return;
@@ -423,54 +626,71 @@ const engine = new Engine(GODOT_CONFIG);
 		const t = ts * 0.001;
 		const w = magnetCanvas.width;
 		const h = magnetCanvas.height;
-		const cy = h * 0.52;
-
 		const p = Math.max(0.08, Math.min(1.0, loadProgress));
-		const pulse = Math.sin(t * 2.4) * 3.5 * (1.0 - p * 0.65);
-		const gap = (1.0 - p * 0.72) * 188 + 44 + pulse;
-		const magW = 86;
-		const magH = 34;
-		const leftX = w * 0.5 - gap * 0.5 - magW;
-		const rightX = w * 0.5 + gap * 0.5;
-		const poleLeftX = leftX + magW;
-		const poleRightX = rightX;
 
-		// Transparent canvas over CSS graph-paper background
+		const attracting = stepMagnets(w, h, p, dtScale);
+
+		const poleLeftX = leftMag.x + leftMag.w;
+		const poleLeftY = leftMag.y;
+		const poleRightX = rightMag.x;
+		const poleRightY = rightMag.y;
+		const midX = (poleLeftX + poleRightX) * 0.5;
+		const midY = (poleLeftY + poleRightY) * 0.5;
+
 		magnetCtx.clearRect(0, 0, w, h);
 
-		// Curved magnetic flux arcs connecting opposite poles
+		// Curved magnetic flux arcs (bridging poles when attracting, diverging outward when repelling)
 		magnetCtx.setLineDash([6, 5]);
-		magnetCtx.lineDashOffset = -t * 36;
-		magnetCtx.lineWidth = 1.6 + p * 0.8;
-		for (let i = 0; i < ARC_HEIGHTS.length; i++) {
-			const bend = ARC_HEIGHTS[i];
-			magnetCtx.strokeStyle = ARC_COLORS[i % ARC_COLORS.length];
-			magnetCtx.beginPath();
-			magnetCtx.moveTo(poleLeftX, cy);
-			magnetCtx.quadraticCurveTo(w * 0.5, cy + bend * (1.05 - p * 0.35), poleRightX, cy);
-			magnetCtx.stroke();
+		magnetCtx.lineDashOffset = attracting ? (-t * 42) : (t * 42);
+		magnetCtx.lineWidth = 1.7 + p * 0.8;
+		if (attracting) {
+			for (let i = 0; i < ARC_HEIGHTS.length; i++) {
+				const bend = ARC_HEIGHTS[i];
+				magnetCtx.strokeStyle = ARC_COLORS[i % ARC_COLORS.length];
+				magnetCtx.beginPath();
+				magnetCtx.moveTo(poleLeftX, poleLeftY);
+				magnetCtx.quadraticCurveTo(midX, midY + bend * (1.0 - p * 0.25), poleRightX, poleRightY);
+				magnetCtx.stroke();
+			}
+		} else {
+			for (let i = 0; i < 4; i++) {
+				const dir = i < 2 ? -1 : 1;
+				const spread = (i % 2 === 0 ? 22 : 44) * dir;
+				magnetCtx.strokeStyle = REPEL_COLORS[i % REPEL_COLORS.length];
+				magnetCtx.beginPath();
+				magnetCtx.moveTo(poleLeftX, poleLeftY);
+				magnetCtx.quadraticCurveTo(poleLeftX + 18, poleLeftY + spread * 0.5, poleLeftX - 8, poleLeftY + spread);
+				magnetCtx.stroke();
+
+				magnetCtx.beginPath();
+				magnetCtx.moveTo(poleRightX, poleRightY);
+				magnetCtx.quadraticCurveTo(poleRightX - 18, poleRightY + spread * 0.5, poleRightX + 8, poleRightY + spread);
+				magnetCtx.stroke();
+			}
 		}
 		magnetCtx.setLineDash([]);
 
-		drawBarMagnet(magnetCtx, leftX, cy - magH * 0.5, magW, magH, true, 'N', 'S');
-		drawBarMagnet(magnetCtx, rightX, cy - magH * 0.5, magW, magH, true, 'N', 'S');
-
-		if (p > 0.35) {
-			const sparkAlpha = Math.min(1.0, (p - 0.35) * 1.15);
+		const poleGap = Math.max(0, poleRightX - poleLeftX);
+		if (attracting && (poleGap < 72 || clackFlash > 0.05)) {
+			const sparkAlpha = Math.min(1.0, Math.max(clackFlash, (72 - poleGap) / 72 * 0.9));
 			magnetCtx.globalAlpha = sparkAlpha;
-			magnetCtx.drawImage(sparkSprite, w * 0.5 - 34, cy - 34);
+			magnetCtx.drawImage(sparkSprite, midX - 34, midY - 34);
 			magnetCtx.globalAlpha = 1.0;
 		}
 
+		drawBarMagnet(magnetCtx, leftMag, dragState.mag === leftMag);
+		drawBarMagnet(magnetCtx, rightMag, dragState.mag === rightMag);
+
 		for (let i = 0; i < particles.length; i++) {
 			const sp = particles[i];
-			const targetX = pointer.active ? pointer.x : (w * 0.5 + Math.cos(t * 1.4 + sp.phase) * (gap * 0.34));
-			const targetY = pointer.active ? pointer.y : (cy + Math.sin(t * 2.1 + sp.phase) * 26);
+			const useLeft = (i % 2 === 0) && !pointer.active;
+			const targetX = pointer.active ? pointer.x : (useLeft ? (leftMag.x + leftMag.w * 0.85) : (rightMag.x + rightMag.w * 0.15));
+			const targetY = pointer.active ? pointer.y : (useLeft ? leftMag.y : rightMag.y) + Math.sin(t * 2.2 + sp.phase) * 14;
 			const dx = targetX - sp.x;
 			const dy = targetY - sp.y;
-			const dist = Math.max(14, Math.hypot(dx, dy));
-			const force = pointer.active ? (185 / (dist * 0.45 + 12)) : ((0.22 + p * 0.48) * 1.55);
-			const damp = Math.pow(0.91, dtScale);
+			const dist = Math.max(12, Math.hypot(dx, dy));
+			const force = pointer.active ? (190 / (dist * 0.45 + 12)) : ((0.24 + p * 0.5) * 1.45);
+			const damp = Math.pow(0.9, dtScale);
 
 			sp.vx = (sp.vx + (dx / dist) * force * dtScale) * damp;
 			sp.vy = (sp.vy + (dy / dist) * force * dtScale) * damp;
@@ -486,11 +706,11 @@ const engine = new Engine(GODOT_CONFIG);
 			magnetCtx.drawImage(sprite, sp.x - sprite.width * 0.5, sp.y - sprite.height * 0.5);
 		}
 
-		if (pointer.active) {
-			magnetCtx.strokeStyle = 'rgba(201, 64, 56, 0.55)';
+		if (pointer.active && !dragState.mag) {
+			magnetCtx.strokeStyle = 'rgba(201, 64, 56, 0.5)';
 			magnetCtx.lineWidth = 1.5;
 			magnetCtx.beginPath();
-			magnetCtx.arc(pointer.x, pointer.y, 13 + Math.sin(t * 7) * 2, 0, Math.PI * 2);
+			magnetCtx.arc(pointer.x, pointer.y, 12 + Math.sin(t * 7) * 2, 0, Math.PI * 2);
 			magnetCtx.stroke();
 		}
 	}
@@ -509,6 +729,14 @@ const engine = new Engine(GODOT_CONFIG);
 		}
 		if (rulerTrack) {
 			rulerTrack.classList.add('compiling');
+		}
+		if (magnetCanvas) {
+			leftMag.flipped = rightMag.flipped;
+			leftMag.x = magnetCanvas.width * 0.5 - leftMag.w - 4;
+			rightMag.x = magnetCanvas.width * 0.5 + 4;
+			leftMag.y = magnetCanvas.height * 0.52;
+			rightMag.y = magnetCanvas.height * 0.52;
+			clackFlash = 0.85;
 		}
 		drawMagnetScene(performance.now(), 1.0);
 	}
