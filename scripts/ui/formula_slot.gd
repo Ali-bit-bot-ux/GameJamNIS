@@ -10,6 +10,8 @@ signal slot_dropped(slot_id: String, tile_id: String)
 @export var default_tile_id: String = "m"
 
 var current_tile_id: String = "m"
+var _last_styled_tile: String = ""
+var _last_font_scale: float = -1.0
 
 
 func _ready() -> void:
@@ -32,8 +34,14 @@ func configure_slot(id: String, default_tile: String) -> void:
 
 ## Updates the displayed tile symbol and highlights modified slots.
 func set_current_tile(tile_id: String) -> void:
-	current_tile_id = tile_id if not tile_id.is_empty() else default_tile_id
+	var resolved: String = tile_id if not tile_id.is_empty() else default_tile_id
+	var cur_scale: float = TextbookTheme.get_font_scale()
+	if current_tile_id == resolved and _last_styled_tile == resolved and is_equal_approx(_last_font_scale, cur_scale):
+		return
+	current_tile_id = resolved
 	text = "[%s]" % current_tile_id
+	_last_styled_tile = current_tile_id
+	_last_font_scale = cur_scale
 	_apply_visual_style()
 
 

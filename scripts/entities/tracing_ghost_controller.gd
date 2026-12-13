@@ -21,10 +21,12 @@ enum State {
 const MIN_SAMPLE_INTERVAL: float = 0.01
 const MIN_EFFECTIVE_DURATION: float = 0.05
 
+const GHOST_BALL_SCENE_PATH: String = "res://scenes/prefabs/ghost_ball.tscn"
+
 @export var max_duration: float = 10.0
 @export var sample_interval: float = 0.05
 @export var loop_playback: bool = true
-@export var ghost_scene: PackedScene = preload("res://scenes/prefabs/ghost_ball.tscn")
+@export var ghost_scene: PackedScene = null
 @export var hero_path: NodePath = NodePath("../HeroBall")
 
 var _state: State = State.IDLE
@@ -245,6 +247,8 @@ func _read_hero_mass(hero: Node3D) -> float:
 
 func _spawn_ghost() -> bool:
 	_despawn_ghost()
+	if ghost_scene == null and ResourceLoader.exists(GHOST_BALL_SCENE_PATH):
+		ghost_scene = load(GHOST_BALL_SCENE_PATH) as PackedScene
 	if ghost_scene == null:
 		return false
 	var raw: Node = ghost_scene.instantiate()

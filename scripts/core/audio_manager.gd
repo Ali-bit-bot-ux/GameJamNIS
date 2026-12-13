@@ -45,6 +45,11 @@ var _music_stream: AudioStreamWAV = null
 var _music_player: AudioStreamPlayer = null
 var _music_enabled: bool = true
 
+var _pending_clips: Array[String] = []
+var _music_bytes: PackedByteArray = PackedByteArray()
+var _music_bars_done: int = 0
+var _music_ready: bool = false
+
 var _muted: bool = false
 var _master_volume: float = 0.85
 var _music_volume: float = 0.6
@@ -55,15 +60,35 @@ var _rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
 	_rng.seed = 42026
-	_synthesize_all_clips()
-	_music_stream = _synth_ambient_music()
+	_streams["ui_click"] = _synth_ui_click()
+	for sname: String in SOUND_NAMES:
+		if sname != "ui_click":
+			_pending_clips.append(sname)
 	_create_player_pool()
 	_create_music_player()
 	_connect_save_manager()
 	_sync_from_save_manager()
 	_apply_bus_audio()
 	_apply_music_volume()
+	if _is_headless():
+		set_process(false)
+	else:
+		set_process(true)
 	_update_music_playback()
+
+
+func _process(_delta: float) -> void:
+	if not _pending_clips.is_empty():
+		var next_name: String = _pending_clips.pop_front()
+		_ensure_clip(next_name)
+		return
+	if not _music_ready:
+		_synth_music_next_bar()
+		if _music_ready:
+			set_process(false)
+			_update_music_playback()
+		return
+	set_process(false)
 
 
 func _exit_tree() -> void:
@@ -75,7 +100,7 @@ func _exit_tree() -> void:
 
 ## Plays a named synthesized clip with optional dB volume offset and pitch multiplier.
 func play_sfx(sfx_name: String, volume_db: float = 0.0, pitch_scale: float = 1.0) -> void:
-	if not _streams.has(sfx_name):
+	if not SOUND_NAMES.has(sfx_name):
 		return
 
 	var now_sec: float = float(Time.get_ticks_msec()) * 0.001
@@ -91,11 +116,14 @@ func play_sfx(sfx_name: String, volume_db: float = 0.0, pitch_scale: float = 1.0
 	if _is_headless():
 		return
 
+	_ensure_clip(sfx_name)
 	var player: AudioStreamPlayer = _acquire_player()
 	if player == null:
 		return
 
-	var stream: AudioStreamWAV = _streams[sfx_name] as AudioStreamWAV
+	var stream: AudioStreamWAV = _streams.get(sfx_name, null) as AudioStreamWAV
+	if stream == null:
+		return
 	player.stream = stream
 	var sfx_db: float = linear_to_db(_sfx_volume)
 	player.volume_db = clampf(volume_db + sfx_db, -45.0, 6.0)
@@ -149,6 +177,9 @@ func get_sound_names() -> PackedStringArray:
 
 ## Returns the synthesized AudioStreamWAV clip for the given sound name, or null if missing.
 func get_stream(sfx_name: String) -> AudioStreamWAV:
+	if not SOUND_NAMES.has(sfx_name):
+		return null
+	_ensure_clip(sfx_name)
 	return _streams.get(sfx_name, null) as AudioStreamWAV
 
 
@@ -179,6 +210,7 @@ func is_music_enabled() -> bool:
 
 ## Returns the synthesized looped ambient AudioStreamWAV music track.
 func get_music_stream() -> AudioStreamWAV:
+	_ensure_music_stream()
 	return _music_stream
 
 
@@ -359,21 +391,46 @@ func _get_save_manager() -> Node:
 
 # --- Procedural 16-bit mono PCM synthesis (22050 Hz) ---
 
-func _synthesize_all_clips() -> void:
-	_streams["page_turn"] = _synth_page_turn()
-	_streams["paper_fold"] = _synth_paper_fold()
-	_streams["impact_wood"] = _synth_impact_wood()
-	_streams["shatter"] = _synth_shatter()
-	_streams["bounce_rubber"] = _synth_bounce_rubber()
-	_streams["jump"] = _synth_jump()
-	_streams["checkpoint"] = _synth_checkpoint()
-	_streams["magnet_pulse"] = _synth_magnet_pulse()
-	_streams["victory"] = _synth_victory()
-	_streams["ui_click"] = _synth_ui_click()
-	_streams["slider_tick"] = _synth_slider_tick()
-	_streams["pen_scratch"] = _synth_pen_scratch()
-	_streams["out_of_bounds"] = _synth_out_of_bounds()
-	_streams["water_splash"] = _synth_water_splash()
+func _ensure_clip(sfx_name: String) -> void:
+	if _streams.has(sfx_name):
+		return
+	_pending_clips.erase(sfx_name)
+	match sfx_name:
+		"page_turn":
+			_streams[sfx_name] = _synth_page_turn()
+		"paper_fold":
+			_streams[sfx_name] = _synth_paper_fold()
+		"impact_wood":
+			_streams[sfx_name] = _synth_impact_wood()
+		"shatter":
+			_streams[sfx_name] = _synth_shatter()
+		"bounce_rubber":
+			_streams[sfx_name] = _synth_bounce_rubber()
+		"jump":
+			_streams[sfx_name] = _synth_jump()
+		"checkpoint":
+			_streams[sfx_name] = _synth_checkpoint()
+		"magnet_pulse":
+			_streams[sfx_name] = _synth_magnet_pulse()
+		"victory":
+			_streams[sfx_name] = _synth_victory()
+		"ui_click":
+			_streams[sfx_name] = _synth_ui_click()
+		"slider_tick":
+			_streams[sfx_name] = _synth_slider_tick()
+		"pen_scratch":
+			_streams[sfx_name] = _synth_pen_scratch()
+		"out_of_bounds":
+			_streams[sfx_name] = _synth_out_of_bounds()
+		"water_splash":
+			_streams[sfx_name] = _synth_water_splash()
+
+
+func _ensure_music_stream() -> void:
+	if _music_ready:
+		return
+	while not _music_ready:
+		_synth_music_next_bar()
 
 
 func _samples_to_wav(samples: PackedFloat32Array) -> AudioStreamWAV:
@@ -694,46 +751,93 @@ func _synth_water_splash() -> AudioStreamWAV:
 	return _samples_to_wav(buf)
 
 
-func _synth_ambient_music() -> AudioStreamWAV:
-	var dur: float = 8.0
-	var total_samples: int = int(dur * float(MIX_RATE))
-	var buf := PackedFloat32Array()
-	buf.resize(total_samples)
-
-	# 4 warm textbook progression bars (2.0s each): Cmaj7 -> Am7 -> Fmaj7 -> G6
-	var chords: Array = [
+func _synth_music_next_bar() -> void:
+	if _music_ready:
+		return
+	# 4 warm textbook progression bars (1.0s each, 4.0s loop): Cmaj7 -> Am7 -> Fmaj7 -> G6
+	const CHORDS: Array = [
 		[261.63, 329.63, 392.00, 493.88],
 		[220.00, 261.63, 329.63, 392.00],
 		[174.61, 220.00, 261.63, 329.63],
 		[196.00, 246.94, 293.66, 329.63],
 	]
-	var bar_dur: float = 2.0
-	var samples_per_bar: int = int(bar_dur * float(MIX_RATE))
+	const BAR_COUNT: int = 4
+	const BAR_DUR: float = 1.0
+	var samples_per_bar: int = MIX_RATE
+	var total_samples: int = BAR_COUNT * samples_per_bar
+	if _music_bytes.size() != total_samples * 2:
+		_music_bytes.resize(total_samples * 2)
+		_music_bars_done = 0
 
-	for i: int in range(total_samples):
-		var bar_idx: int = mini(3, int(i / samples_per_bar))
-		var local_i: int = i - bar_idx * samples_per_bar
-		var local_t: float = float(local_i) / float(MIX_RATE)
-		var u: float = float(local_i) / float(samples_per_bar)
-		var bar_env: float = pow(sin(u * PI), 1.35)
+	if _music_bars_done < BAR_COUNT:
+		var bar_idx: int = _music_bars_done
+		var chord: Array = CHORDS[bar_idx] as Array
+		var v_cos := PackedFloat64Array([1.0, 1.0, 1.0, 1.0])
+		var v_sin := PackedFloat64Array([0.0, 0.0, 0.0, 0.0])
+		var v_dcos := PackedFloat64Array()
+		var v_dsin := PackedFloat64Array()
+		v_dcos.resize(4)
+		v_dsin.resize(4)
+		for k: int in range(4):
+			var q_freq: float = round(float(chord[k]) * BAR_DUR) / BAR_DUR
+			var step: float = TAU * q_freq / float(MIX_RATE)
+			v_dcos[k] = cos(step)
+			v_dsin[k] = sin(step)
 
-		var chord: Array = chords[bar_idx] as Array
-		var sample_val: float = 0.0
-		for k: int in range(chord.size()):
-			var freq: float = float(chord[k])
-			# Quantize to integer cycles over 2s bar so each chord begins/ends smoothly at zero phase
-			var q_freq: float = round(freq * bar_dur) / bar_dur
-			var ph: float = TAU * q_freq * local_t
-			var tone: float = sin(ph) * 0.78 + sin(ph * 2.0) * 0.16
-			var voice_w: float = 0.30 if k == 0 else 0.22
-			sample_val += tone * voice_w
+		# Recurrence for bar envelope sin(pi * i / N) and slow breathing wave sin(2pi * 0.25 * t)
+		var env_step: float = PI / float(samples_per_bar)
+		var env_dc: float = cos(env_step)
+		var env_ds: float = sin(env_step)
+		var env_c: float = 1.0
+		var env_s: float = 0.0
 
-		var global_t: float = float(i) / float(MIX_RATE)
-		var breathe: float = 0.85 + 0.15 * sin(TAU * 0.25 * global_t)
-		buf[i] = sample_val * bar_env * breathe * 0.42
+		var br_step: float = TAU * 0.25 / float(MIX_RATE)
+		var br_dc: float = cos(br_step)
+		var br_ds: float = sin(br_step)
+		var br_angle0: float = float(bar_idx) * BAR_DUR * TAU * 0.25
+		var br_c: float = cos(br_angle0)
+		var br_s: float = sin(br_angle0)
 
-	var wav: AudioStreamWAV = _samples_to_wav(buf)
-	wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	wav.loop_begin = 0
-	wav.loop_end = total_samples
-	return wav
+		var base_sample: int = bar_idx * samples_per_bar
+		for i: int in range(samples_per_bar):
+			var sample_val: float = 0.0
+			for k: int in range(4):
+				var s: float = v_sin[k]
+				var c: float = v_cos[k]
+				var tone: float = s * 0.78 + (2.0 * s * c) * 0.16
+				var w: float = 0.30 if k == 0 else 0.22
+				sample_val += tone * w
+				var dc: float = v_dcos[k]
+				var ds: float = v_dsin[k]
+				v_sin[k] = s * dc + c * ds
+				v_cos[k] = c * dc - s * ds
+
+			var bar_env: float = env_s * sqrt(maxf(0.0, env_s))
+			var breathe: float = 0.85 + 0.15 * br_s
+			var out: float = clampf(sample_val * bar_env * breathe * 0.42, -0.98, 0.98)
+			_music_bytes.encode_s16((base_sample + i) * 2, clampi(int(round(out * 32767.0)), -32768, 32767))
+
+			var nes: float = env_s * env_dc + env_c * env_ds
+			var nec: float = env_c * env_dc - env_s * env_ds
+			env_s = nes
+			env_c = nec
+
+			var nbs: float = br_s * br_dc + br_c * br_ds
+			var nbc: float = br_c * br_dc - br_s * br_ds
+			br_s = nbs
+			br_c = nbc
+
+		_music_bars_done += 1
+
+	if _music_bars_done >= BAR_COUNT:
+		var wav := AudioStreamWAV.new()
+		wav.format = AudioStreamWAV.FORMAT_16_BITS
+		wav.mix_rate = MIX_RATE
+		wav.stereo = false
+		wav.data = _music_bytes
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		wav.loop_end = total_samples
+		_music_stream = wav
+		_music_bytes = PackedByteArray()
+		_music_ready = true

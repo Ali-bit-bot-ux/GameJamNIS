@@ -91,6 +91,8 @@ func _ready() -> void:
 		_vignette_overlay.z_index = -1
 
 	_show_menu_state()
+	if DisplayServer.get_name() != "headless":
+		call_deferred("_prewarm_gpu_shaders")
 
 
 func _exit_tree() -> void:
@@ -224,6 +226,8 @@ func return_to_menu() -> void:
 	_unload_current_chapter()
 	_current_chapter_id = ""
 	_show_menu_state()
+	if DisplayServer.get_name() != "headless":
+		call_deferred("_prewarm_gpu_shaders")
 	_play_page_turn_transition()
 
 
@@ -538,3 +542,36 @@ func _play_ui_click() -> void:
 	var audio_mgr: Node = _get_audio_manager()
 	if audio_mgr != null and audio_mgr.has_method("play_sfx"):
 		audio_mgr.call("play_sfx", "ui_click")
+
+
+func _prewarm_gpu_shaders() -> void:
+	if not is_inside_tree() or _menu_backdrop == null or not is_instance_valid(_menu_backdrop):
+		return
+	var warmup_nodes: Array[CPUParticles3D] = []
+	for use_unshaded: bool in [false, true]:
+		var mat := StandardMaterial3D.new()
+		mat.vertex_color_use_as_albedo = true
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.roughness = 0.72
+		if use_unshaded:
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		var mesh := BoxMesh.new()
+		mesh.size = Vector3(0.02, 0.02, 0.02)
+		mesh.material = mat
+		var p := CPUParticles3D.new()
+		p.one_shot = true
+		p.amount = 1
+		p.lifetime = 0.1
+		p.mesh = mesh
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		p.scale = Vector3(0.001, 0.001, 0.001)
+		p.position = Vector3(0.0, -50.0, 0.0)
+		p.emitting = true
+		_menu_backdrop.add_child(p)
+		warmup_nodes.append(p)
+	if get_tree() != null:
+		await get_tree().process_frame
+		await get_tree().process_frame
+	for p: CPUParticles3D in warmup_nodes:
+		if is_instance_valid(p):
+			p.queue_free()

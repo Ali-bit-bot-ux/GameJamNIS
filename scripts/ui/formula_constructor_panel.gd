@@ -58,6 +58,8 @@ func get_selected_tile_id() -> String:
 
 ## Syncs slot symbols, reset availability, and active effect readout from PhysicsLaws.
 func refresh_from_laws() -> void:
+	if not visible and not PhysicsLaws.formula_constructor_enabled:
+		return
 	_ensure_built()
 	for slot_id: String in _slot_buttons.keys():
 		var slot_btn: FormulaSlotScript = _slot_buttons[slot_id] as FormulaSlotScript

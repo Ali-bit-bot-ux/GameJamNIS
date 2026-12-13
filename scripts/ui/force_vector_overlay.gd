@@ -35,6 +35,7 @@ var _hero: HeroBall = null
 var _camera: Camera3D = null
 var _coils: Array[MagnetCoil] = []
 var _dirty: bool = true
+var _cached_friction_label: String = "Fтр"
 var _last_hero_pos: Vector3 = Vector3(999999.0, 999999.0, 999999.0)
 var _last_hero_vel: Vector3 = Vector3(999999.0, 999999.0, 999999.0)
 var _last_hero_grounded: bool = false
@@ -48,6 +49,7 @@ func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	_connect_save_manager()
 	_connect_localization()
+	_cached_friction_label = _tr("vector.friction", "Fтр")
 	if not PhysicsLaws.laws_changed.is_connected(_on_laws_changed):
 		PhysicsLaws.laws_changed.connect(_on_laws_changed)
 	_sync_colorblind_from_save()
@@ -84,12 +86,12 @@ func _has_visual_state_changed() -> bool:
 	var cam_pos: Vector3 = _camera.global_position if (_camera != null and is_instance_valid(_camera)) else Vector3.ZERO
 	if (
 		_dirty
-		or h_pos.distance_squared_to(_last_hero_pos) > 0.000001
-		or h_vel.distance_squared_to(_last_hero_vel) > 0.000001
+		or h_pos.distance_squared_to(_last_hero_pos) > 0.00025
+		or h_vel.distance_squared_to(_last_hero_vel) > 0.00025
 		or h_ground != _last_hero_grounded
-		or h_buoy.distance_squared_to(_last_hero_buoy) > 0.000001
-		or h_wind.distance_squared_to(_last_hero_wind) > 0.000001
-		or cam_pos.distance_squared_to(_last_cam_pos) > 0.000001
+		or h_buoy.distance_squared_to(_last_hero_buoy) > 0.00025
+		or h_wind.distance_squared_to(_last_hero_wind) > 0.00025
+		or cam_pos.distance_squared_to(_last_cam_pos) > 0.00025
 	):
 		_last_hero_pos = h_pos
 		_last_hero_vel = h_vel
@@ -187,7 +189,7 @@ func compute_active_vectors() -> Array[Dictionary]:
 		var f_fric := Vector3(-signf(vel.x) * f_fric_mag, 0.0, 0.0)
 		result.append({
 			"id": "Fтр",
-			"label": _tr("vector.friction", "Fтр"),
+			"label": _cached_friction_label,
 			"force_world": f_fric,
 			"color": COLOR_FRIC,
 			"scale": 0.14,
@@ -468,6 +470,7 @@ func _connect_localization() -> void:
 
 
 func _on_language_changed(_lang: String) -> void:
+	_cached_friction_label = _tr("vector.friction", "Fтр")
 	_dirty = true
 	queue_redraw()
 
