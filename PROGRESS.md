@@ -40,6 +40,7 @@
 - [x] Шаг 33: Слияние `feature/stage7-polish-and-depth` в `main` и финальный контроль (**10897 passed, 0 failed across 17 suite(s)**)
 - [x] Шаг 34: Живая 3D Красная Ручка Учителя (`TeacherRedPen`) и Босс-Глава XII (`chapter_12.tscn`), ревью-фиксы, Web-экспорт и живая проверка в Playwright (**11428 passed, 0 failed across 18 suite(s)**, `0` console errors)
 - [x] Шаг 35: Drag-and-Drop конструктор формул (`FormulaConstructorPanel`) и Глава XIII «§13. Алхимия Формул» (`chapter_13.tscn`), ревью-фиксы, Web-экспорт и Playwright (**12095 passed, 0 failed across 19 suite(s)**, `0` console errors)
+- [x] Шаг 36: Оптимизация первого запуска и устранение микрофризов (`fix/perf-and-fast-load`): ленивый синтез 13 SFX и чанковый синтез 4-сек музыки с тригонометрической рекуррентностью в `AudioManager`, снятие цепочек `preload()` в `TracingGhostController`/`GameHUD`/`DailyChallengeController`, кэш стилей `TextbookTheme` + dirty-проверки `FormulaSlot`/`ForceVectorOverlay`, предпрогрев WebGL2-шейдеров в `GameManager`, WebP-сжатие текстур (`0.82`), `exclude_filter` в `export_presets.cfg`, тени `1024px` (`web`) и индикатор МБ-прогресса в `custom_shell.html`. Итоги: `index.pck` `4276.8 KB -> 1199 KB`, `margins-of-physics-web-itch.zip` `14,174,267 -> 11,103,283` байт, headless boot `7033.1 ms -> 5563.3 ms`, холодный старт в Playwright `3622 мс` (`0` errors, `0` warnings).
 
 ## Решения и заметки
 - **Движок:** Godot `4.7.2.stable` (найден в `D:\User\Загрузки\Godot_v4.7.2-stable_win64.exe\`, шаблоны экспорта Web `4.7.2.stable` уже установлены).

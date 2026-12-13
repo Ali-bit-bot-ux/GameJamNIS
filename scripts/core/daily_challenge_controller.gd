@@ -4,20 +4,20 @@ extends ChapterController
 ## Deterministic daily challenge chapter controller.
 ## Builds a seeded 3-stage physical obstacle course inside DailyCourse from YYYY-MM-DD.
 
-const MAT_CRATE_WOOD: Material = preload("res://resources/materials/mat_crate_wood.tres")
-const MAT_WOOD_RULER: Material = preload("res://resources/materials/mat_wood_ruler.tres")
-const MAT_PAPER_GRID: Material = preload("res://resources/materials/mat_paper_grid.tres")
-const MAT_STEEL_METAL: Material = preload("res://resources/materials/mat_steel_metal.tres")
+const MAT_CRATE_WOOD: String = "res://resources/materials/mat_crate_wood.tres"
+const MAT_WOOD_RULER: String = "res://resources/materials/mat_wood_ruler.tres"
+const MAT_PAPER_GRID: String = "res://resources/materials/mat_paper_grid.tres"
+const MAT_STEEL_METAL: String = "res://resources/materials/mat_steel_metal.tres"
 
-const SCENE_ERASER: PackedScene = preload("res://scenes/prefabs/bouncy_eraser.tscn")
-const SCENE_BLOCK: PackedScene = preload("res://scenes/prefabs/destructible_block.tscn")
-const SCENE_CATAPULT: PackedScene = preload("res://scenes/prefabs/ruler_catapult.tscn")
-const SCENE_PRESSURE_GATE: PackedScene = preload("res://scenes/prefabs/pressure_gate.tscn")
-const SCENE_THERMAL_VENT: PackedScene = preload("res://scenes/prefabs/thermal_vent.tscn")
-const SCENE_MAGNET_COIL: PackedScene = preload("res://scenes/prefabs/magnet_coil.tscn")
-const SCENE_STEEL_BALL: PackedScene = preload("res://scenes/prefabs/steel_ball.tscn")
-const SCENE_CHECKPOINT: PackedScene = preload("res://scenes/prefabs/checkpoint_pin.tscn")
-const SCENE_HAZARD: PackedScene = preload("res://scenes/prefabs/hazard_strip.tscn")
+const SCENE_ERASER: String = "res://scenes/prefabs/bouncy_eraser.tscn"
+const SCENE_BLOCK: String = "res://scenes/prefabs/destructible_block.tscn"
+const SCENE_CATAPULT: String = "res://scenes/prefabs/ruler_catapult.tscn"
+const SCENE_PRESSURE_GATE: String = "res://scenes/prefabs/pressure_gate.tscn"
+const SCENE_THERMAL_VENT: String = "res://scenes/prefabs/thermal_vent.tscn"
+const SCENE_MAGNET_COIL: String = "res://scenes/prefabs/magnet_coil.tscn"
+const SCENE_STEEL_BALL: String = "res://scenes/prefabs/steel_ball.tscn"
+const SCENE_CHECKPOINT: String = "res://scenes/prefabs/checkpoint_pin.tscn"
+const SCENE_HAZARD: String = "res://scenes/prefabs/hazard_strip.tscn"
 
 @export var override_date_str: String = ""
 
@@ -27,6 +27,7 @@ var _variant_index: int = 0
 var _course_par_time: float = 26.0
 var _layout_signature: String = ""
 var _course_built: bool = false
+var _res_cache: Dictionary = {}
 
 
 func _ready() -> void:
@@ -246,7 +247,19 @@ func _build_variant_combo_gate_crossbar(course: Node3D, rng: RandomNumberGenerat
 	sig_parts.append("s3=vent_blocks")
 
 
-func _spawn_prefab(parent: Node, scene: PackedScene, node_name: String, pos: Vector3) -> Node3D:
+func _get_cached_resource(path: String) -> Resource:
+	if _res_cache.has(path):
+		return _res_cache[path] as Resource
+	if not ResourceLoader.exists(path):
+		return null
+	var res: Resource = load(path)
+	if res != null:
+		_res_cache[path] = res
+	return res
+
+
+func _spawn_prefab(parent: Node, scene_ref: Variant, node_name: String, pos: Vector3) -> Node3D:
+	var scene: PackedScene = scene_ref as PackedScene if scene_ref is PackedScene else _get_cached_resource(str(scene_ref)) as PackedScene
 	if scene == null:
 		return null
 	var inst: Node3D = scene.instantiate() as Node3D
@@ -258,7 +271,8 @@ func _spawn_prefab(parent: Node, scene: PackedScene, node_name: String, pos: Vec
 	return inst
 
 
-func _spawn_static_box(parent: Node, node_name: String, pos: Vector3, box_size: Vector3, mat: Material) -> StaticBody3D:
+func _spawn_static_box(parent: Node, node_name: String, pos: Vector3, box_size: Vector3, mat_ref: Variant) -> StaticBody3D:
+	var mat: Material = mat_ref as Material if mat_ref is Material else _get_cached_resource(str(mat_ref)) as Material
 	var body := StaticBody3D.new()
 	body.name = node_name
 	body.position = pos

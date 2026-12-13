@@ -21,6 +21,8 @@ const COLOR_TOUCH_PRESSED: Color = Color(0.85, 0.64, 0.25, 0.88)
 const LARGE_FONT_SCALE: float = 1.25
 
 static var _font_scale: float = 1.0
+static var _panel_style_cache: Dictionary = {}
+static var _button_style_cache: Dictionary = {}
 
 
 ## Enables or disables 1.25x accessible font scaling.
@@ -54,6 +56,16 @@ static func make_paper_panel_style(
 	pad_h: int = 12,
 	pad_v: int = 10
 ) -> StyleBoxFlat:
+	var key: String = "%s|%s|%d|%d|%d|%d" % [
+		bg_color.to_html(true),
+		border_color.to_html(true),
+		border_width,
+		corner_radius,
+		pad_h,
+		pad_v,
+	]
+	if _panel_style_cache.has(key):
+		return _panel_style_cache[key] as StyleBoxFlat
 	var box := StyleBoxFlat.new()
 	box.bg_color = bg_color
 	box.border_color = border_color
@@ -67,6 +79,7 @@ static func make_paper_panel_style(
 	box.shadow_color = COLOR_SHADOW
 	box.shadow_size = 5
 	box.shadow_offset = Vector2(2.0, 3.0)
+	_panel_style_cache[key] = box
 	return box
 
 
@@ -83,6 +96,15 @@ static func make_button_style(
 	pad_h: int = 12,
 	pad_v: int = 6
 ) -> StyleBoxFlat:
+	var key: String = "%s|%s|%d|%d|%d" % [
+		bg_color.to_html(true),
+		border_color.to_html(true),
+		corner_radius,
+		pad_h,
+		pad_v,
+	]
+	if _button_style_cache.has(key):
+		return _button_style_cache[key] as StyleBoxFlat
 	var box := StyleBoxFlat.new()
 	box.bg_color = bg_color
 	box.border_color = border_color
@@ -92,6 +114,7 @@ static func make_button_style(
 	box.content_margin_right = pad_h
 	box.content_margin_top = pad_v
 	box.content_margin_bottom = pad_v
+	_button_style_cache[key] = box
 	return box
 
 

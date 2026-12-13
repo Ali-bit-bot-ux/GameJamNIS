@@ -9,9 +9,6 @@ signal restart_requested()
 signal vectors_toggled(enabled: bool)
 signal red_pen_note_shown(key: String)
 
-const PaperFoldControllerScript := preload("res://scripts/entities/paper_fold_controller.gd")
-const TracingGhostControllerScript := preload("res://scripts/entities/tracing_ghost_controller.gd")
-const TeacherRedPenScript := preload("res://scripts/entities/teacher_red_pen.gd")
 const FormulaConstructorPanelScript := preload("res://scripts/ui/formula_constructor_panel.gd")
 
 const NARROW_VIEWPORT_WIDTH: float = 960.0
@@ -209,9 +206,9 @@ const FORMULA_HACK_SPECS: Array[Dictionary] = [
 var _chapter: ChapterController = null
 var _sandbox: SandboxController = null
 var _hero: HeroBall = null
-var _fold_controller: PaperFoldControllerScript = null
-var _ghost_controller: TracingGhostControllerScript = null
-var _teacher_pen: TeacherRedPenScript = null
+var _fold_controller: Node = null
+var _ghost_controller: Node = null
+var _teacher_pen: Node = null
 
 var _law_rows: Dictionary = {}
 var _law_title_labels: Dictionary = {}
@@ -1623,13 +1620,13 @@ func _refresh_fold_button() -> void:
 			_fold_btn.text = _tr("hud.fold", "Сгиб (Tab)")
 
 
-func _find_paper_fold_controller(root: Node) -> PaperFoldControllerScript:
+func _find_paper_fold_controller(root: Node) -> Node:
 	if root == null or not is_instance_valid(root):
 		return null
-	if root is PaperFoldControllerScript:
-		return root as PaperFoldControllerScript
+	if root.has_method("toggle_fold") and root.has_method("is_folded"):
+		return root
 	for child: Node in root.get_children():
-		var found: PaperFoldControllerScript = _find_paper_fold_controller(child)
+		var found: Node = _find_paper_fold_controller(child)
 		if found != null:
 			return found
 	return null
@@ -1694,25 +1691,25 @@ func _refresh_ghost_button() -> void:
 		TextbookTheme.style_button(_ghost_btn, 13, TextbookTheme.COLOR_BRASS_BTN, TextbookTheme.COLOR_INK_TEXT, 10, 5)
 
 
-func _find_tracing_ghost_controller(root: Node) -> TracingGhostControllerScript:
+func _find_tracing_ghost_controller(root: Node) -> Node:
 	if root == null or not is_instance_valid(root):
 		return null
-	if root is TracingGhostControllerScript:
-		return root as TracingGhostControllerScript
+	if root.has_method("toggle_ghost") and root.has_method("is_recording"):
+		return root
 	for child: Node in root.get_children():
-		var found: TracingGhostControllerScript = _find_tracing_ghost_controller(child)
+		var found: Node = _find_tracing_ghost_controller(child)
 		if found != null:
 			return found
 	return null
 
 
-func _find_teacher_pen(root: Node) -> TeacherRedPenScript:
+func _find_teacher_pen(root: Node) -> Node:
 	if root == null or not is_instance_valid(root):
 		return null
-	if root is TeacherRedPenScript:
-		return root as TeacherRedPenScript
+	if root.has_method("use_stolen_minus") and root.has_method("get_minus_charges"):
+		return root
 	for child: Node in root.get_children():
-		var found: TeacherRedPenScript = _find_teacher_pen(child)
+		var found: Node = _find_teacher_pen(child)
 		if found != null:
 			return found
 	return null
