@@ -945,6 +945,8 @@ func update_responsive_layout(viewport_size: Vector2) -> void:
 		_red_pen_toast.offset_bottom = bottom_base
 		_red_pen_toast.offset_top = bottom_base - 52.0
 
+	_sync_side_panel(width, card_width)
+
 	if _note_banner != null:
 		var note_right: float = -card_width - 24.0
 		_note_banner.offset_top = top_offset
@@ -1752,6 +1754,14 @@ func _refresh_minus_button() -> void:
 		_minus_btn.text = _tr("hud.minus_empty", "Минус [0]")
 		_minus_btn.disabled = true
 		TextbookTheme.style_paper_button(_minus_btn, 13, 10, 5)
+
+
+## Tells the chapter camera how much of the screen the open formula panel covers.
+func _sync_side_panel(width: float, card_width: float) -> void:
+	if _chapter == null or not is_instance_valid(_chapter):
+		return
+	var open: bool = _margin_card != null and not _formulas_collapsed
+	_chapter.set_side_panel_fraction((card_width + 12.0) / width if open else 0.0)
 
 
 func _on_collapse_pressed() -> void:

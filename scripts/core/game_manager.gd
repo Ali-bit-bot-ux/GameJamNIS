@@ -60,7 +60,6 @@ const PAGE_TURN_DURATION: float = 0.34
 var _current_chapter: ChapterController = null
 var _current_chapter_id: String = ""
 var _in_menu: bool = true
-var _shaders_prewarmed: bool = false
 var _page_turn_tween: Tween = null
 var _page_turn_3d_tween: Tween = null
 var _page_turning: bool = false
@@ -186,8 +185,7 @@ func load_chapter(chapter_id: String) -> void:
 	_current_chapter = chapter_instance
 	_in_menu = false
 
-	if _menu_backdrop != null:
-		_menu_backdrop.visible = false
+	_set_menu_backdrop_active(false)
 	if _menu_camera != null:
 		_menu_camera.current = false
 
@@ -347,6 +345,15 @@ func _unload_current_chapter() -> void:
 	PhysicsLaws.reset_to_defaults()
 
 
+## Hiding is not enough: the backdrop shares the physics world with chapters, so it must
+## also be disabled, which takes its bodies out of the simulation.
+func _set_menu_backdrop_active(active: bool) -> void:
+	if _menu_backdrop == null:
+		return
+	_menu_backdrop.visible = active
+	_menu_backdrop.process_mode = Node.PROCESS_MODE_INHERIT if active else Node.PROCESS_MODE_DISABLED
+
+
 func _sync_menu_backdrop_visibility() -> void:
 	var landing_active: bool = (
 		_in_menu
@@ -355,13 +362,9 @@ func _sync_menu_backdrop_visibility() -> void:
 		and bool(_main_menu.call("is_title_landing_visible"))
 	)
 	var show_backdrop: bool = _in_menu and not landing_active
-	if _menu_backdrop != null:
-		_menu_backdrop.visible = show_backdrop
+	_set_menu_backdrop_active(show_backdrop)
 	if _menu_camera != null:
 		_menu_camera.current = show_backdrop
-	if show_backdrop and not _shaders_prewarmed and DisplayServer.get_name() != "headless":
-		_shaders_prewarmed = true
-		call_deferred("_prewarm_gpu_shaders")
 
 
 func _on_landing_view_changed(_is_landing: bool) -> void:
@@ -561,36 +564,3 @@ func _play_ui_click() -> void:
 	var audio_mgr: Node = _get_audio_manager()
 	if audio_mgr != null and audio_mgr.has_method("play_sfx"):
 		audio_mgr.call("play_sfx", "ui_click")
-
-
-func _prewarm_gpu_shaders() -> void:
-	if not is_inside_tree() or _menu_backdrop == null or not is_instance_valid(_menu_backdrop):
-		return
-	var warmup_nodes: Array[CPUParticles3D] = []
-	for use_unshaded: bool in [false, true]:
-		var mat := StandardMaterial3D.new()
-		mat.vertex_color_use_as_albedo = true
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.roughness = 0.72
-		if use_unshaded:
-			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		var mesh := BoxMesh.new()
-		mesh.size = Vector3(0.02, 0.02, 0.02)
-		mesh.material = mat
-		var p := CPUParticles3D.new()
-		p.one_shot = true
-		p.amount = 1
-		p.lifetime = 0.1
-		p.mesh = mesh
-		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		p.scale = Vector3(0.001, 0.001, 0.001)
-		p.position = Vector3(0.0, -50.0, 0.0)
-		p.emitting = true
-		_menu_backdrop.add_child(p)
-		warmup_nodes.append(p)
-	if get_tree() != null:
-		await get_tree().process_frame
-		await get_tree().process_frame
-	for p: CPUParticles3D in warmup_nodes:
-		if is_instance_valid(p):
-			p.queue_free()

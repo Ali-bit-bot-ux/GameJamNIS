@@ -114,7 +114,7 @@ func _populate_texts() -> void:
 				fallback_title = str(loc.call("tr_key", key, fallback_title))
 		_title_label.text = fallback_title
 	if _stars_label != null:
-		_stars_label.text = TextbookTheme.format_stars(_last_stars)
+		_show_stars(_last_stars)
 	if _time_label != null:
 		_time_label.text = "%s: %s" % [_tr("results.time", "Время"), _format_time_localized(_last_elapsed_time)]
 	if _best_label != null:
@@ -329,3 +329,15 @@ func _get_localization() -> Node:
 	if not is_inside_tree() or get_tree() == null:
 		return null
 	return get_tree().root.get_node_or_null("Localization")
+
+
+func _show_stars(stars: int) -> void:
+	var row: StarRow = _stars_label.get_node_or_null("StarRow") as StarRow
+	if row == null:
+		row = StarRow.new()
+		row.name = "StarRow"
+		row.set_anchors_preset(Control.PRESET_FULL_RECT)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_stars_label.add_child(row)
+	_stars_label.text = " "
+	row.set_stars(stars)

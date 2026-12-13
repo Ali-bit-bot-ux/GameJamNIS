@@ -46,7 +46,8 @@ static func apply_to_scene(root: Node3D, _is_menu: bool = false) -> void:
 		env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 		env.ambient_light_color = Color(0.76, 0.81, 0.90, 1.0)
 		env.ambient_light_energy = 0.36
-		env.glow_enabled = true
+		# Glow is a full-screen pass: too costly for the single-threaded Web build.
+		env.glow_enabled = not OS.has_feature("web")
 		env.glow_intensity = 0.30
 		env.glow_strength = 0.72
 		env.glow_bloom = 0.08

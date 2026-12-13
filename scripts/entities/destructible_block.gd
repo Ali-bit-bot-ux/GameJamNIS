@@ -5,7 +5,8 @@ extends RigidBody3D
 
 signal shattered(pos: Vector3, impulse: float)
 
-const MAX_DEBRIS_COUNT: int = 40
+const MAX_DEBRIS_COUNT: int = 24
+const DEBRIS_COLLISION_MASK: int = 1
 const DEBRIS_LIFETIME: float = 3.5
 const CRATE_MAT_PATH: String = "res://resources/materials/mat_crate_wood.tres"
 
@@ -15,7 +16,7 @@ static var _cached_debris_shape: BoxShape3D = null
 static var _cached_debris_mesh: BoxMesh = null
 
 @export var break_impulse_threshold: float = 14.0
-@export var debris_count: int = 6
+@export var debris_count: int = 4
 
 var _previous_velocity: Vector3 = Vector3.ZERO
 var _shattered: bool = false
@@ -140,7 +141,7 @@ func _spawn_debris() -> void:
 		var chunk := RigidBody3D.new()
 		chunk.name = "CrateDebris_%d" % i
 		chunk.collision_layer = 16
-		chunk.collision_mask = 17
+		chunk.collision_mask = DEBRIS_COLLISION_MASK
 		chunk.mass = 0.22
 		chunk.axis_lock_linear_z = true
 		chunk.axis_lock_angular_x = true

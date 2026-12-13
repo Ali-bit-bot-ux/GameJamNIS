@@ -31,6 +31,9 @@ const STRONG_IMPACT_THRESHOLD: float = 16.0
 @export var camera_y_offset: float = 1.6
 @export var camera_z: float = 18.6
 
+const PANEL_ZOOM: float = 0.45
+const PANEL_SHIFT: float = 0.35
+
 var _hero: HeroBall = null
 var _goal: GoalFlag = null
 var _camera: Camera3D = null
@@ -60,6 +63,7 @@ var _prev_hack_count: int = 0
 var _fold_ctrl_ref: Node = null
 var _ghost_ctrl_ref: Node = null
 var _modal_blocking: bool = false
+var _side_panel_fraction: float = 0.0
 
 
 func _ready() -> void:
@@ -104,6 +108,8 @@ func _ready() -> void:
 			_camera.global_position = _camera_base_pos
 		else:
 			_camera_base_pos = _camera.global_position
+		if DisplayServer.get_name() != "headless":
+			_vfx.call_deferred("prewarm", Vector3(_camera_base_pos.x, _camera_base_pos.y, 0.0))
 
 	_update_margin_note(true)
 
@@ -394,7 +400,22 @@ func _update_camera(delta: float) -> void:
 			0.0
 		)
 
-	_camera.global_position = _camera_base_pos + shake_offset
+	# An open formula panel covers the right side: zoom out a little and shift the view.
+	var zoom: float = 1.0 + _side_panel_fraction * PANEL_ZOOM
+	var framed_pos := Vector3(_camera_base_pos.x, _camera_base_pos.y, _camera_base_pos.z * zoom)
+	_camera.global_position = framed_pos + shake_offset
+	_camera.h_offset = _side_panel_fraction * PANEL_SHIFT * _visible_width(framed_pos.z)
+
+
+## Share of the screen width covered by the HUD side panel, in [0.0, 0.4].
+func set_side_panel_fraction(fraction: float) -> void:
+	_side_panel_fraction = clampf(fraction, 0.0, 0.4) if is_finite(fraction) else 0.0
+
+
+func _visible_width(distance: float) -> float:
+	var view: Vector2 = get_viewport().get_visible_rect().size
+	var aspect: float = view.x / view.y if view.y > 1.0 else 16.0 / 9.0
+	return 2.0 * distance * tan(deg_to_rad(_camera.fov) * 0.5) * aspect
 
 
 func _update_margin_note(force_emit: bool) -> void:

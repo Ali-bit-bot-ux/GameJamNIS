@@ -9,10 +9,17 @@ const Z_PLANE_OFFSET: float = 0.14
 const MAX_ACTIVE_PARTICLES: int = 16
 const AMBIENT_PARTICLE_CAP: int = 10
 
-var _wood_box_mesh: BoxMesh = null
-var _confetti_box_mesh: BoxMesh = null
-var _dust_sphere_mesh: SphereMesh = null
-var _spark_sphere_mesh: SphereMesh = null
+const BURST_WINDOW_MSEC: int = 90
+const MAX_BURSTS_PER_WINDOW: int = 3
+
+# Static so the particle shaders survive chapter reloads instead of recompiling mid-game.
+static var _wood_box_mesh: BoxMesh = null
+static var _confetti_box_mesh: BoxMesh = null
+static var _dust_sphere_mesh: SphereMesh = null
+static var _spark_sphere_mesh: SphereMesh = null
+
+var _burst_window_start: int = -BURST_WINDOW_MSEC
+var _bursts_in_window: int = 0
 var _gradient_cache: Dictionary = {}
 
 
@@ -20,15 +27,36 @@ func _ready() -> void:
 	_ensure_meshes()
 
 
+## Draws one invisibly small particle of every kind on screen, so WebGL compiles the shaders
+## during chapter load rather than on the first broken crate. Returns the number of emitters.
+func prewarm(visible_pos: Vector3) -> int:
+	_ensure_meshes()
+	var meshes: Array[Mesh] = [_wood_box_mesh, _confetti_box_mesh, _dust_sphere_mesh, _spark_sphere_mesh]
+	for mesh: Mesh in meshes:
+		var p := _create_base_particles("VFX_Prewarm", visible_pos, mesh, 1, 0.2)
+		p.scale_amount_min = 0.01
+		p.scale_amount_max = 0.01
+		_finalize_particles(p)
+	return meshes.size()
+
+
 ## Spawns warm wooden splinter and chalk-dust particles when a DestructibleBlock shatters.
+## Crates broken together share a budget: later bursts are lighter, extra ones are skipped (null).
 func spawn_shatter_burst(pos: Vector3, impulse: float = 16.0) -> CPUParticles3D:
+	var now: int = Time.get_ticks_msec()
+	if now - _burst_window_start >= BURST_WINDOW_MSEC:
+		_burst_window_start = now
+		_bursts_in_window = 0
+	if _bursts_in_window >= MAX_BURSTS_PER_WINDOW:
+		return null
+	_bursts_in_window += 1
 	_ensure_meshes()
 	var safe_imp: float = clampf(impulse, 8.0, 40.0) if is_finite(impulse) else 16.0
 	var p := _create_base_particles(
 		"VFX_Shatter",
 		pos,
 		_wood_box_mesh,
-		clampi(int(12.0 + safe_imp * 0.35), 12, 26),
+		clampi(int(12.0 + safe_imp * 0.35), 12, 26) if _bursts_in_window == 1 else 8,
 		0.65
 	)
 	p.explosiveness = 0.94

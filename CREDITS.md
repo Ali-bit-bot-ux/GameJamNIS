@@ -26,3 +26,6 @@ Generated deterministically via `res://scripts/tools/generate_assets.gd` (Godot 
 
 ## Materials & 3D Prefabs (`resources/materials/`, `scenes/prefabs/`)
 - All 19 `StandardMaterial3D` `.tres` materials and 22 composite 3D `.tscn` prefabs are built using native Godot 4.7.2 meshes (`BoxMesh`, `SphereMesh`, `CylinderMesh`, `TorusMesh`, `PrismMesh`) with procedural textures above (Project Original, CC0 / MIT).
+
+## Title art
+- `assets/textures/menu_textbook_art.png` — rendered from the game's own prefabs and materials by `scripts/tools/render_cover.gd` (Project Original, CC0 / MIT).
