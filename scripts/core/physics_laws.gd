@@ -48,6 +48,7 @@ const MIN_TIME_SCALE: float = 0.25
 const MAX_TIME_SCALE: float = 2.0
 
 const CHAPTER_LAWS: Dictionary = {
+	"tutorial": ["gravity", "elasticity", "friction", "hero_mass", "magnetic_field", "fluid_density", "mirror_angle", "wind_power", "time_scale"],
 	"chapter_0": ["gravity"],
 	"chapter_1": ["gravity", "elasticity"],
 	"chapter_2": ["friction", "hero_mass"],

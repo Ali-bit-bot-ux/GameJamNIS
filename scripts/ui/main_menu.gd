@@ -111,6 +111,11 @@ const JOURNAL_CHAPTER_IDS: Array[String] = [
 @onready var _journal_scroll: ScrollContainer = get_node_or_null("JournalOverlay/JournalCenter/JournalPanel/JournalVBox/JournalScroll") as ScrollContainer
 @onready var _settings_scroll: ScrollContainer = get_node_or_null("SettingsOverlay/SettingsCenter/SettingsPanel/SettingsVBox/SettingsScroll") as ScrollContainer
 @onready var _prologue_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/PrologueRow/PrologueButton") as Button
+@onready var _tutorial_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/PrologueRow/TutorialButton") as Button
+@onready var _tutorial_banner: PanelContainer = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/TutorialBanner") as PanelContainer
+@onready var _tutorial_banner_label: Label = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/TutorialBanner/BannerRow/TutorialBannerLabel") as Label
+@onready var _tutorial_start_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/TutorialBanner/BannerRow/TutorialStartButton") as Button
+@onready var _tutorial_skip_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/TutorialBanner/BannerRow/TutorialSkipButton") as Button
 @onready var _daily_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/PrologueRow/DailyChallengeButton") as Button
 @onready var _boss_pen_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/PrologueRow/BossPenButton") as Button
 @onready var _alchemy_btn: Button = get_node_or_null("ScrollContainer/CenterMargin/CoverPanel/VBox/PrologueRow/AlchemyButton") as Button
@@ -376,6 +381,7 @@ func refresh_from_save() -> void:
 	if save_mgr != null and save_mgr.has_method("is_chapter_completed"):
 		prologue_done = bool(save_mgr.call("is_chapter_completed", "chapter_0"))
 	_refresh_prologue_button(prologue_done)
+	_refresh_tutorial_ui(save_mgr)
 	_refresh_daily_button(save_mgr)
 	_refresh_boss_pen_button(save_mgr)
 	_refresh_alchemy_button(save_mgr)
@@ -469,7 +475,7 @@ func refresh_from_save() -> void:
 
 func _apply_styles() -> void:
 	if _cover_panel != null:
-		TextbookTheme.style_panel(_cover_panel, false, 18, 14)
+		TextbookTheme.style_panel(_cover_panel, false, 16, 8)
 	if _title_label != null:
 		TextbookTheme.style_label(_title_label, 28, TextbookTheme.COLOR_INK_TEXT)
 	if _subtitle_label != null:
@@ -491,6 +497,7 @@ func _apply_styles() -> void:
 		TextbookTheme.style_paper_button(_settings_btn, 13, 12, 6)
 	if _language_quick_btn != null:
 		TextbookTheme.style_paper_button(_language_quick_btn, 13, 12, 6)
+	_apply_tutorial_banner_styles()
 	_apply_flagship_button_styles()
 
 	if _journal_panel != null:
@@ -580,6 +587,12 @@ func _wire_cards() -> void:
 func _wire_settings() -> void:
 	if _prologue_btn != null and not _prologue_btn.pressed.is_connected(_on_prologue_pressed):
 		_prologue_btn.pressed.connect(_on_prologue_pressed)
+	if _tutorial_btn != null and not _tutorial_btn.pressed.is_connected(_on_tutorial_pressed):
+		_tutorial_btn.pressed.connect(_on_tutorial_pressed)
+	if _tutorial_start_btn != null and not _tutorial_start_btn.pressed.is_connected(_on_tutorial_start_pressed):
+		_tutorial_start_btn.pressed.connect(_on_tutorial_start_pressed)
+	if _tutorial_skip_btn != null and not _tutorial_skip_btn.pressed.is_connected(_on_tutorial_skip_pressed):
+		_tutorial_skip_btn.pressed.connect(_on_tutorial_skip_pressed)
 	if _daily_btn != null and not _daily_btn.pressed.is_connected(_on_daily_challenge_pressed):
 		_daily_btn.pressed.connect(_on_daily_challenge_pressed)
 	if _boss_pen_btn != null and not _boss_pen_btn.pressed.is_connected(_on_card_pressed):
@@ -1038,19 +1051,103 @@ func _style_accent_badge_button(
 	bg_hover: Color,
 	bg_press: Color,
 	border_col: Color,
-	text_col: Color
+	text_col: Color,
+	font_size: int = 13,
+	pad_h: int = 14,
+	pad_v: int = 6
 ) -> void:
-	TextbookTheme.style_button(btn, 13, bg_norm, text_col, 14, 6)
-	var norm_box := TextbookTheme.make_button_style(bg_norm, border_col, 6, 14, 6).duplicate() as StyleBoxFlat
+	TextbookTheme.style_button(btn, font_size, bg_norm, text_col, pad_h, pad_v)
+	var norm_box := TextbookTheme.make_button_style(bg_norm, border_col, 6, pad_h, pad_v).duplicate() as StyleBoxFlat
 	norm_box.set_border_width_all(3)
-	var hov_box := TextbookTheme.make_button_style(bg_hover, border_col, 6, 14, 6).duplicate() as StyleBoxFlat
+	var hov_box := TextbookTheme.make_button_style(bg_hover, border_col, 6, pad_h, pad_v).duplicate() as StyleBoxFlat
 	hov_box.set_border_width_all(3)
-	var prs_box := TextbookTheme.make_button_style(bg_press, border_col, 6, 14, 6).duplicate() as StyleBoxFlat
+	var prs_box := TextbookTheme.make_button_style(bg_press, border_col, 6, pad_h, pad_v).duplicate() as StyleBoxFlat
 	prs_box.set_border_width_all(3)
 	btn.add_theme_stylebox_override("normal", norm_box)
 	btn.add_theme_stylebox_override("hover", hov_box)
 	btn.add_theme_stylebox_override("pressed", prs_box)
 	btn.add_theme_stylebox_override("focus", hov_box)
+
+
+func _apply_tutorial_banner_styles() -> void:
+	if _tutorial_banner != null:
+		var box := TextbookTheme.make_paper_panel_style(Color("#FFF7E4"), TextbookTheme.COLOR_RED_RULE, 2, 6, 10, 3)
+		_tutorial_banner.add_theme_stylebox_override("panel", box)
+	if _tutorial_banner_label != null:
+		TextbookTheme.style_label(_tutorial_banner_label, 12, TextbookTheme.COLOR_INK_TEXT)
+	if _tutorial_start_btn != null:
+		_style_accent_badge_button(
+			_tutorial_start_btn,
+			TextbookTheme.COLOR_BRASS_BTN,
+			TextbookTheme.COLOR_BRASS_HOVER,
+			TextbookTheme.COLOR_BRASS_PRESSED,
+			TextbookTheme.COLOR_RED_RULE,
+			TextbookTheme.COLOR_INK_TEXT,
+			12,
+			10,
+			3
+		)
+	if _tutorial_skip_btn != null:
+		TextbookTheme.style_paper_button(_tutorial_skip_btn, 12, 10, 3)
+
+
+func _on_tutorial_pressed() -> void:
+	_play_ui_click()
+	chapter_selected.emit("tutorial")
+
+
+func _on_tutorial_start_pressed() -> void:
+	_play_ui_click()
+	var save_mgr: Node = _get_save_manager()
+	if save_mgr != null and save_mgr.has_method("set_setting"):
+		save_mgr.call("set_setting", "tutorial_banner_dismissed", true)
+	if _tutorial_banner != null:
+		_tutorial_banner.visible = false
+	chapter_selected.emit("tutorial")
+
+
+func _on_tutorial_skip_pressed() -> void:
+	_play_ui_click()
+	var save_mgr: Node = _get_save_manager()
+	if save_mgr != null and save_mgr.has_method("set_setting"):
+		save_mgr.call("set_setting", "tutorial_banner_dismissed", true)
+	if _tutorial_banner != null:
+		_tutorial_banner.visible = false
+
+
+func _refresh_tutorial_ui(save_mgr: Node) -> void:
+	var completed: bool = false
+	var dismissed: bool = false
+	if save_mgr != null:
+		if save_mgr.has_method("is_chapter_completed"):
+			completed = bool(save_mgr.call("is_chapter_completed", "tutorial"))
+		if save_mgr.has_method("get_setting"):
+			dismissed = bool(save_mgr.call("get_setting", "tutorial_banner_dismissed", false))
+	if _tutorial_banner != null:
+		_tutorial_banner.visible = (not completed) and (not dismissed)
+	if _tutorial_banner_label != null:
+		_tutorial_banner_label.text = _tr(
+			"menu.tutorial_banner_title",
+			"Рекомендуем новичкам: короткий курс обучения по всем 9 законам и спецмеханикам (необязательно)."
+		)
+	if _tutorial_start_btn != null:
+		_tutorial_start_btn.text = _tr("menu.tutorial_banner_start", "Пройти обучение")
+	if _tutorial_skip_btn != null:
+		_tutorial_skip_btn.text = _tr("menu.tutorial_banner_skip", "Пропустить")
+	if _tutorial_btn != null:
+		var base_label: String = _tr("menu.tutorial_btn", "Обучение")
+		_tutorial_btn.text = "%s [OK]" % base_label if completed else base_label
+		if completed:
+			TextbookTheme.style_paper_button(_tutorial_btn, 13, 14, 6)
+		else:
+			_style_accent_badge_button(
+				_tutorial_btn,
+				Color("#FFF3D6"),
+				Color("#F8E5B8"),
+				Color("#EFD598"),
+				Color("#B07A18"),
+				TextbookTheme.COLOR_INK_TEXT
+			)
 
 
 func _refresh_boss_pen_button(save_mgr: Node) -> void:
@@ -1160,6 +1257,7 @@ func _setup_gamepad_focus() -> void:
 
 	var focus_controls: Array[Control] = [
 		_prologue_btn,
+		_tutorial_btn,
 		_daily_btn,
 		_boss_pen_btn,
 		_alchemy_btn,

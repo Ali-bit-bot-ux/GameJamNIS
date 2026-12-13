@@ -48,7 +48,7 @@ size_flags_vertical = 4
 
 [node name="VBox" type="VBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel"]
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 5
 
 [node name="HeaderBox" type="VBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox"]
 layout_mode = 2
@@ -69,6 +69,27 @@ custom_minimum_size = Vector2(0, 3)
 layout_mode = 2
 color = Color(0.788, 0.251, 0.22, 1)
 
+[node name="TutorialBanner" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox"]
+layout_mode = 2
+
+[node name="BannerRow" type="HBoxContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/TutorialBanner"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="TutorialBannerLabel" type="Label" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/TutorialBanner/BannerRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+text = "Рекомендуем новичкам: короткий курс обучения по всем 9 законам и спецмеханикам (необязательно)."
+autowrap_mode = 2
+
+[node name="TutorialStartButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/TutorialBanner/BannerRow"]
+layout_mode = 2
+text = "Пройти обучение"
+
+[node name="TutorialSkipButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/TutorialBanner/BannerRow"]
+layout_mode = 2
+text = "Пропустить"
+
 [node name="PrologueRow" type="HFlowContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox"]
 layout_mode = 2
 theme_override_constants/h_separation = 10
@@ -78,6 +99,10 @@ alignment = 1
 [node name="PrologueButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/PrologueRow"]
 layout_mode = 2
 text = "§0. Пролог (начни здесь!)"
+
+[node name="TutorialButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/PrologueRow"]
+layout_mode = 2
+text = "Обучение"
 
 [node name="DailyChallengeButton" type="Button" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/PrologueRow"]
 layout_mode = 2
@@ -94,11 +119,11 @@ text = "§13. Алхимия Формул"
 [node name="CardsGrid" type="GridContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox"]
 layout_mode = 2
 theme_override_constants/h_separation = 10
-theme_override_constants/v_separation = 8
+theme_override_constants/v_separation = 5
 columns = 3
 
 [node name="CardChapter1" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
-custom_minimum_size = Vector2(276, 84)
+custom_minimum_size = Vector2(276, 74)
 layout_mode = 2
 size_flags_horizontal = 3
 
@@ -141,7 +166,7 @@ layout_mode = 2
 text = "Открыть"
 
 [node name="CardChapter2" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
-custom_minimum_size = Vector2(276, 84)
+custom_minimum_size = Vector2(276, 74)
 layout_mode = 2
 size_flags_horizontal = 3
 
@@ -184,7 +209,7 @@ layout_mode = 2
 text = "Открыть"
 
 [node name="CardChapter3" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
-custom_minimum_size = Vector2(276, 84)
+custom_minimum_size = Vector2(276, 74)
 layout_mode = 2
 size_flags_horizontal = 3
 
@@ -227,7 +252,7 @@ layout_mode = 2
 text = "Открыть"
 
 [node name="CardChapter4" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
-custom_minimum_size = Vector2(276, 84)
+custom_minimum_size = Vector2(276, 74)
 layout_mode = 2
 size_flags_horizontal = 3
 
@@ -270,7 +295,7 @@ layout_mode = 2
 text = "Открыть"
 
 [node name="CardChapter5" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
-custom_minimum_size = Vector2(276, 84)
+custom_minimum_size = Vector2(276, 74)
 layout_mode = 2
 size_flags_horizontal = 3
 
@@ -313,7 +338,7 @@ layout_mode = 2
 text = "Открыть"
 
 [node name="CardChapter6" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
-custom_minimum_size = Vector2(276, 84)
+custom_minimum_size = Vector2(276, 74)
 layout_mode = 2
 size_flags_horizontal = 3
 
@@ -356,7 +381,7 @@ layout_mode = 2
 text = "Открыть"
 
 [node name="CardChapter7" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
-custom_minimum_size = Vector2(276, 84)
+custom_minimum_size = Vector2(276, 74)
 layout_mode = 2
 size_flags_horizontal = 3
 
@@ -399,7 +424,7 @@ layout_mode = 2
 text = "Открыть"
 
 [node name="CardChapter8" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
-custom_minimum_size = Vector2(276, 84)
+custom_minimum_size = Vector2(276, 74)
 layout_mode = 2
 size_flags_horizontal = 3
 
@@ -442,7 +467,7 @@ layout_mode = 2
 text = "Открыть"
 
 [node name="CardChapter9" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
-custom_minimum_size = Vector2(276, 84)
+custom_minimum_size = Vector2(276, 74)
 layout_mode = 2
 size_flags_horizontal = 3
 
@@ -485,7 +510,7 @@ layout_mode = 2
 text = "Открыть"
 
 [node name="CardChapter10" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
-custom_minimum_size = Vector2(276, 84)
+custom_minimum_size = Vector2(276, 74)
 layout_mode = 2
 size_flags_horizontal = 3
 
@@ -528,7 +553,7 @@ layout_mode = 2
 text = "Открыть"
 
 [node name="CardChapter11" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
-custom_minimum_size = Vector2(276, 84)
+custom_minimum_size = Vector2(276, 74)
 layout_mode = 2
 size_flags_horizontal = 3
 
@@ -571,7 +596,7 @@ layout_mode = 2
 text = "Открыть"
 
 [node name="CardSandbox" type="PanelContainer" parent="ScrollContainer/CenterMargin/CoverPanel/VBox/CardsGrid"]
-custom_minimum_size = Vector2(276, 84)
+custom_minimum_size = Vector2(276, 74)
 layout_mode = 2
 size_flags_horizontal = 3
 
