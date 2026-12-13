@@ -60,6 +60,7 @@ const PAGE_TURN_DURATION: float = 0.34
 var _current_chapter: ChapterController = null
 var _current_chapter_id: String = ""
 var _in_menu: bool = true
+var _shaders_prewarmed: bool = false
 var _page_turn_tween: Tween = null
 var _page_turn_3d_tween: Tween = null
 var _page_turning: bool = false
@@ -91,8 +92,6 @@ func _ready() -> void:
 		_vignette_overlay.z_index = -1
 
 	_show_menu_state()
-	if DisplayServer.get_name() != "headless":
-		call_deferred("_prewarm_gpu_shaders")
 
 
 func _exit_tree() -> void:
@@ -228,8 +227,6 @@ func return_to_menu() -> void:
 	_show_menu_state()
 	if _main_menu != null and _main_menu.has_method("show_chapters_view"):
 		_main_menu.call("show_chapters_view")
-	if DisplayServer.get_name() != "headless":
-		call_deferred("_prewarm_gpu_shaders")
 	_play_page_turn_transition()
 
 
@@ -321,10 +318,7 @@ func play_page_turn_3d() -> void:
 
 func _show_menu_state() -> void:
 	_in_menu = true
-	if _menu_backdrop != null:
-		_menu_backdrop.visible = true
-	if _menu_camera != null:
-		_menu_camera.current = true
+	_sync_menu_backdrop_visibility()
 	if _hud != null:
 		_hud.bind_chapter(null)
 		_hud.visible = false
@@ -353,9 +347,32 @@ func _unload_current_chapter() -> void:
 	PhysicsLaws.reset_to_defaults()
 
 
+func _sync_menu_backdrop_visibility() -> void:
+	var landing_active: bool = (
+		_in_menu
+		and _main_menu != null
+		and _main_menu.has_method("is_title_landing_visible")
+		and bool(_main_menu.call("is_title_landing_visible"))
+	)
+	var show_backdrop: bool = _in_menu and not landing_active
+	if _menu_backdrop != null:
+		_menu_backdrop.visible = show_backdrop
+	if _menu_camera != null:
+		_menu_camera.current = show_backdrop
+	if show_backdrop and not _shaders_prewarmed and DisplayServer.get_name() != "headless":
+		_shaders_prewarmed = true
+		call_deferred("_prewarm_gpu_shaders")
+
+
+func _on_landing_view_changed(_is_landing: bool) -> void:
+	_sync_menu_backdrop_visibility()
+
+
 func _wire_ui_signals() -> void:
 	if _main_menu != null and not _main_menu.chapter_selected.is_connected(_on_main_menu_chapter_selected):
 		_main_menu.chapter_selected.connect(_on_main_menu_chapter_selected)
+	if _main_menu != null and _main_menu.has_signal("landing_view_changed") and not _main_menu.is_connected("landing_view_changed", _on_landing_view_changed):
+		_main_menu.connect("landing_view_changed", _on_landing_view_changed)
 
 	if _hud != null:
 		if not _hud.menu_requested.is_connected(return_to_menu):

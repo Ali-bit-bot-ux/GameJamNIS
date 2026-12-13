@@ -4,6 +4,7 @@ extends Control
 ## Textbook cover & Table of Contents screen with chapter cards, completion stamps, and quick settings.
 
 signal chapter_selected(chapter_id: String)
+signal landing_view_changed(is_landing: bool)
 
 const CHAPTER_ENTRIES: Array[Dictionary] = [
 	{
@@ -286,6 +287,7 @@ func is_title_landing_visible() -> bool:
 func show_title_landing() -> void:
 	if _title_landing != null:
 		_title_landing.visible = true
+	landing_view_changed.emit(true)
 	if is_visible_in_tree():
 		call_deferred("grab_initial_focus")
 
@@ -294,6 +296,7 @@ func show_title_landing() -> void:
 func show_chapters_view() -> void:
 	if _title_landing != null:
 		_title_landing.visible = false
+	landing_view_changed.emit(false)
 	if is_visible_in_tree():
 		call_deferred("grab_initial_focus")
 

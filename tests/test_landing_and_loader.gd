@@ -10,6 +10,7 @@ func run_tests(tree: SceneTree) -> void:
 	_test_custom_shell_magnetic_loader()
 	_test_menu_art_asset()
 	await _test_title_landing_view_and_about(tree)
+	await _test_main_scene_hides_3d_backdrop_on_landing(tree)
 
 
 func _test_custom_shell_magnetic_loader() -> void:
@@ -22,6 +23,16 @@ func _test_custom_shell_magnetic_loader() -> void:
 	assert_true(html.contains("pointermove") or html.contains("mousemove"), "custom_shell.html must support cursor magnetic interaction")
 	assert_true(html.contains("$GODOT_CONFIG"), "custom_shell.html must preserve $GODOT_CONFIG")
 	assert_true(html.contains("$GODOT_URL"), "custom_shell.html must preserve $GODOT_URL")
+	assert_false(html.contains("shadowBlur"), "custom_shell.html must avoid expensive 2D canvas shadowBlur")
+	assert_true(html.contains("pauseMagnetLoop"), "custom_shell.html must pause canvas RAF during WASM compile")
+	assert_true(html.contains("@keyframes"), "custom_shell.html must include GPU-composited @keyframes shimmer")
+	var start_idx: int = html.find("function renderMagnetFrame")
+	var end_idx: int = html.find("function setStatusMode")
+	assert_true(start_idx >= 0 and end_idx > start_idx, "custom_shell.html must define renderMagnetFrame before setStatusMode")
+	if start_idx >= 0 and end_idx > start_idx:
+		var render_body: String = html.substr(start_idx, end_idx - start_idx)
+		assert_false(render_body.contains("createRadialGradient"), "renderMagnetFrame must use pre-baked sprites instead of createRadialGradient")
+		assert_true(render_body.contains("FRAME_MS") or html.contains("FRAME_MS"), "custom_shell.html must throttle frame rate via FRAME_MS")
 
 
 func _test_menu_art_asset() -> void:
@@ -156,5 +167,33 @@ func _test_title_landing_view_and_about(tree: SceneTree) -> void:
 				assert_false(right_notes.visible, "RightMarginNotes must auto-hide on narrow viewport %s" % str(vp))
 
 	menu.queue_free()
+	await tree.process_frame
+
+
+func _test_main_scene_hides_3d_backdrop_on_landing(tree: SceneTree) -> void:
+	var main_packed: PackedScene = load("res://scenes/main.tscn") as PackedScene
+	assert_not_null(main_packed, "main.tscn must load")
+	if main_packed == null:
+		return
+
+	var main_node: Node = main_packed.instantiate()
+	tree.root.add_child(main_node)
+	await tree.process_frame
+
+	var backdrop: Node3D = main_node.get_node_or_null("MenuBackdrop3D") as Node3D
+	var menu: MainMenuUI = main_node.get_node_or_null("UILayer/MainMenu") as MainMenuUI
+	assert_not_null(backdrop, "Main scene must contain MenuBackdrop3D")
+	assert_not_null(menu, "Main scene must contain UILayer/MainMenu")
+
+	if backdrop != null and menu != null:
+		assert_false(backdrop.visible, "MenuBackdrop3D must be hidden while opaque TitleLandingView is active")
+		menu.call("show_chapters_view")
+		await tree.process_frame
+		assert_true(backdrop.visible, "MenuBackdrop3D must become visible when switching to chapters view")
+		menu.call("show_title_landing")
+		await tree.process_frame
+		assert_false(backdrop.visible, "MenuBackdrop3D must hide again when returning to TitleLandingView")
+
+	main_node.queue_free()
 	await tree.process_frame
 
