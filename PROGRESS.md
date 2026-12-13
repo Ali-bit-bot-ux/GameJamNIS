@@ -39,6 +39,7 @@
 - [x] Шаг 32: Независимое код-ревью Этапа 7 и исправление замечаний (**10897 passed, 0 failed across 17 suite(s)**)
 - [x] Шаг 33: Слияние `feature/stage7-polish-and-depth` в `main` и финальный контроль (**10897 passed, 0 failed across 17 suite(s)**)
 - [x] Шаг 34: Живая 3D Красная Ручка Учителя (`TeacherRedPen`) и Босс-Глава XII (`chapter_12.tscn`), ревью-фиксы, Web-экспорт и живая проверка в Playwright (**11428 passed, 0 failed across 18 suite(s)**, `0` console errors)
+- [x] Шаг 35: Drag-and-Drop конструктор формул (`FormulaConstructorPanel`) и Глава XIII «§13. Алхимия Формул» (`chapter_13.tscn`), ревью-фиксы, Web-экспорт и Playwright (**12095 passed, 0 failed across 19 suite(s)**, `0` console errors)
 
 ## Решения и заметки
 - **Движок:** Godot `4.7.2.stable` (найден в `D:\User\Загрузки\Godot_v4.7.2-stable_win64.exe\`, шаблоны экспорта Web `4.7.2.stable` уже установлены).

@@ -942,12 +942,13 @@ func _test_main_game_manager_flow(tree: SceneTree) -> void:
 		assert_eq(str(next_map.get("chapter_9", "")), "chapter_10", "NEXT_CHAPTER_MAP chapter_9 -> chapter_10")
 		assert_eq(str(next_map.get("chapter_10", "")), "chapter_11", "NEXT_CHAPTER_MAP chapter_10 -> chapter_11")
 		assert_eq(str(next_map.get("chapter_11", "")), "chapter_12", "NEXT_CHAPTER_MAP chapter_11 -> chapter_12")
-		assert_eq(str(next_map.get("chapter_12", "")), "sandbox", "NEXT_CHAPTER_MAP chapter_12 -> sandbox")
+		assert_eq(str(next_map.get("chapter_12", "")), "chapter_13", "NEXT_CHAPTER_MAP chapter_12 -> chapter_13")
+		assert_eq(str(next_map.get("chapter_13", "")), "sandbox", "NEXT_CHAPTER_MAP chapter_13 -> sandbox")
 
 	assert_true(bool(main_node.call("is_in_menu")), "Main must start in Main Menu (is_in_menu() == true)")
 
-	# Switch through all 14 playable chapters (chapter_1..chapter_12 + daily_challenge + sandbox)
-	var playable_chapters: Array[String] = ["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "chapter_9", "chapter_10", "chapter_11", "chapter_12", "daily_challenge", "sandbox"]
+	# Switch through all 15 playable chapters (chapter_1..chapter_13 + daily_challenge + sandbox)
+	var playable_chapters: Array[String] = ["chapter_1", "chapter_2", "chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "chapter_9", "chapter_10", "chapter_11", "chapter_12", "chapter_13", "daily_challenge", "sandbox"]
 	for cid: String in playable_chapters:
 		main_node.call("load_chapter", cid)
 		await tree.process_frame
@@ -965,7 +966,7 @@ func _test_main_game_manager_flow(tree: SceneTree) -> void:
 		var next_btn: Button = results_modal.find_child("NextButton", true, false) as Button
 		assert_not_null(next_btn, "ResultsModal must contain NextButton")
 		if next_btn != null:
-			for cid: String in ["chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "chapter_9", "chapter_10", "chapter_11"]:
+			for cid: String in ["chapter_3", "chapter_4", "chapter_5", "chapter_6", "chapter_7", "chapter_8", "chapter_9", "chapter_10", "chapter_11", "chapter_12"]:
 				results_modal.call("show_results", cid, cid, 20.0, 3, 20.0, 3, true)
 				assert_true(next_btn.visible, "ResultsModal NextButton must be visible for %s" % cid)
 				assert_eq(next_btn.text, "Следующая глава", "ResultsModal NextButton for %s must say 'Следующая глава'" % cid)
@@ -974,9 +975,9 @@ func _test_main_game_manager_flow(tree: SceneTree) -> void:
 				assert_true(modal_texts.contains("БЕЗ ОШИБОК!"), "ResultsModal must display 'БЕЗ ОШИБОК!' when flawless=true")
 				assert_true(modal_texts.contains("3"), "ResultsModal must display switches count")
 
-			results_modal.call("show_results", "chapter_12", "§12. Босс: Красная Ручка", 45.0, 2, 45.0, 5, false)
-			assert_true(next_btn.visible, "ResultsModal NextButton must be visible for chapter_12")
-			assert_eq(next_btn.text, "В «Черновик»", "ResultsModal NextButton for chapter_12 must say 'В «Черновик»'")
+			results_modal.call("show_results", "chapter_13", "§13. Алхимия Формул", 45.0, 2, 45.0, 5, false)
+			assert_true(next_btn.visible, "ResultsModal NextButton must be visible for chapter_13")
+			assert_eq(next_btn.text, "В «Черновик»", "ResultsModal NextButton for chapter_13 must say 'В «Черновик»'")
 			var ch12_texts: String = "\n".join(_collect_all_label_texts(results_modal))
 			assert_false(ch12_texts.contains("БЕЗ ОШИБОК!"), "ResultsModal must hide 'БЕЗ ОШИБОК!' when flawless=false")
 

@@ -12,6 +12,7 @@ signal red_pen_note_shown(key: String)
 const PaperFoldControllerScript := preload("res://scripts/entities/paper_fold_controller.gd")
 const TracingGhostControllerScript := preload("res://scripts/entities/tracing_ghost_controller.gd")
 const TeacherRedPenScript := preload("res://scripts/entities/teacher_red_pen.gd")
+const FormulaConstructorPanelScript := preload("res://scripts/ui/formula_constructor_panel.gd")
 
 const NARROW_VIEWPORT_WIDTH: float = 960.0
 const OOB_TOAST_DURATION: float = 1.8
@@ -221,6 +222,7 @@ var _catalog_buttons: Dictionary = {}
 var _formula_hack_section: PanelContainer = null
 var _hack_header_label: Label = null
 var _hack_buttons: Dictionary = {}
+var _constructor_panel: FormulaConstructorPanelScript = null
 
 var _syncing_ui: bool = false
 var _formulas_collapsed: bool = false
@@ -512,6 +514,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 				if not _teacher_pen.use_stolen_minus().is_empty():
 					handled = true
 				_refresh_minus_button()
+		KEY_C:
+			if PhysicsLaws.formula_constructor_enabled and PhysicsLaws.has_custom_formula_slots():
+				PhysicsLaws.reset_formula_slots()
+				if _constructor_panel != null and is_instance_valid(_constructor_panel):
+					_constructor_panel.clear_selection()
+				handled = true
 
 	if handled:
 		_play_ui_click()
@@ -806,6 +814,16 @@ func get_formula_hack_button(hack_key: String) -> Button:
 	return _hack_buttons.get(hack_key, null) as Button
 
 
+## Returns the FormulaConstructorPanel widget inside MarginCard.
+func get_formula_constructor_panel() -> Control:
+	return _constructor_panel
+
+
+## Returns true when the current chapter enables the drag-and-drop formula constructor.
+func has_formula_constructor() -> bool:
+	return PhysicsLaws.formula_constructor_enabled and _constructor_panel != null and is_instance_valid(_constructor_panel)
+
+
 ## Displays a non-interactive teacher's red-pen margin toast with cooldown gating unless force=true.
 func show_red_pen_note(localization_key: String, force: bool = false) -> bool:
 	if localization_key.is_empty():
@@ -905,7 +923,8 @@ func update_responsive_layout(viewport_size: Vector2) -> void:
 			var max_card_h: float = clampf(height - top_offset - bottom_reserve, 96.0, maxf(96.0, height - top_offset - 8.0))
 			var active_count: int = maxi(1, PhysicsLaws.active_laws.size())
 			var hack_extra_h: float = 112.0 if PhysicsLaws.formula_hack_enabled else 0.0
-			var ideal_card_h: float = 54.0 + float(active_count) * (132.0 if TextbookTheme.is_large_font() else 116.0) + hack_extra_h
+			var constructor_extra_h: float = 248.0 if PhysicsLaws.formula_constructor_enabled else 0.0
+			var ideal_card_h: float = 54.0 + float(active_count) * (132.0 if TextbookTheme.is_large_font() else 116.0) + hack_extra_h + constructor_extra_h
 			var card_h: float = minf(ideal_card_h, max_card_h)
 			_margin_card.offset_bottom = minf(height - 8.0, top_offset + card_h)
 
@@ -1047,6 +1066,7 @@ func _build_law_rows() -> void:
 	_hack_btn_last_active.clear()
 	_formula_hack_section = null
 	_hack_header_label = null
+	_constructor_panel = null
 
 	for spec: Dictionary in LAW_SPECS:
 		var law_name: String = str(spec["name"])
@@ -1119,8 +1139,11 @@ func _build_law_rows() -> void:
 		_law_preset_buttons[law_name] = preset_entries
 
 	_build_formula_hack_section()
+	_build_formula_constructor_panel()
 	_refresh_law_row_highlights()
 	_refresh_formula_hack_ui()
+	if _constructor_panel != null and is_instance_valid(_constructor_panel):
+		_constructor_panel.apply_responsive_styles()
 
 
 func _build_sandbox_buttons() -> void:
@@ -1220,6 +1243,9 @@ func _sync_sliders_from_laws() -> void:
 			var readout: Dictionary = PhysicsLaws.get_formula_readout(law_name)
 			lbl.text = str(readout.get("formula", ""))
 	_refresh_formula_hack_ui()
+	if _constructor_panel != null and is_instance_valid(_constructor_panel):
+		_constructor_panel.visible = PhysicsLaws.formula_constructor_enabled
+		_constructor_panel.refresh_from_laws()
 	_syncing_ui = false
 
 
@@ -1230,6 +1256,9 @@ func _refresh_visible_laws() -> void:
 		if row != null:
 			row.visible = PhysicsLaws.is_law_active(law_name)
 	_refresh_formula_hack_ui()
+	if _constructor_panel != null and is_instance_valid(_constructor_panel):
+		_constructor_panel.visible = PhysicsLaws.formula_constructor_enabled
+		_constructor_panel.refresh_from_laws()
 	update_responsive_layout(_get_effective_layout_size())
 
 
@@ -1811,6 +1840,8 @@ func _reapply_all_styles() -> void:
 		_highlight_selected_catalog("")
 	_refresh_law_row_highlights()
 	_refresh_formula_hack_ui()
+	if _constructor_panel != null and is_instance_valid(_constructor_panel):
+		_constructor_panel.apply_responsive_styles()
 
 
 func _refresh_localized_texts() -> void:
@@ -1878,9 +1909,8 @@ func _refresh_localized_texts() -> void:
 	_refresh_minus_button()
 	_refresh_formula_hack_texts()
 	_refresh_formula_hack_ui()
-	_refresh_fold_button()
-	_refresh_ghost_button()
-	_refresh_minus_button()
+	if _constructor_panel != null and is_instance_valid(_constructor_panel):
+		_constructor_panel.refresh_localized_texts()
 
 
 func _build_formula_hack_section() -> void:
@@ -1931,6 +1961,22 @@ func _build_formula_hack_section() -> void:
 	_laws_container.move_child(section, 0)
 	_formula_hack_section = section
 	_hack_header_label = header
+
+
+func _build_formula_constructor_panel() -> void:
+	if _laws_container == null:
+		return
+	var panel := FormulaConstructorPanelScript.new()
+	panel.visible = PhysicsLaws.formula_constructor_enabled
+	_laws_container.add_child(panel)
+	var target_idx: int = 1 if (_formula_hack_section != null and is_instance_valid(_formula_hack_section)) else 0
+	_laws_container.move_child(panel, target_idx)
+	_constructor_panel = panel
+	for tid: String in PhysicsLaws.CONSTRUCTOR_TILES:
+		_wire_mouse_focus_release(panel.get_tile_button(tid))
+	for sid: String in PhysicsLaws.DEFAULT_CONSTRUCTOR_SLOTS.keys():
+		_wire_mouse_focus_release(panel.get_slot_button(sid))
+	_wire_mouse_focus_release(panel.get_reset_button())
 
 
 func _on_hack_button_pressed(hack_key: String, hack_type: String) -> void:

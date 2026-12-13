@@ -92,7 +92,8 @@ func _measure_contact_impulse(state: PhysicsDirectBodyState3D, contact_idx: int)
 	if collider is RigidBody3D:
 		var other_rb: RigidBody3D = collider as RigidBody3D
 		impactor_mass = other_rb.mass
-		var prev_v: Variant = other_rb.get("previous_linear_velocity")
+		var tick_v: Variant = other_rb.get("_last_integrate_tick")
+		var prev_v: Variant = other_rb.get("pre_contact_velocity") if (tick_v != null and int(tick_v) == Engine.get_physics_frames()) else other_rb.get("previous_linear_velocity")
 		if prev_v is Vector3:
 			other_vel = prev_v as Vector3
 
