@@ -16,6 +16,7 @@ const EXPECTED_SOUNDS: Array[String] = [
 	"victory",
 	"ui_click",
 	"slider_tick",
+	"pen_scratch",
 	"out_of_bounds",
 ]
 
@@ -138,8 +139,9 @@ func _test_vfx_manager_cpu_particles_and_cleanup(tree: SceneTree) -> void:
 	var p_dust: Variant = vfx_mgr.call("spawn_dust_puff", Vector3(-2.0, 0.5, 0.0), 1.0)
 	var p_checkpoint: Variant = vfx_mgr.call("spawn_checkpoint_sparkle", Vector3(2.0, 1.5, 0.0))
 	var p_victory: Variant = vfx_mgr.call("spawn_victory_confetti", Vector3(5.0, 2.5, 0.0))
+	var p_ink: Variant = vfx_mgr.call("spawn_red_ink_burst", Vector3(3.0, 2.0, 0.0))
 
-	var bursts: Array[Variant] = [p_shatter, p_bounce, p_dust, p_checkpoint, p_victory]
+	var bursts: Array[Variant] = [p_shatter, p_bounce, p_dust, p_checkpoint, p_victory, p_ink]
 	for p_var: Variant in bursts:
 		assert_true(p_var is CPUParticles3D, "VFXManager bursts must return CPUParticles3D (never GPUParticles3D)")
 		if p_var is CPUParticles3D:

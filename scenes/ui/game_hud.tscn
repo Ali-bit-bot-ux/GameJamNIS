@@ -70,6 +70,11 @@ visible = false
 layout_mode = 2
 text = "Запись [T]"
 
+[node name="MinusButton" type="Button" parent="TopBarPanel/TopBarFlow"]
+visible = false
+layout_mode = 2
+text = "Минус [0]"
+
 [node name="CollapseButton" type="Button" parent="TopBarPanel/TopBarFlow"]
 layout_mode = 2
 text = "Формулы [-]"

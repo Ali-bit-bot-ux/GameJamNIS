@@ -220,6 +220,35 @@ func spawn_laser_spark(pos: Vector3) -> CPUParticles3D:
 	return p
 
 
+## Spawns crimson ink droplets when the Living Red Pen writes or a barrier shatters.
+func spawn_red_ink_burst(pos: Vector3) -> CPUParticles3D:
+	if _count_active_particles() >= AMBIENT_PARTICLE_CAP:
+		return null
+	_ensure_meshes()
+	var p := _create_base_particles(
+		"VFX_RedInk",
+		pos,
+		_spark_sphere_mesh,
+		12,
+		0.42
+	)
+	p.explosiveness = 0.92
+	p.direction = Vector3(0.0, 0.65, 0.0)
+	p.spread = 155.0
+	p.flatness = 0.85
+	p.gravity = Vector3(0.0, -9.5, 0.0)
+	p.initial_velocity_min = 2.0
+	p.initial_velocity_max = 4.8
+	p.scale_amount_min = 0.7
+	p.scale_amount_max = 1.35
+	p.color_ramp = _make_fade_gradient(
+		Color(0.95, 0.16, 0.16, 1.0),
+		Color(0.65, 0.08, 0.10, 0.0)
+	)
+	_finalize_particles(p)
+	return p
+
+
 ## Spawns soft mint-white directional wind gust puffs inside a ThermalVent stream.
 func spawn_wind_gust(pos: Vector3, dir: Vector2 = Vector2(0.0, 1.0)) -> CPUParticles3D:
 	if _count_active_particles() >= AMBIENT_PARTICLE_CAP:
