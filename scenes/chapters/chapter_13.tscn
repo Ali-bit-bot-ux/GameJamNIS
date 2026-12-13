@@ -1,4 +1,4 @@
-[gd_scene load_steps=26 format=3]
+[gd_scene load_steps=28 format=3]
 
 [ext_resource type="Script" path="res://scripts/core/chapter_controller.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/prefabs/book_spread.tscn" id="2"]
@@ -60,6 +60,12 @@ size = Vector3(1.0, 4.1, 1.56)
 top_radius = 0.66
 bottom_radius = 0.74
 height = 0.08
+
+[sub_resource type="BoxMesh" id="BoxMesh_upper_ruler_cap"]
+size = Vector3(6.24, 0.24, 1.6)
+
+[sub_resource type="BoxMesh" id="BoxMesh_breach_ruler_cap"]
+size = Vector3(12.44, 0.24, 1.6)
 
 [node name="Chapter13" type="Node3D"]
 script = ExtResource("1")
@@ -154,6 +160,11 @@ collision_mask = 0
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Act1/UpperDeck"]
 mesh = SubResource("BoxMesh_upper_deck")
+surface_material_override/0 = ExtResource("9")
+
+[node name="UpperDeckRulerCap" type="MeshInstance3D" parent="Act1/UpperDeck"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.48, 0)
+mesh = SubResource("BoxMesh_upper_ruler_cap")
 surface_material_override/0 = ExtResource("11")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Act1/UpperDeck"]
@@ -185,6 +196,11 @@ collision_mask = 0
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="Act3/BreachDeck"]
 mesh = SubResource("BoxMesh_breach_deck")
+surface_material_override/0 = ExtResource("9")
+
+[node name="BreachDeckRulerCap" type="MeshInstance3D" parent="Act3/BreachDeck"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.63, 0)
+mesh = SubResource("BoxMesh_breach_ruler_cap")
 surface_material_override/0 = ExtResource("11")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Act3/BreachDeck"]

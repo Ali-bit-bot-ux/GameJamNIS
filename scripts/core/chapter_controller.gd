@@ -77,6 +77,7 @@ func _ready() -> void:
 	add_child(_vfx)
 
 	_discover_scene_nodes(self)
+	StudioLighting.apply_to_scene(self, false)
 	_wire_scene_signals()
 
 	if not PhysicsLaws.laws_changed.is_connected(_on_laws_changed_audio):

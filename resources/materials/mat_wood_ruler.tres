@@ -1,9 +1,16 @@
-[gd_resource type="StandardMaterial3D" load_steps=2 format=3]
+[gd_resource type="StandardMaterial3D" load_steps=3 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/textures/wood_ruler.png" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/normals/wood_ruler_n.png" id="2"]
 
 [resource]
 resource_name = "mat_wood_ruler"
 albedo_texture = ExtResource("1")
 metallic = 0.000
 roughness = 0.550
+normal_enabled = true
+normal_scale = 0.55
+normal_texture = ExtResource("2")
+clearcoat_enabled = true
+clearcoat = 0.15
+clearcoat_roughness = 0.35

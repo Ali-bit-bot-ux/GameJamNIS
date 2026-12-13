@@ -1,9 +1,19 @@
-[gd_resource type="StandardMaterial3D" load_steps=2 format=3]
+[gd_resource type="StandardMaterial3D" load_steps=3 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/textures/brass_hero.png" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/normals/brass_hero_n.png" id="2"]
 
 [resource]
 resource_name = "mat_brass_hero"
 albedo_texture = ExtResource("1")
 metallic = 0.860
 roughness = 0.260
+normal_enabled = true
+normal_scale = 0.42
+normal_texture = ExtResource("2")
+rim_enabled = true
+rim = 0.32
+rim_tint = 0.55
+clearcoat_enabled = true
+clearcoat = 0.22
+clearcoat_roughness = 0.22

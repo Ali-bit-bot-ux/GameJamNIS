@@ -1,9 +1,16 @@
-[gd_resource type="StandardMaterial3D" load_steps=2 format=3]
+[gd_resource type="StandardMaterial3D" load_steps=3 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/textures/copper_coil.png" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/normals/copper_coil_n.png" id="2"]
 
 [resource]
 resource_name = "mat_copper_coil"
 albedo_texture = ExtResource("1")
 metallic = 0.880
 roughness = 0.300
+normal_enabled = true
+normal_scale = 0.62
+normal_texture = ExtResource("2")
+rim_enabled = true
+rim = 0.32
+rim_tint = 0.50

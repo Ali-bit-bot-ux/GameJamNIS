@@ -1,9 +1,16 @@
-[gd_resource type="StandardMaterial3D" load_steps=2 format=3]
+[gd_resource type="StandardMaterial3D" load_steps=3 format=3]
 
 [ext_resource type="Texture2D" path="res://assets/textures/domino_ivory.png" id="1"]
+[ext_resource type="Texture2D" path="res://assets/textures/normals/domino_ivory_n.png" id="2"]
 
 [resource]
 resource_name = "mat_domino_ivory"
 albedo_texture = ExtResource("1")
 metallic = 0.050
 roughness = 0.350
+normal_enabled = true
+normal_scale = 0.38
+normal_texture = ExtResource("2")
+clearcoat_enabled = true
+clearcoat = 0.32
+clearcoat_roughness = 0.22
