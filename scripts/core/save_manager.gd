@@ -65,6 +65,7 @@ const DEFAULT_SETTINGS: Dictionary = {
 	"large_font": false,
 	"colorblind_mode": false,
 	"language": "ru",
+	"tutorial_banner_dismissed": false,
 }
 
 @export var save_path: String = "user://save_data.json"
