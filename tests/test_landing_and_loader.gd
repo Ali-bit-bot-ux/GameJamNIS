@@ -11,6 +11,7 @@ func run_tests(tree: SceneTree) -> void:
 	_test_menu_art_asset()
 	await _test_title_landing_view_and_about(tree)
 	await _test_main_scene_hides_3d_backdrop_on_landing(tree)
+	await _test_settings_and_journal_real_clicks_from_landing(tree)
 
 
 func _test_custom_shell_magnetic_loader() -> void:
@@ -26,6 +27,10 @@ func _test_custom_shell_magnetic_loader() -> void:
 	assert_false(html.contains("shadowBlur"), "custom_shell.html must avoid expensive 2D canvas shadowBlur")
 	assert_true(html.contains("pauseMagnetLoop"), "custom_shell.html must pause canvas RAF during WASM compile")
 	assert_true(html.contains("@keyframes"), "custom_shell.html must include GPU-composited @keyframes shimmer")
+	assert_true(html.contains("pointerdown"), "custom_shell.html must support grabbing magnets via pointerdown")
+	assert_true(html.contains("pointerup"), "custom_shell.html must release/flip magnets via pointerup")
+	assert_true(html.contains("hitTestMagnet"), "custom_shell.html must define hitTestMagnet for direct magnet contact")
+	assert_true(html.contains("flipped"), "custom_shell.html must support flipping magnet polarity (N/S)")
 	var start_idx: int = html.find("function renderMagnetFrame")
 	var end_idx: int = html.find("function setStatusMode")
 	assert_true(start_idx >= 0 and end_idx > start_idx, "custom_shell.html must define renderMagnetFrame before setStatusMode")
@@ -195,5 +200,104 @@ func _test_main_scene_hides_3d_backdrop_on_landing(tree: SceneTree) -> void:
 		assert_false(backdrop.visible, "MenuBackdrop3D must hide again when returning to TitleLandingView")
 
 	main_node.queue_free()
+	await tree.process_frame
+
+
+func _click_control(tree: SceneTree, vp: SubViewport, ctrl: Control) -> void:
+	if ctrl == null or not ctrl.is_visible_in_tree():
+		return
+	var pos: Vector2 = ctrl.get_global_rect().get_center()
+	var ev_down := InputEventMouseButton.new()
+	ev_down.button_index = MOUSE_BUTTON_LEFT
+	ev_down.pressed = true
+	ev_down.position = pos
+	ev_down.global_position = pos
+	vp.push_input(ev_down)
+	await tree.process_frame
+	var ev_up := InputEventMouseButton.new()
+	ev_up.button_index = MOUSE_BUTTON_LEFT
+	ev_up.pressed = false
+	ev_up.position = pos
+	ev_up.global_position = pos
+	vp.push_input(ev_up)
+	await tree.process_frame
+
+
+func _test_settings_and_journal_real_clicks_from_landing(tree: SceneTree) -> void:
+	var packed: PackedScene = load(MAIN_MENU_SCENE_PATH) as PackedScene
+	assert_not_null(packed, "main_menu.tscn must load for real click test")
+	if packed == null:
+		return
+
+	var vp := SubViewport.new()
+	vp.size = Vector2i(1280, 720)
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	tree.root.add_child(vp)
+
+	var menu: MainMenuUI = packed.instantiate() as MainMenuUI
+	vp.add_child(menu)
+	await tree.process_frame
+	await tree.process_frame
+
+	var title_landing: Control = menu.get_node_or_null("TitleLandingView") as Control
+	var journal_overlay: Control = menu.get_node_or_null("JournalOverlay") as Control
+	var settings_overlay: Control = menu.get_node_or_null("SettingsOverlay") as Control
+	var about_overlay: Control = menu.get_node_or_null("AboutOverlay") as Control
+	assert_not_null(title_landing, "TitleLandingView must exist")
+	assert_not_null(journal_overlay, "JournalOverlay must exist")
+	assert_not_null(settings_overlay, "SettingsOverlay must exist")
+	assert_not_null(about_overlay, "AboutOverlay must exist")
+	if title_landing != null and journal_overlay != null:
+		assert_true(title_landing.get_index() < journal_overlay.get_index(), "TitleLandingView must precede JournalOverlay in scene tree")
+	if title_landing != null and settings_overlay != null:
+		assert_true(title_landing.get_index() < settings_overlay.get_index(), "TitleLandingView must precede SettingsOverlay in scene tree")
+	if title_landing != null and about_overlay != null:
+		assert_true(title_landing.get_index() < about_overlay.get_index(), "TitleLandingView must precede AboutOverlay in scene tree")
+
+	var settings_btn: Button = menu.find_child("TitleSettingsButton", true, false) as Button
+	var large_font_btn: Button = menu.find_child("LargeFontButton", true, false) as Button
+	var colorblind_btn: Button = menu.find_child("ColorblindButton", true, false) as Button
+	var reset_btn: Button = menu.find_child("ResetProgressButton", true, false) as Button
+	var confirm_no_btn: Button = menu.find_child("ConfirmResetNo", true, false) as Button
+	var settings_close_btn: Button = menu.find_child("SettingsCloseButton", true, false) as Button
+
+	await _click_control(tree, vp, settings_btn)
+	assert_true(menu.is_settings_open(), "Clicking TitleSettingsButton must open SettingsOverlay")
+
+	var save_mgr: Node = tree.root.get_node_or_null("SaveManager")
+	if save_mgr != null and large_font_btn != null and colorblind_btn != null:
+		var orig_large: bool = bool(save_mgr.call("get_setting", "large_font", false))
+		var orig_cb: bool = bool(save_mgr.call("get_setting", "colorblind_mode", false))
+
+		await _click_control(tree, vp, large_font_btn)
+		assert_eq(bool(save_mgr.call("get_setting", "large_font", false)), not orig_large, "Real click on LargeFontButton must toggle large_font")
+		await _click_control(tree, vp, large_font_btn)
+		assert_eq(bool(save_mgr.call("get_setting", "large_font", false)), orig_large, "Second click on LargeFontButton must restore large_font")
+
+		await _click_control(tree, vp, colorblind_btn)
+		assert_eq(bool(save_mgr.call("get_setting", "colorblind_mode", false)), not orig_cb, "Real click on ColorblindButton must toggle colorblind_mode")
+		await _click_control(tree, vp, colorblind_btn)
+		assert_eq(bool(save_mgr.call("get_setting", "colorblind_mode", false)), orig_cb, "Second click on ColorblindButton must restore colorblind_mode")
+
+	await _click_control(tree, vp, reset_btn)
+	assert_true(menu.is_reset_confirm_open(), "Real click on ResetProgressButton must open reset confirmation")
+	await _click_control(tree, vp, confirm_no_btn)
+	assert_false(menu.is_reset_confirm_open(), "Real click on ConfirmResetNo must close reset confirmation")
+
+	await _click_control(tree, vp, settings_close_btn)
+	assert_false(menu.is_settings_open(), "Real click on SettingsCloseButton must close SettingsOverlay")
+
+	var journal_btn: Button = menu.find_child("TitleJournalButton", true, false) as Button
+	var tab_ach_btn: Button = menu.find_child("TabAchievementsButton", true, false) as Button
+	var journal_close_btn: Button = menu.find_child("JournalCloseButton", true, false) as Button
+
+	await _click_control(tree, vp, journal_btn)
+	assert_true(menu.is_journal_open(), "Real click on TitleJournalButton must open JournalOverlay")
+	await _click_control(tree, vp, tab_ach_btn)
+	assert_eq(menu.get_journal_tab(), "achievements", "Real click on TabAchievementsButton must switch journal tab")
+	await _click_control(tree, vp, journal_close_btn)
+	assert_false(menu.is_journal_open(), "Real click on JournalCloseButton must close JournalOverlay")
+
+	vp.queue_free()
 	await tree.process_frame
 
