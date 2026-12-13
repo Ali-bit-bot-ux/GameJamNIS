@@ -59,6 +59,7 @@ const PAGE_TURN_DURATION: float = 0.34
 
 var _current_chapter: ChapterController = null
 var _current_chapter_id: String = ""
+var _warmed_chapters: Dictionary = {}
 var _in_menu: bool = true
 var _page_turn_tween: Tween = null
 var _page_turn_3d_tween: Tween = null
@@ -215,7 +216,22 @@ func load_chapter(chapter_id: String) -> void:
 		_vector_overlay.bind_chapter(chapter_instance)
 		_vector_overlay.set_vectors_enabled(show_vectors)
 
-	_play_page_turn_transition()
+	if OS.has_feature("web") and not _warmed_chapters.has(chapter_id):
+		_warm_up_chapter(chapter_instance, chapter_id)
+	else:
+		_play_page_turn_transition()
+
+
+## First visit in a browser: compile the chapter's shaders behind a progress screen.
+func _warm_up_chapter(chapter: ChapterController, chapter_id: String) -> void:
+	var caption: String = "Готовим страницу…"
+	var loc: Node = get_tree().root.get_node_or_null("Localization")
+	if loc != null:
+		caption = str(loc.call("tr_key", "loading.preparing_page", caption))
+	var warmup := ShaderWarmup.new()
+	add_child(warmup)
+	warmup.finished.connect(func() -> void: _warmed_chapters[chapter_id] = true)
+	warmup.run(chapter, caption)
 
 
 ## Unloads the active chapter and returns cleanly to the Main Menu chapters grid.
@@ -361,7 +377,9 @@ func _sync_menu_backdrop_visibility() -> void:
 		and _main_menu.has_method("is_title_landing_visible")
 		and bool(_main_menu.call("is_title_landing_visible"))
 	)
-	var show_backdrop: bool = _in_menu and not landing_active
+	# The Web build shows a still picture behind the contents: building the 3D diorama there
+	# stalled the first press of "Start" for seconds on integrated GPUs.
+	var show_backdrop: bool = _in_menu and not landing_active and not OS.has_feature("web")
 	_set_menu_backdrop_active(show_backdrop)
 	if _menu_camera != null:
 		_menu_camera.current = show_backdrop

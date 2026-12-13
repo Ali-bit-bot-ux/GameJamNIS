@@ -12,6 +12,7 @@ func run_tests(tree: SceneTree) -> void:
 	await _test_side_panel_camera(tree)
 	_test_prologue_stopper()
 	await _test_menu_backdrop_is_not_solid(tree)
+	await _test_shader_warmup(tree)
 
 
 func _test_debris_budget() -> void:
@@ -91,3 +92,29 @@ func _test_menu_backdrop_is_not_solid(tree: SceneTree) -> void:
 		assert_approx(hero.global_position.x, start_x, 0.05, "Hero must not move without input")
 	game.queue_free()
 	await tree.process_frame
+
+
+func _test_shader_warmup(tree: SceneTree) -> void:
+	var chapter: Node3D = (load("res://scenes/chapters/chapter_1.tscn") as PackedScene).instantiate()
+	tree.root.add_child(chapter)
+	await tree.process_frame
+	var meshes: Array[Node] = chapter.find_children("*", "GeometryInstance3D", true, false)
+	var visible_before: int = meshes.filter(func(m: Node) -> bool: return (m as GeometryInstance3D).visible).size()
+
+	var warmup: CanvasLayer = (load("res://scripts/ui/shader_warmup.gd") as GDScript).new()
+	tree.root.add_child(warmup)
+	var state: Dictionary = {"done": false}
+	warmup.connect("finished", func() -> void: state["done"] = true)
+	warmup.call("run", chapter, "test")
+	assert_false(chapter.is_processing(), "Chapter timer must wait for the warm-up")
+	for i: int in range(400):
+		if bool(state["done"]):
+			break
+		await tree.process_frame
+	assert_true(bool(state["done"]), "Warm-up must finish")
+	assert_true(chapter.is_processing(), "Chapter resumes after warm-up")
+	var visible_after: int = meshes.filter(func(m: Node) -> bool: return (m as GeometryInstance3D).visible).size()
+	assert_eq(visible_after, visible_before, "Every hidden mesh must be shown again")
+	chapter.queue_free()
+	await tree.process_frame
+

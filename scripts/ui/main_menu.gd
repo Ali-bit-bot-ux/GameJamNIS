@@ -204,6 +204,8 @@ var _journal_tab: String = "grades"
 
 
 func _ready() -> void:
+	if OS.has_feature("web"):
+		_add_contents_art()
 	_sync_large_font_from_save()
 	_apply_styles()
 	_wire_cards()
@@ -1710,3 +1712,17 @@ func _play_ui_click() -> void:
 	var audio_mgr: Node = _get_audio_manager()
 	if audio_mgr != null and audio_mgr.has_method("play_sfx"):
 		audio_mgr.call("play_sfx", "ui_click")
+
+
+## Still background for the table of contents, drawn behind every other menu control.
+func _add_contents_art() -> void:
+	var art := TextureRect.new()
+	art.name = "ContentsArt"
+	art.texture = load("res://assets/textures/menu_textbook_art.png") as Texture2D
+	art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	art.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	art.modulate = Color(0.78, 0.74, 0.70)
+	add_child(art)
+	move_child(art, 0)
+	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
